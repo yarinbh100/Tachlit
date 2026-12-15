@@ -1,16 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { T } from '../components/ui';
 import Svg, { Path } from 'react-native-svg';
 import { LogoMark } from '../components/Logo';
 import { useCloud } from './cloud';
+import { isNight, NIGHT_BG } from '../components/Splash';
 
 /** Google-style accent: a deep green that holds white text (the logo green is too light for that). */
-const ACCENT = '#16794A';
-const INK = '#1F1F1F';
-const SUB = '#444746';
-const OUTLINE = '#747775';
-const ERR = '#B3261E';
+const DAY = { ACCENT: '#16794A', INK: '#1F1F1F', SUB: '#444746', OUTLINE: '#747775', ERR: '#B3261E', BG: '#fff', PAGE: '#F0F4F9', ON: '#fff', LINK: '#16794A', PRESS: '#E8F3EC', PRESS2: '#F2F7F4' };
+/** Night palette (19:00 to 06:00), matching the dark opening screen. */
+const NIGHT = { ACCENT: '#4FD18B', INK: '#F2F4F3', SUB: '#A9B2AD', OUTLINE: '#5C6661', ERR: '#F2B8B5', BG: NIGHT_BG, PAGE: NIGHT_BG, ON: NIGHT_BG, LINK: '#7FE3AE', PRESS: '#16241C', PRESS2: '#121A15' };
+let P = DAY;
+let { ACCENT, INK, SUB, OUTLINE, ERR } = P;
 
 type Step = 'start' | 'email' | 'password' | 'create' | 'reset-sent' | 'check-mail' | 'passphrase';
 
@@ -68,6 +69,8 @@ function Field({ label, value, onChange, secure, email, error, autoFocus, onSubm
           textContentType={email ? 'username' : secure !== undefined ? 'password' : 'none'}
           autoComplete={email ? 'email' : secure !== undefined ? 'password' : 'off'}
           returnKeyType="next"
+          keyboardAppearance={P === NIGHT ? 'dark' : 'light'}
+          selectionColor={ACCENT}
           onSubmitEditing={onSubmit}
           style={[s.input, Platform.OS === 'web' && ({ outlineStyle: 'none' } as any)]}
           accessibilityLabel={label}
@@ -81,20 +84,20 @@ function Field({ label, value, onChange, secure, email, error, autoFocus, onSubm
 function Filled({ label, onPress, busy }: { label: string; onPress: () => void; busy?: boolean }) {
   return (
     <Pressable onPress={busy ? undefined : onPress} style={({ pressed }) => [noRing, s.filled, pressed && { opacity: 0.85 }]} accessibilityRole="button">
-      {busy ? <ActivityIndicator color="#fff" size="small" /> : <T style={s.filledT}>{label}</T>}
+      {busy ? <ActivityIndicator color={P.ON} size="small" /> : <T style={s.filledT}>{label}</T>}
     </Pressable>
   );
 }
 function Text_({ label, onPress }: { label: string; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [noRing, s.textBtn, pressed && { backgroundColor: '#E8F3EC' }]} accessibilityRole="button">
+    <Pressable onPress={onPress} style={({ pressed }) => [noRing, s.textBtn, pressed && { backgroundColor: P.PRESS }]} accessibilityRole="button">
       <T style={s.textBtnT}>{label}</T>
     </Pressable>
   );
 }
 function Outlined({ label, onPress }: { label: string; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [noRing, s.outlined, pressed && { backgroundColor: '#F2F7F4' }]} accessibilityRole="button">
+    <Pressable onPress={onPress} style={({ pressed }) => [noRing, s.outlined, pressed && { backgroundColor: P.PRESS2 }]} accessibilityRole="button">
       <T style={s.textBtnT}>{label}</T>
     </Pressable>
   );
@@ -112,7 +115,7 @@ function GoogleG() {
 }
 function GoogleBtn({ onPress, busy }: { onPress: () => void; busy?: boolean }) {
   return (
-    <Pressable onPress={busy ? undefined : onPress} style={({ pressed }) => [noRing, s.outlined, { flexDirection: 'row-reverse', gap: 10 }, pressed && { backgroundColor: '#F2F7F4' }]} accessibilityRole="button" accessibilityLabel="המשך עם Google">
+    <Pressable onPress={busy ? undefined : onPress} style={({ pressed }) => [noRing, s.outlined, { flexDirection: 'row-reverse', gap: 10 }, pressed && { backgroundColor: P.PRESS2 }]} accessibilityRole="button" accessibilityLabel="המשך עם Google">
       {busy ? <ActivityIndicator color={ACCENT} size="small" /> : <><GoogleG /><T style={{ color: INK, fontWeight: '600', fontSize: 14 }}>המשך עם Google</T></>}
     </Pressable>
   );
@@ -121,7 +124,7 @@ function GoogleBtn({ onPress, busy }: { onPress: () => void; busy?: boolean }) {
 function Check({ on, label, onToggle }: { on: boolean; label: string; onToggle: () => void }) {
   return (
     <Pressable onPress={onToggle} style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 12, paddingVertical: 6 }} accessibilityRole="checkbox" accessibilityState={{ checked: on }}>
-      <View style={[s.box, on && { backgroundColor: ACCENT, borderColor: ACCENT }]}>{on && <T style={{ color: '#fff', fontSize: 13, fontWeight: '800', textAlign: 'center' }}>✓</T>}</View>
+      <View style={[s.box, on && { backgroundColor: ACCENT, borderColor: ACCENT }]}>{on && <T style={{ color: P.ON, fontSize: 13, fontWeight: '800', textAlign: 'center' }}>✓</T>}</View>
       <T style={{ color: INK, fontSize: 14 }}>{label}</T>
     </Pressable>
   );
@@ -130,7 +133,7 @@ function Check({ on, label, onToggle }: { on: boolean; label: string; onToggle: 
 function AccountChip({ email, onPress }: { email: string; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} style={s.chip} accessibilityRole="button" accessibilityLabel={`החלפת חשבון, ${email}`}>
-      <View style={s.avatar}><T style={{ color: '#fff', fontWeight: '700', fontSize: 12, textAlign: 'center' }}>{email[0]?.toUpperCase()}</T></View>
+      <View style={s.avatar}><T style={{ color: P.ON, fontWeight: '700', fontSize: 12, textAlign: 'center' }}>{email[0]?.toUpperCase()}</T></View>
       <T style={{ color: INK, fontSize: 14, writingDirection: 'ltr' }}>{email}</T>
       <T style={{ color: SUB, fontSize: 12 }}>⌄</T>
     </Pressable>
@@ -143,8 +146,17 @@ function AccountChip({ email, onPress }: { email: string; onPress: () => void })
  * everything on this device only.
  */
 export function Welcome({ onDone }: { onDone: () => void }) {
+  const night = useRef(isNight()).current;
+  applyTheme(night);
   const cloud = useCloud();
   const { width } = useWindowDimensions();
+  // Landing entrance after the opening screen: the logo settles, then the text and buttons rise in.
+  const rise = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(rise, { toValue: 1, duration: 520, easing: Easing.bezier(0.2, 0.8, 0.2, 1), useNativeDriver: true }).start();
+  }, []);
+  const riseStyle = { opacity: rise, transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }] };
+  const logoStyle = { transform: [{ scale: rise.interpolate({ inputRange: [0, 1], outputRange: [1.25, 1] }) }] };
   const wide = width >= 600;
   const [step, setStep] = useState<Step>('start');
   const [email, setEmail] = useState('');
@@ -224,18 +236,18 @@ export function Welcome({ onDone }: { onDone: () => void }) {
   if (step === 'start') {
     body = (
       <View style={{ gap: 28, alignItems: 'center' }}>
-        <LogoMark size={88} />
-        <View style={{ gap: 8, alignItems: 'center' }}>
-          <T style={[s.h1, { textAlign: 'center' }]}>ברוך הבא ל-Tachlit</T>
-          <T style={[s.sub, { textAlign: 'center' }]}>לא רק לעשות. לדעת בשביל מה.</T>
-        </View>
-        <View style={{ gap: 12, alignSelf: 'stretch' }}>
+        <Animated.View style={[logoStyle, night && s.tile]}><LogoMark size={night ? 64 : 88} /></Animated.View>
+        <Animated.View style={[{ gap: 8, alignItems: 'center' }, riseStyle]}>
+          <T style={s.word}>Tachlit</T>
+          <T style={[s.sub, { textAlign: 'center', color: SUB }]}>לא רק לעשות. לדעת בשביל מה.</T>
+        </Animated.View>
+        <Animated.View style={[{ gap: 12, alignSelf: 'stretch' }, riseStyle]}>
           {cloud.googleEnabled && <GoogleBtn onPress={google} busy={busy} />}
           <Filled label="כניסה עם אימייל" onPress={() => go('email')} />
           <Outlined label="יצירת חשבון" onPress={() => go('create')} />
           {err.email && step === 'start' && <T style={{ color: ERR, fontSize: 12, textAlign: 'center' }}>{err.email}</T>}
           <Text_ label="המשך בלי חשבון" onPress={onDone} />
-        </View>
+        </Animated.View>
         <T style={[s.small, { textAlign: 'center' }]}>עם חשבון, המשימות מגובות ומסונכרנות בין המכשירים, מוצפנות כך שרק אתה יכול לקרוא אותן. בלי חשבון, הכול נשמר רק במכשיר הזה.</T>
       </View>
     );
@@ -299,7 +311,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: wide ? '#F0F4F9' : '#fff' }}>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: wide ? P.PAGE : P.BG }}>
       <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: wide ? 24 : 0 }} keyboardShouldPersistTaps="handled">
         <View style={wide ? null : { flex: 1, justifyContent: 'center' }}><View style={[s.card, wide && s.cardWide]}>{body}</View></View>
         <View style={[s.footer, wide && { maxWidth: 460 }]}>
@@ -311,24 +323,37 @@ export function Welcome({ onDone }: { onDone: () => void }) {
   );
 }
 
-const s = StyleSheet.create({
-  card: { backgroundColor: '#fff', paddingHorizontal: 24, paddingVertical: 36, gap: 22, width: '100%', maxWidth: 460, alignSelf: 'center' },
+const makeStyles = () => StyleSheet.create({
+  card: { backgroundColor: P.BG, paddingHorizontal: 24, paddingVertical: 36, gap: 22, width: '100%', maxWidth: 460, alignSelf: 'center' },
   cardWide: { borderRadius: 28, paddingHorizontal: 36, paddingVertical: 40 },
   h1: { fontSize: 30, fontWeight: '400', color: INK, lineHeight: 38 },
   sub: { fontSize: 16, color: INK },
   small: { fontSize: 13, color: SUB, lineHeight: 19 },
-  field: { borderRadius: 4, height: 56, justifyContent: 'center', backgroundColor: '#fff' },
-  label: { position: 'absolute', right: 12, paddingHorizontal: 4, backgroundColor: '#fff', writingDirection: 'rtl' },
+  field: { borderRadius: 4, height: 56, justifyContent: 'center', backgroundColor: P.BG },
+  label: { position: 'absolute', right: 12, paddingHorizontal: 4, backgroundColor: P.BG, writingDirection: 'rtl' },
   input: { fontSize: 16, color: INK, paddingHorizontal: 15, height: '100%', textAlign: 'right' },
   actions: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 },
   filled: { backgroundColor: ACCENT, borderRadius: 999, height: 40, minWidth: 92, paddingHorizontal: 24, alignItems: 'center', justifyContent: 'center' },
-  filledT: { color: '#fff', fontWeight: '600', fontSize: 14, textAlign: 'center' },
+  filledT: { color: P.ON, fontWeight: '600', fontSize: 14, textAlign: 'center' },
   outlined: { borderRadius: 999, height: 40, borderWidth: 1, borderColor: OUTLINE, alignItems: 'center', justifyContent: 'center' },
   textBtn: { borderRadius: 999, height: 40, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
-  textBtnT: { color: ACCENT, fontWeight: '600', fontSize: 14, textAlign: 'center' },
+  textBtnT: { color: P.LINK, fontWeight: '600', fontSize: 14, textAlign: 'center' },
   box: { width: 18, height: 18, borderRadius: 2, borderWidth: 2, borderColor: SUB, alignItems: 'center', justifyContent: 'center' },
   chip: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8, alignSelf: 'flex-end', borderWidth: 1, borderColor: OUTLINE, borderRadius: 999, paddingVertical: 4, paddingLeft: 12, paddingRight: 4 },
   avatar: { width: 24, height: 24, borderRadius: 12, backgroundColor: ACCENT, alignItems: 'center', justifyContent: 'center' },
   footer: { flexDirection: 'row-reverse', justifyContent: 'space-between', width: '100%', maxWidth: 460, alignSelf: 'center', paddingHorizontal: 24, paddingVertical: 16 },
   footT: { fontSize: 12, color: SUB },
+  word: { fontSize: 40, fontWeight: '800', letterSpacing: -0.5, color: INK, textAlign: 'center', writingDirection: 'ltr' },
+  tile: { width: 104, height: 104, borderRadius: 26, backgroundColor: '#141A16', borderWidth: 1, borderColor: 'rgba(255,255,255,0.08)', alignItems: 'center', justifyContent: 'center', shadowColor: '#4FD18B', shadowOpacity: 0.3, shadowRadius: 36, shadowOffset: { width: 0, height: 0 } },
 });
+const SHEETS = new Map<typeof P, ReturnType<typeof makeStyles>>();
+let s = makeStyles();
+SHEETS.set(DAY, s);
+
+/** Switch the module palette; the sub-components read it while rendering. */
+function applyTheme(night: boolean) {
+  P = night ? NIGHT : DAY;
+  ({ ACCENT, INK, SUB, OUTLINE, ERR } = P);
+  if (!SHEETS.has(P)) SHEETS.set(P, makeStyles());
+  s = SHEETS.get(P)!;
+}

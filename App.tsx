@@ -2,7 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
 import { I18nManager, ScrollView, Platform, Pressable, SafeAreaView, StyleSheet, View } from 'react-native';
 import { T } from './src/components/ui';
-import { Splash } from './src/components/Splash';
+import { isNight, NIGHT_BG, Splash } from './src/components/Splash';
 import { TabIcon } from './src/components/Icons';
 import { RenewalsScreen, SearchScreen } from './src/screens/Centers';
 import { HabitsScreen } from './src/screens/HabitsScreen';
@@ -78,7 +78,7 @@ function Shell() {
   const [planSignal, setPlanSignal] = useState(0);
   if (intro) return <Splash onDone={() => setIntro(false)} />;
   if (!ready) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
-  if (welcome === 'wait' || (welcome === 'show' && !cloud.authReady && !authWaitOver)) return <View style={{ flex: 1, backgroundColor: '#fff' }} />;
+  if (welcome === 'wait' || (welcome === 'show' && !cloud.authReady && !authWaitOver)) return <View style={{ flex: 1, backgroundColor: isNight() ? NIGHT_BG : '#fff' }} />;
   const needPass = !!cloud.session && cloud.needsKey && cloud.oauth && !keyLater;
   if ((welcome === 'show' && !cloud.session) || needPass) return <Welcome onDone={() => { if (needPass) setKeyLater(true); finishWelcome(); }} />;
   if (!state.onboarded && state.tasks.length === 0) return <View style={{ flex: 1 }}><KeepWarning /><Onboarding /></View>;
