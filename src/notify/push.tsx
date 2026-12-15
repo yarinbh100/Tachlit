@@ -100,8 +100,26 @@ export async function disablePush() {
 export async function testPush() {
   const saved = await loadSaved();
   if (!saved) return 'ההתראות עוד לא הופעלו';
-  await call({ action: 'test', endpoint: saved.endpoint, token: saved.token });
+  const r = await fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'test', endpoint: saved.endpoint, token: saved.token }) });
+  if (r.status === 403) {
+    // The server forgot this phone (Apple dropped the old subscription). Start over.
+    await AsyncStorage.removeItem(KEY);
+    return 'הטלפון לא רשום יותר. לחץ "כבה" ואז "הפעל התראות" מחדש';
+  }
+  const res = await r.json().catch(() => ({}));
+  if (!res.ok) return `השליחה נכשלה (${res.status ?? r.status}${res.reason ? `: ${String(res.reason).slice(0, 60)}` : ''})`;
   return undefined;
+}
+
+/** iOS can swap the push subscription quietly. If it changed, register the new one with the same token. */
+async function refreshSubscription(saved: Saved): Promise<Saved> {
+  const reg = await navigator.serviceWorker.getRegistration();
+  const sub = await reg?.pushManager.getSubscription();
+  if (!sub || sub.endpoint === saved.endpoint) return saved;
+  await call({ action: 'register', subscription: sub.toJSON(), token: saved.token });
+  const next = { ...saved, endpoint: sub.endpoint };
+  await AsyncStorage.setItem(KEY, JSON.stringify(next));
+  return next;
 }
 
 const at = (date: string, h: number, m = 0, minusMin = 0) => {
@@ -161,8 +179,9 @@ export function PushScheduler() {
   useEffect(() => {
     if (!ready || !pushSupported()) return;
     const id = setTimeout(async () => {
-      const saved = await loadSaved();
+      let saved = await loadSaved();
       if (!saved || Notification.permission !== 'granted') return;
+      saved = await refreshSubscription(saved).catch(() => saved!);
       const items = buildSchedule(state, medTimes);
       const next = JSON.stringify(items);
       if (next === sig.current) return;
@@ -184,7 +203,7 @@ export function NotifySettings() {
   const [on, setOn] = useState(false);
   const [msg, setMsg] = useState<string>();
   const [busy, setBusy] = useState(false);
-  useEffect(() => { loadSaved().then((s) => setOn(!!s && web && Notification?.permission === 'granted')); }, []);
+  useEffect(() => { loadSaved().then((s) => setOn(!!s && pushSupported() && Notification.permission === 'granted')); }, []);
   const run = async (fn: () => Promise<string | undefined>, ok: string) => {
     setBusy(true); setMsg(undefined);
     try { const err = await fn(); setMsg(err ?? ok); return !err; } catch { setMsg('משהו נכשל. נסה שוב בעוד רגע'); return false; } finally { setBusy(false); }

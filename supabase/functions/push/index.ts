@@ -16,7 +16,7 @@ const secret = async (n: string) => (await db.rpc('push_secret', { n })).data as
 let vapidReady = false;
 async function vapid() {
   if (vapidReady) return;
-  webpush.setVapidDetails('mailto:push@tachlit.app', await secret('vapid_public'), await secret('vapid_private'));
+  webpush.setVapidDetails('https://tachlit.pages.dev', await secret('vapid_public'), await secret('vapid_private'));
   vapidReady = true;
 }
 
@@ -30,14 +30,18 @@ async function device(endpoint: string, token: string) {
   return data && data.token === token ? data : null;
 }
 
-async function send(d: { endpoint: string; p256dh: string; auth: string; id: string }, payload: unknown) {
+type SendResult = { ok: boolean; status?: number; reason?: string };
+async function send(d: { endpoint: string; p256dh: string; auth: string; id: string }, payload: unknown): Promise<SendResult> {
   try {
-    await webpush.sendNotification({ endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } }, JSON.stringify(payload), { TTL: 3600 });
-    return true;
+    // urgency high: iOS delays normal-urgency pushes while the phone is idle.
+    const r = await webpush.sendNotification({ endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } }, JSON.stringify(payload), { TTL: 3600, urgency: 'high' });
+    return { ok: true, status: r.statusCode };
   } catch (e) {
-    const code = (e as { statusCode?: number }).statusCode;
-    if (code === 404 || code === 410) await db.from('push_devices').delete().eq('id', d.id);
-    return false;
+    const err = e as { statusCode?: number; body?: string; message?: string };
+    const reason = String(err.body || err.message || e).slice(0, 300);
+    console.error('push send failed', new URL(d.endpoint).host, err.statusCode, reason);
+    if (err.statusCode === 404 || err.statusCode === 410) await db.from('push_devices').delete().eq('id', d.id);
+    return { ok: false, status: err.statusCode, reason };
   }
 }
 
@@ -88,7 +92,7 @@ Deno.serve(async (req) => {
     if (!d) return json({ error: 'forbidden' }, 403);
     if (action === 'test') {
       await vapid();
-      return json({ ok: await send(d, { title: 'Tachlit', body: 'ההתראות עובדות ✓', tag: 'test' }) });
+      return json(await send(d, { title: 'Tachlit', body: 'ההתראות עובדות ✓', tag: 'test' }));
     }
     const items = (Array.isArray(body.items) ? body.items : []).slice(0, 300)
       .filter((x: any) => x && typeof x.at === 'string' && typeof x.title === 'string')
@@ -108,7 +112,7 @@ Deno.serve(async (req) => {
     let sent = 0;
     for (const r of due ?? []) {
       const d = (r as any).push_devices;
-      if (d && (await send(d, { title: r.title, body: r.body, tag: r.tag ?? undefined }))) sent++;
+      if (d && (await send(d, { title: r.title, body: r.body, tag: r.tag ?? undefined })).ok) sent++;
       await db.from('push_queue').update({ sent_at: now.toISOString() }).eq('id', r.id);
     }
     // housekeeping: old rows (and captures nobody pulled for 30 days)
