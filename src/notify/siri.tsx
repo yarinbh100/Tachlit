@@ -9,6 +9,8 @@ import { colors } from '../theme';
 import { useHealth } from '../health/store';
 import { parseHealth } from '../health/AppleHealth';
 import { dayKey } from '../store/dates';
+import { useMoney } from '../money/store';
+import { isCardSms, parseCardSms } from '../money/sms';
 
 const FN = 'https://ysdnfthbmqysppusvxhi.supabase.co/functions/v1/push';
 const KEY = 'tachlit/capture/v1';
@@ -30,6 +32,7 @@ const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(20)), (x
 export function useLinkCapture(): string | undefined {
   const { ready, state, today, dispatch } = useStore();
   const { hd } = useHealth();
+  const { md } = useMoney();
   const [msg, setMsg] = useState<string>();
   const latest = useRef({ state, today });
   latest.current = { state, today };
@@ -65,12 +68,19 @@ export function useLinkCapture(): string | undefined {
         if (!items?.length) return;
         let total = 0;
         let health = 0;
+        let money = 0;
         for (const it of items) {
+          if (isCardSms(String(it.text))) {
+            const p = parseCardSms(String(it.text), new Date(it.at));
+            if (p) { md({ type: 'smsTx', tx: p }); money++; }
+            continue;
+          }
           const h = parseHealth(String(it.text));
           if (h) { hd({ type: 'appleDay', date: dayKey(new Date(it.at)), v: h }); health++; continue; }
           total += addText(String(it.text)).n;
         }
         if (total) show(`${total === 1 ? 'משימה אחת נוספה' : `${total} משימות נוספו`} מסירי`);
+        else if (money) show(money === 1 ? 'עסקה חדשה נכנסה לכסף' : `${money} עסקאות נכנסו לכסף`);
         else if (health) show('נתוני הבריאות התעדכנו');
       } catch {}
     };

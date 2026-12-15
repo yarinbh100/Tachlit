@@ -9,6 +9,7 @@ import { parseQuick, addMonths, cycle, freeForReal, ils, insights, monthKey, mon
 import { useMoney } from './store';
 import { categories, incomeCategories } from './types';
 import { AiInsights, MoneyImport } from '../cloud/AiSheets';
+import { ForecastCard, PlanSettings, ReviewCards, SmsSetup, WeekCard } from './Auto';
 import { Bar, Card, Field, Gauge, GRN, Line, M, RED, st, YEL } from './ui';
 
 export function MoneyHome({ go }: { go: (tab: string) => void }) {
@@ -18,6 +19,9 @@ export function MoneyHome({ go }: { go: (tab: string) => void }) {
   const [balEdit, setBalEdit] = useState(false);
   const [imp, setImp] = useState<'receipt' | 'statement'>();
   const [aiIns, setAiIns] = useState(false);
+  const [plan, setPlan] = useState(false);
+  const [sms, setSms] = useState(false);
+  const hasSms = m.txs.some((t) => t.source === 'sms');
   const [bal, setBal] = useState('');
   const c = cycle(today, m.billingDay);
   const f = freeForReal(m, today);
@@ -46,6 +50,18 @@ export function MoneyHome({ go }: { go: (tab: string) => void }) {
           {m.balance === 0 && <T style={{ fontSize: 12, color: M, fontWeight: '700' }}>כמה יש בחשבון? לחיצה כאן</T>}
         </Card>
       </Pressable>
+      <ReviewCards />
+      <WeekCard onSetup={() => setPlan(true)} />
+      <ForecastCard onSetup={() => setPlan(true)} />
+      {!hasSms && (
+        <Pressable onPress={() => setSms(true)}>
+          <Card accent={M}>
+            <T style={st.h2}>שהעסקאות ייכנסו לבד</T>
+            <T style={st.muted}>כל SMS מחברת האשראי הופך לעסקה כאן, בלי להקליד. בלי סיסמת בנק.</T>
+            <T style={{ fontSize: 12, color: M, fontWeight: '700' }}>לחבר עכשיו</T>
+          </Card>
+        </Pressable>
+      )}
       <Row style={{ gap: 10 }}>
         <Pressable style={{ flex: 1 }} onPress={() => go('invest')}>
           <Card style={{ flex: 1, alignItems: 'center' }}>
@@ -90,6 +106,8 @@ export function MoneyHome({ go }: { go: (tab: string) => void }) {
       <QuickEntry visible={quick} onClose={() => setQuick(false)} />
       <MoneyImport mode={imp} onClose={() => setImp(undefined)} />
       <AiInsights visible={aiIns} onClose={() => setAiIns(false)} />
+      <PlanSettings visible={plan} onClose={() => setPlan(false)} />
+      <SmsSetup visible={sms} onClose={() => setSms(false)} />
       <Sheet visible={balEdit} onClose={() => setBalEdit(false)} title="יתרת חשבון עכשיו">
         <Field value={bal} onChangeText={setBal} keyboardType="numeric" placeholder="למשל 8900" autoFocus />
         <Btn label="שמור" onPress={() => { md({ type: 'set', patch: { balance: Number(bal) || 0 } }); setBalEdit(false); }} />

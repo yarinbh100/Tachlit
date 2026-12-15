@@ -27,6 +27,12 @@ export type Tx = {
   machineId?: string;
   /** Number of installments if paid in payments (first one is this tx). */
   installments?: number;
+  /** Where it came from: typed by hand (default), a card SMS, or a file. */
+  source?: 'manual' | 'sms' | 'file';
+  /** Came in automatically with a guessed category: waiting for one tap to confirm. */
+  review?: boolean;
+  /** Last 4 digits of the card, from the SMS. */
+  card?: string;
   createdAt: number;
 };
 
@@ -78,4 +84,12 @@ export type MoneyState = {
   cushionMonths: number;
   /** Insight ids the user dismissed. */
   dismissed: string[];
+  /** Merchant key → category and wallet, learned from every confirm or fix. */
+  learned?: Record<string, { category: string; wallet: Wallet }>;
+  /** Monthly salary and the day it lands. Unset = worked out from past income. */
+  salary?: { amount: number; day: number };
+  /** Weekly spending cap set by hand. Unset = worked out from income minus fixed costs. */
+  weekCap?: number;
+  /** Amount to put aside every month before the weekly cap is worked out. */
+  saveMonthly?: number;
 };
