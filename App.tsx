@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import React, { useState } from 'react';
-import { I18nManager, Platform, Pressable, SafeAreaView, StyleSheet, View } from 'react-native';
+import { I18nManager, ScrollView, Platform, Pressable, SafeAreaView, StyleSheet, View } from 'react-native';
 import { T } from './src/components/ui';
 import { Splash } from './src/components/Splash';
 import { TabIcon } from './src/components/Icons';
@@ -23,6 +23,7 @@ import { CloudProvider } from './src/cloud/cloud';
 import { PushScheduler, registerSW } from './src/notify/push';
 import { LockGate } from './src/platform/Lock';
 import { InboxScreen } from './src/screens/Planner';
+import { ShareInstallCard } from './src/platform/Install';
 import { useLinkCapture } from './src/notify/siri';
 import { StoreProvider, useStore } from './src/store/store';
 import { colors, shadow } from './src/theme';
@@ -85,15 +86,16 @@ function Shell() {
         {tab === 'search' && <SearchScreen />}
         {tab === 'inbox' && <InboxScreen />}
         {tab === 'more' && (
-          <View style={{ padding: 16, gap: 10, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
+          <ScrollView contentContainerStyle={{ padding: 16, gap: 10, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
             <T style={{ fontSize: 26, fontWeight: '800' }}>עוד</T>
+            <ShareInstallCard />
             {more.map((m) => (
               <Pressable key={m.key} onPress={() => { if (m.key === 'plan') { setTab('today'); setPlanSignal(Date.now()); } else setTab(m.key); }} style={{ backgroundColor: '#fff', borderRadius: 18, padding: 16, gap: 2, ...shadow }} accessibilityRole="button">
                 <T style={{ fontWeight: '800', fontSize: 16 }}>{m.label}</T>
                 <T style={{ fontSize: 12, color: colors.muted }}>{m.desc}</T>
               </Pressable>
             ))}
-          </View>
+          </ScrollView>
         )}
       </View>
       <View style={s.nav}>

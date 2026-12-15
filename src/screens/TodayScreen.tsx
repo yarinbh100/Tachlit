@@ -18,6 +18,7 @@ import type { Task } from '../store/types';
 import { colors, habitColor, shadow, World, worlds } from '../theme';
 import { BrainDump, Breakdown } from '../cloud/AiSheets';
 import { WeekGoals, WeeklyPlan } from './Planner';
+import { InstallBanner } from '../platform/Install';
 import { useStudy } from '../study/store';
 import { examModeOn } from '../study/logic';
 
@@ -208,6 +209,7 @@ export function TodayScreen({ onOpenHabits, onSummary, onOpenInbox, planSignal }
           </View>
         )}
 
+        {isToday && <InstallBanner />}
         {isToday && <WeekGoals onPlan={() => setPlanWeek(true)} />}
         {isToday && inboxCount > 0 && onOpenInbox && (
           <Pressable onPress={onOpenInbox} style={[s.note, { backgroundColor: '#EEF2FF' }]} accessibilityRole="button">
