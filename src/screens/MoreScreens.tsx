@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { Row, T } from '../components/ui';
 import { useStore } from '../store/store';
 import { colors } from '../theme';
+import { CloudSettings } from '../cloud/CloudSettings';
 
 const FEATURES: { key: string; label: string; desc: string }[] = [
   { key: 'rollover', label: 'גלגול אוטומטי למחר', desc: 'משימות שלא בוצעו עוברות למחר ב-22:00, עם מונה דחיות' },
@@ -49,9 +50,7 @@ export function SettingsScreen() {
           </Row>
         </View>
       ))}
-      <T style={{ fontSize: 12, color: colors.muted, marginTop: 10 }}>
-        הנתונים נשמרים כרגע רק במכשיר הזה. סנכרון בין מכשירים יגיע בשלב הבא.
-      </T>
+      <CloudSettings />
     </ScrollView>
   );
 }

@@ -8,6 +8,7 @@ import { colors } from '../theme';
 import { parseQuick, addMonths, cycle, freeForReal, ils, insights, monthKey, monthTotals, safetyMonths } from './logic';
 import { useMoney } from './store';
 import { categories, incomeCategories } from './types';
+import { AiInsights, MoneyImport } from '../cloud/AiSheets';
 import { Bar, Card, Field, Gauge, GRN, Line, M, RED, st, YEL } from './ui';
 
 export function MoneyHome({ go }: { go: (tab: string) => void }) {
@@ -15,6 +16,8 @@ export function MoneyHome({ go }: { go: (tab: string) => void }) {
   const { today, dispatch } = useStore();
   const [quick, setQuick] = useState(false);
   const [balEdit, setBalEdit] = useState(false);
+  const [imp, setImp] = useState<'receipt' | 'statement'>();
+  const [aiIns, setAiIns] = useState(false);
   const [bal, setBal] = useState('');
   const c = cycle(today, m.billingDay);
   const f = freeForReal(m, today);
@@ -64,6 +67,11 @@ export function MoneyHome({ go }: { go: (tab: string) => void }) {
       </Row>
 
       <Btn label="+ רישום מהיר" onPress={() => setQuick(true)} />
+      <Row style={{ gap: 8 }}>
+        <Btn dark={false} label="צילום קבלה" style={{ flex: 1 }} onPress={() => setImp('receipt')} />
+        <Btn dark={false} label="קובץ חודשי" style={{ flex: 1 }} onPress={() => setImp('statement')} />
+        <Btn dark={false} label="ניתוח AI" style={{ flex: 1 }} onPress={() => setAiIns(true)} />
+      </Row>
 
       <T style={st.h2}>תובנות</T>
       {ins.length === 0 && <T style={st.muted}>אין כרגע. ככל שיהיו יותר תנועות, יהיו יותר תובנות.</T>}
@@ -80,6 +88,8 @@ export function MoneyHome({ go }: { go: (tab: string) => void }) {
       ))}
 
       <QuickEntry visible={quick} onClose={() => setQuick(false)} />
+      <MoneyImport mode={imp} onClose={() => setImp(undefined)} />
+      <AiInsights visible={aiIns} onClose={() => setAiIns(false)} />
       <Sheet visible={balEdit} onClose={() => setBalEdit(false)} title="יתרת חשבון עכשיו">
         <Field value={bal} onChangeText={setBal} keyboardType="numeric" placeholder="למשל 8900" autoFocus />
         <Btn label="שמור" onPress={() => { md({ type: 'set', patch: { balance: Number(bal) || 0 } }); setBalEdit(false); }} />

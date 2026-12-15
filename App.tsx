@@ -12,6 +12,7 @@ import { TodayScreen } from './src/screens/TodayScreen';
 import { CalendarScreen } from './src/screens/CalendarScreen';
 import { MoneyScreen } from './src/money/MoneyScreen';
 import { MoneyProvider } from './src/money/store';
+import { CloudProvider } from './src/cloud/cloud';
 import { StoreProvider, useStore } from './src/store/store';
 import { colors } from './src/theme';
 
@@ -69,10 +70,12 @@ export default function App() {
   return (
     <StoreProvider>
       <MoneyProvider>
+        <CloudProvider>
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
         <StatusBar style="dark" />
         <Shell />
       </SafeAreaView>
+        </CloudProvider>
       </MoneyProvider>
     </StoreProvider>
   );

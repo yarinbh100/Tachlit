@@ -128,7 +128,7 @@ export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProjec
 }
 
 /** Long-press quick menu (approved list). */
-export function TaskMenu({ task, onClose, onEdit, onPickDate }: { task?: Task; onClose: () => void; onEdit: () => void; onPickDate: () => void }) {
+export function TaskMenu({ task, onClose, onEdit, onPickDate, onBreakdown }: { task?: Task; onClose: () => void; onEdit: () => void; onPickDate: () => void; onBreakdown?: () => void }) {
   const { tomorrow, dispatch } = useStore();
   if (!task) return null;
   const setPri = (p: Priority) => {
@@ -146,7 +146,7 @@ export function TaskMenu({ task, onClose, onEdit, onPickDate }: { task?: Task; o
           <Chip key={p.value} label={p.label} active={task.priority === p.value} onPress={() => setPri(p.value)} />
         ))}
       </Row>
-      <T style={[s.label, { color: colors.muted }]}>בקרוב: פרק לשלבים (AI), שלח ל... / ממתין ל...</T>
+      {onBreakdown && <Btn dark={false} label="פרק לשלבים (AI)" onPress={onBreakdown} />}
       <Btn dark={false} label="מחק" onPress={() => { dispatch({ type: 'deleteTask', id: task.id }); onClose(); }} style={{ borderColor: '#f0c4bf' }} />
     </Sheet>
   );
