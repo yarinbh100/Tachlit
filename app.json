@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "tachlit-app",
-    "slug": "tachlit-app",
+    "name": "Tachlit",
+    "slug": "tachlit",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -19,7 +19,12 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "name": "Tachlit",
+      "lang": "he"
+    },
+    "experiments": {
+      "baseUrl": "."
     }
   }
 }
