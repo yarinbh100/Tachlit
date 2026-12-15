@@ -183,6 +183,6 @@ const s = StyleSheet.create({
   count: { fontSize: 11, color: colors.muted },
   more: { fontSize: 12, color: colors.muted, paddingVertical: 2 },
   add: { fontSize: 13, color: '#55525a', paddingVertical: 4 },
-  nextBar: { position: 'absolute', left: 12, right: 12, bottom: 10, backgroundColor: colors.ink, borderRadius: 18, padding: 12, paddingHorizontal: 16, flexDirection: 'row-reverse', alignItems: 'center', gap: 12, maxWidth: 536, alignSelf: 'center' },
+  nextBar: { position: 'absolute', bottom: 10, left: 12, right: 12, marginHorizontal: 'auto', width: 'auto', backgroundColor: colors.ink, borderRadius: 18, padding: 12, paddingHorizontal: 16, flexDirection: 'row-reverse', alignItems: 'center', gap: 12, maxWidth: 536 },
   fab: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
 });
