@@ -32,7 +32,7 @@ export function Gifts() {
               <T key={x.id} style={st.muted}>{formatDM(x.date)} {x.title}: נתת {ils(x.given ?? x.budget)}{x.received ? ` · קיבלת ${ils(x.received)}` : ''}</T>
             ))}
             <Row style={{ gap: 6, marginTop: 4 }}>
-              <Chip label="צור משימה" active onPress={() => dispatch({ type: 'addTask', task: { title: `מתנה: ${g.title}`, world: 'personal', priority: 1, date: addDays(g.date, -2) < today ? today : addDays(g.date, -2), personName: g.person } })} />
+              <Chip label="תזכורת לקנות מתנה" active onPress={() => dispatch({ type: 'addTask', task: { title: `מתנה: ${g.title}`, world: 'personal', priority: 1, date: addDays(g.date, -2) < today ? today : addDays(g.date, -2), personName: g.person } })} />
             </Row>
           </Card>
         </Pressable>
@@ -100,7 +100,7 @@ export function WhatIf() {
           <Line a="פנוי עד החיוב הבא" b={`${ils(f.free)} → ${ils(f.free - perMonth - upfront)}`} />
           <Line a="מד שקט" b={`${sm.toFixed(1)} → ${smAfter.toFixed(1)} חודשים`} />
           <Line a="הפרשה להשקעה" b={`${ils(inv)} → ${ils(Math.max(0, inv - perMonth))}`} />
-          <T style={st.muted}>החישוב לפי הנתונים שהזנת. בהמשך ה-AI יציע חלופות (מקדמה, פחות תשלומים).</T>
+          <T style={st.muted}>זה חישוב לפי מה שהזנת, לא יותר.</T>
         </Card>
       )}
     </View>
@@ -134,7 +134,7 @@ export function Challenge() {
       ) : top ? (
         <Card>
           <T>ההצעה לפי החודש שעבר: הכי הרבה הלך על <T style={{ fontWeight: '800' }}>{top[0]}</T> ({ils(top[1])}).</T>
-          <Btn label={`קבל: לקצץ ${ils(Math.round(top[1] * 0.2 / 50) * 50)} ב${top[0]}`} onPress={() => md({ type: 'setChallenge', c: { month, title: `לקצץ ${ils(Math.round(top[1] * 0.2 / 50) * 50)} ב${top[0]}`, category: top[0], target: Math.round(top[1] * 0.2 / 50) * 50 } })} />
+          <Btn label={`יאללה, לקצץ ${ils(Math.round(top[1] * 0.2 / 50) * 50)} ב${top[0]}`} onPress={() => md({ type: 'setChallenge', c: { month, title: `לקצץ ${ils(Math.round(top[1] * 0.2 / 50) * 50)} ב${top[0]}`, category: top[0], target: Math.round(top[1] * 0.2 / 50) * 50 } })} />
         </Card>
       ) : (
         <T style={st.muted}>האתגר נבחר לפי החודש הקודם. אחרי חודש של רישום תקבל הצעה.</T>
@@ -213,7 +213,7 @@ export function MoneySettings() {
       </Card>
       <Card>
         <T style={st.h2}>מקורות נתונים</T>
-        <T style={st.muted}>עכשיו: רישום מהיר ידני. בשלב ה-AI: קובץ חודשי מהאשראי והבנק, SMS, קול וצילום קבלה.</T>
+        <T style={st.muted}>בינתיים רושמים ידנית, ברישום המהיר. זה לוקח שנייה.</T>
       </Card>
     </View>
   );

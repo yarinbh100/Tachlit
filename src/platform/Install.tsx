@@ -26,7 +26,7 @@ export async function shareApp(): Promise<string | undefined> {
   try {
     if ((navigator as any).share) { await (navigator as any).share(data); return undefined; }
     await navigator.clipboard.writeText(APP_URL);
-    return 'הקישור הועתק ✓';
+    return 'הקישור הועתק';
   } catch { return undefined; }
 }
 
@@ -84,12 +84,12 @@ export function ShareInstallCard() {
   if (!web) return null;
   return (
     <View style={{ backgroundColor: '#fff', borderRadius: 18, padding: 14, gap: 8, ...shadow }}>
-      <T style={{ fontWeight: '800' }}>📲 שיתוף והתקנה</T>
+      <T style={{ fontWeight: '800' }}>שיתוף והתקנה</T>
       <Row style={{ gap: 8 }}>
         <Btn label="שתף את האפליקציה" onPress={async () => setMsg(await shareApp())} style={{ flex: 1 }} />
         {!installed && <Btn dark={false} label="הוסף למסך הבית" onPress={() => setSheet(true)} style={{ flex: 1 }} />}
       </Row>
-      {installed && <T style={{ fontSize: 12, color: colors.muted }}>✓ מותקנת במסך הבית</T>}
+      {installed && <T style={{ fontSize: 12, color: colors.muted }}>כבר במסך הבית</T>}
       {msg && <T style={{ fontSize: 12, fontWeight: '700' }}>{msg}</T>}
       <InstallSheet visible={sheet} onClose={() => setSheet(false)} />
     </View>
@@ -108,7 +108,7 @@ export function InstallBanner() {
       <T style={{ fontSize: 22 }}>📲</T>
       <Pressable style={{ flex: 1 }} onPress={() => setSheet(true)} accessibilityRole="button">
         <T style={{ fontWeight: '800', color: '#1F8A53' }}>הוסף את Tachlit למסך הבית</T>
-        <T style={{ fontSize: 12, color: '#55525a' }}>אייקון, מסך מלא והתראות. 3 לחיצות.</T>
+        <T style={{ fontSize: 12, color: '#55525a' }}>נפתח כמו אפליקציה רגילה, עם התראות.</T>
       </Pressable>
       <Pressable onPress={() => { setHidden(true); AsyncStorage.setItem(HIDE, '1'); }} accessibilityLabel="סגור" hitSlop={10}><T style={{ color: colors.muted, fontSize: 16 }}>✕</T></Pressable>
       <InstallSheet visible={sheet} onClose={() => setSheet(false)} />

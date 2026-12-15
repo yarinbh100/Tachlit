@@ -70,7 +70,7 @@ function Dashboard({ open }: { open: (s: Sec) => void }) {
     <>
       <Row style={{ justifyContent: 'space-between' }}>
         <T style={st.h1}>בריאות</T>
-        <View style={{ backgroundColor: '#e6f6ec', borderRadius: 99, paddingHorizontal: 10, paddingVertical: 4 }}><T style={{ fontSize: 12, color: C.meds, fontWeight: '700' }}>🔒 רק במכשיר</T></View>
+        <View style={{ backgroundColor: '#e6f6ec', borderRadius: 99, paddingHorizontal: 10, paddingVertical: 4 }}><T style={{ fontSize: 12, color: C.meds, fontWeight: '700' }}>נשמר רק אצלך</T></View>
       </Row>
       <Row style={{ gap: 10, alignItems: 'stretch' }}>
         <Tile title="תרופות" color={C.meds} onPress={() => open('meds')}>
@@ -139,7 +139,7 @@ function Meds() {
             {m.stock != null && <Bar p={Math.min(100, ((dl ?? 0) / 30) * 100)} color={(dl ?? 99) <= 7 ? C.appt : C.meds} />}
             {(dl ?? 99) <= 7 && (
               made.includes(m.id) ? <T style={{ color: C.meds, fontSize: 12 }}>נוצרה משימה ✓</T> :
-              <Row style={{ gap: 6 }}><T style={{ fontSize: 12, flex: 1 }}>נגמרת בעוד {dl} ימים</T><Chip label="צור משימה: לקנות" active color={colors.ink} onPress={() => { dispatch({ type: 'addTask', task: { title: `לקנות / לחדש מרשם: ${m.name}`, world: 'personal', priority: 1, date: today, minutes: 20 } }); setMade([...made, m.id]); }} /></Row>
+              <Row style={{ gap: 6 }}><T style={{ fontSize: 12, flex: 1 }}>נגמרת בעוד {dl} ימים</T><Chip label="תזכורת לקנות" active color={colors.ink} onPress={() => { dispatch({ type: 'addTask', task: { title: `לקנות / לחדש מרשם: ${m.name}`, world: 'personal', priority: 1, date: today, minutes: 20 } }); setMade([...made, m.id]); }} /></Row>
             )}
             <Row style={{ gap: 8 }}>
               <Pressable onPress={() => hd({ type: 'restock', id: m.id, stock: (m.stock ?? 0) + 30 })}><T style={{ fontSize: 12, color: C.meds }}>+30 למלאי</T></Pressable>
@@ -231,9 +231,9 @@ function Workouts() {
           <View style={{ flex: 1 }}><Field placeholder="שעה" keyboardType="numeric" value={planF.hour} onChangeText={(v) => setPlanF({ ...planF, hour: v })} /></View>
         </Row>
         <Btn dark={false} label="+ לתוכנית" onPress={() => { if (planF.title.trim()) { hd({ type: 'setPlan', weekday: planF.wd, title: planF.title.trim(), hour: planF.hour ? +planF.hour : undefined }); setPlanF({ ...planF, title: '' }); } }} />
-        {h.plan.length > 0 && (added ? <T style={{ color: C.meds }}>נוסף ליומן ✓</T> :
-          <Btn label="הכנס את אימוני השבוע ליומן" onPress={() => {
-            week.forEach((k, i) => { const p = h.plan.find((x) => x.weekday === i); if (p && k >= today) dispatch({ type: 'upsertEvent', e: { title: `🏋️ ${p.title}`, date: k, hour: p.hour ?? 19, minute: 0, minutes: 60 } }); });
+        {h.plan.length > 0 && (added ? <T style={{ color: C.meds }}>נכנס ליומן</T> :
+          <Btn label="לשים את האימונים של השבוע ביומן" onPress={() => {
+            week.forEach((k, i) => { const p = h.plan.find((x) => x.weekday === i); if (p && k >= today) dispatch({ type: 'upsertEvent', e: { title: `אימון: ${p.title}`, date: k, hour: p.hour ?? 19, minute: 0, minutes: 60 } }); });
             setAdded(true);
           }} />)}
       </Card>
@@ -276,7 +276,7 @@ function SleepSec() {
           <View style={{ flex: 1 }}><T style={st.label}>קמתי</T><Field value={f.wake} onChangeText={(v) => setF({ ...f, wake: v })} /></View>
         </Row>
         <Btn label="שמור" onPress={() => { if (/^\d{1,2}:\d{2}$/.test(f.bed) && /^\d{1,2}:\d{2}$/.test(f.wake)) hd({ type: 'logSleep', s: { date: today, bed: f.bed.padStart(5, '0'), wake: f.wake.padStart(5, '0'), hours: sleepHours(f.bed, f.wake) } }); }} />
-        <T style={st.muted}>באפליקציה המותקנת: חיבור ל-Apple Health / Health Connect במקום הזנה ידנית.</T>
+        <T style={st.muted}>מחוברים לאפל בריאות? אז זה נכנס לבד.</T>
       </Card>
       <Card>
         <T style={st.muted}>יעד שינה</T>
@@ -351,7 +351,7 @@ function Treatments() {
           {t.done.length < t.total && (
             <Row style={{ gap: 6 }}>
               <Chip label="✓ מפגש בוצע היום" active color={C.treat} onPress={() => hd({ type: 'treatDone', id: t.id, day: today })} />
-              {made.includes(t.id) ? <T style={{ color: C.meds, fontSize: 12 }}>נוצרה משימה ✓</T> : <Chip label="משימה: לקבוע הבא" onPress={() => { dispatch({ type: 'addTask', task: { title: `לקבוע מפגש ${t.done.length + 1}: ${t.name}`, world: 'personal', priority: 1, date: today, minutes: 10 } }); setMade([...made, t.id]); }} />}
+              {made.includes(t.id) ? <T style={{ color: C.meds, fontSize: 12 }}>נוצרה משימה ✓</T> : <Chip label="תזכורת לקבוע" onPress={() => { dispatch({ type: 'addTask', task: { title: `לקבוע מפגש ${t.done.length + 1}: ${t.name}`, world: 'personal', priority: 1, date: today, minutes: 10 } }); setMade([...made, t.id]); }} />}
             </Row>
           )}
           <Pressable onPress={() => hd({ type: 'delTreatment', id: t.id })}><T style={{ color: C.appt, fontSize: 12 }}>מחק</T></Pressable>
@@ -391,7 +391,7 @@ function Checkups() {
               </View>
             </Row>
             <Row style={{ gap: 6 }}>
-              {(d.overdue || soon) && (made.includes(c.id) ? <T style={{ color: C.meds, fontSize: 12 }}>נוצרה משימה ✓</T> : <Chip label="משימה: לקבוע תור" active color={colors.ink} onPress={() => { dispatch({ type: 'addTask', task: { title: `לקבוע תור: ${c.name}`, world: 'personal', priority: d.overdue ? 1 : 0, date: today, minutes: 10 } }); setMade([...made, c.id]); }} />)}
+              {(d.overdue || soon) && (made.includes(c.id) ? <T style={{ color: C.meds, fontSize: 12 }}>נוצרה משימה ✓</T> : <Chip label="תזכורת לקבוע תור" active color={colors.ink} onPress={() => { dispatch({ type: 'addTask', task: { title: `לקבוע תור: ${c.name}`, world: 'personal', priority: d.overdue ? 1 : 0, date: today, minutes: 10 } }); setMade([...made, c.id]); }} />)}
               <Chip label="בוצע היום" onPress={() => hd({ type: 'checkDone', id: c.id, day: today })} />
               <Pressable onPress={() => hd({ type: 'delCheckup', id: c.id })}><T style={{ color: C.appt, fontSize: 12 }}>מחק</T></Pressable>
             </Row>

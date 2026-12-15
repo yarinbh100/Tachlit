@@ -55,7 +55,7 @@ export function EveningSummary({ visible, onClose }: { visible: boolean; onClose
   };
   return (
     <Sheet visible={visible} onClose={onClose} title="סיכום היום">
-      {canSpeak && <Btn dark={false} label="🔊 השמע לי את הסיכום" onPress={speak} />}
+      {canSpeak && <Btn dark={false} label="להקריא לי" onPress={speak} />}
       <Row style={{ gap: 8 }}>
         {[['בוצעו', doneToday.length], ['יעברו למחר', openToday.length], ['הרגלים', `${habitsDone}/${state.habits.length}`], ...(state.settings.features.money ? [['הוצאת', ils(spent)]] : [])].map(([l, v]) => (
           <View key={String(l)} style={{ flex: 1, backgroundColor: '#fff', borderRadius: 12, padding: 8 }}>
@@ -81,7 +81,7 @@ export function EveningSummary({ visible, onClose }: { visible: boolean; onClose
       {doneToday.length > 0 && <T style={{ fontSize: 13 }}>היום סגרת: {doneToday.slice(0, 5).map((t) => t.title).join(', ')}</T>}
       {radar.length > 0 && (
         <View style={{ backgroundColor: '#FFF1E6', borderRadius: 12, padding: 10, gap: 6 }}>
-          <T style={{ fontWeight: '800', color: '#C2410C' }}>רדאר דחיינות</T>
+          <T style={{ fontWeight: '800', color: '#C2410C' }}>נדחה שוב ושוב</T>
           {radar.map((t) => (
             <Row key={t.id} style={{ gap: 6, justifyContent: 'space-between' }}>
               <T style={{ flex: 1, fontSize: 13 }} numberOfLines={1}>{t.title} · נדחתה {t.postponed}×</T>
@@ -99,7 +99,7 @@ export function EveningSummary({ visible, onClose }: { visible: boolean; onClose
       <TextInput value={note} onChangeText={setNote} placeholder="משפט על היום (לא חובה)" placeholderTextColor={colors.muted} multiline
         style={{ backgroundColor: '#fff', borderRadius: 12, padding: 12, minHeight: 70, textAlign: 'right', writingDirection: 'rtl', borderWidth: 1, borderColor: colors.line, fontSize: 15 }} />
       {Platform.OS === 'web' && (typeof window !== 'undefined') && ((window as any).webkitSpeechRecognition || (window as any).SpeechRecognition) && (
-        <Btn dark={false} label="🎙️ הקלט את המשפט בקול" onPress={() => {
+        <Btn dark={false} label="להגיד בקול" onPress={() => {
           const R = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
           const r = new R(); r.lang = 'he-IL';
           r.onresult = (e: any) => setNote((n) => (n ? n + ' ' : '') + e.results[0][0].transcript);

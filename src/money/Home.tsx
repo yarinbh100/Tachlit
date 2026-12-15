@@ -43,7 +43,7 @@ export function MoneyHome({ go }: { go: (tab: string) => void }) {
           <T style={st.muted}>פנוי באמת עד החיוב הבא ({formatDM(c.nextCharge)})</T>
           <T style={[st.big, { color: f.free < 0 ? RED : M }]}>{ils(f.free)}</T>
           <T style={st.muted}>יתרה {ils(m.balance)} · פחות אשראי שיירד {ils(f.pending)} · פחות קבועות {ils(f.fixedLeft)}</T>
-          {m.balance === 0 && <T style={{ fontSize: 12, color: M, fontWeight: '700' }}>לחץ כדי להזין יתרת חשבון</T>}
+          {m.balance === 0 && <T style={{ fontSize: 12, color: M, fontWeight: '700' }}>כמה יש בחשבון? לחיצה כאן</T>}
         </Card>
       </Pressable>
       <Row style={{ gap: 10 }}>
@@ -70,19 +70,19 @@ export function MoneyHome({ go }: { go: (tab: string) => void }) {
       {state.settings.features.ai && <Row style={{ gap: 8 }}>
         <Btn dark={false} label="צילום קבלה" style={{ flex: 1 }} onPress={() => setImp('receipt')} />
         <Btn dark={false} label="קובץ חודשי" style={{ flex: 1 }} onPress={() => setImp('statement')} />
-        <Btn dark={false} label="ניתוח AI" style={{ flex: 1 }} onPress={() => setAiIns(true)} />
+        <Btn dark={false} label="מבט על החודש" style={{ flex: 1 }} onPress={() => setAiIns(true)} />
       </Row>}
 
       <T style={st.h2}>תובנות</T>
-      {ins.length === 0 && <T style={st.muted}>אין כרגע. ככל שיהיו יותר תנועות, יהיו יותר תובנות.</T>}
+      {ins.length === 0 && <T style={st.muted}>עוד אין מה להגיד. אחרי כמה שבועות של רישום יהיה פה יותר.</T>}
       {ins.map((i) => (
         <Card key={i.id} accent={color[i.level]}>
           <T style={{ fontSize: 13 }}>{i.text}</T>
           <Row style={{ gap: 6, marginTop: 4 }}>
             {i.task && (
-              <Chip label="צור משימה" active onPress={() => { dispatch({ type: 'addTask', task: { title: i.task!.title, world: i.task!.world, priority: 1, date: today } }); md({ type: 'dismiss', id: i.id }); }} />
+              <Chip label="להוסיף למשימות" active onPress={() => { dispatch({ type: 'addTask', task: { title: i.task!.title, world: i.task!.world, priority: 1, date: today } }); md({ type: 'dismiss', id: i.id }); }} />
             )}
-            <Chip label="התעלם" onPress={() => md({ type: 'dismiss', id: i.id })} />
+            <Chip label="לא עכשיו" onPress={() => md({ type: 'dismiss', id: i.id })} />
           </Row>
         </Card>
       ))}
@@ -119,7 +119,7 @@ export function QuickEntry({ visible, onClose }: { visible: boolean; onClose: ()
   return (
     <Sheet visible={visible} onClose={onClose} title="רישום מהיר">
       <Field value={text} onChangeText={setText} placeholder='"45 דלק" או "קיבלתי 3000 משכורת"' autoFocus onSubmitEditing={save} />
-      <T style={st.muted}>מזהה סכום, קטגוריה והאם זו הכנסה. קול, צילום קבלה וקובץ חודשי יגיעו עם ה-AI.</T>
+      <T style={st.muted}>כותבים כמו בהודעה, והסכום והקטגוריה נקלטים לבד.</T>
       <T style={st.label}>תשלומים</T>
       <Row style={{ gap: 6, flexWrap: 'wrap' }}>
         {[1, 3, 6, 12, 36].map((n) => <Chip key={n} label={n === 1 ? 'רגיל' : `${n}`} active={inst === n} onPress={() => setInst(n)} />)}

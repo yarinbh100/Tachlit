@@ -26,7 +26,7 @@ export function RoundMenu({ task, onClose, onEdit, onPickDate, onBreakdown, onWa
   if (!task) return null;
   const nextPri = (((task.priority + 1) % 3) as Priority);
   const items: Item[] = [
-    { key: 'tomorrow', label: 'עשה מחר', icon: '→', color: '#7A55C8', onPress: () => { dispatch({ type: 'moveTask', id: task.id, date: tomorrow }); onClose(); } },
+    { key: 'tomorrow', label: 'למחר', icon: '→', color: '#7A55C8', onPress: () => { dispatch({ type: 'moveTask', id: task.id, date: tomorrow }); onClose(); } },
     { key: 'date', label: 'תאריך', icon: '📅', onPress: onPickDate },
     { key: 'edit', label: 'עריכה', icon: '✎', onPress: onEdit },
     { key: 'pri', label: ['נמוך', 'גבוה', 'גבוה מאוד'][nextPri], icon: ['·', '!', '!!'][nextPri], color: nextPri === 2 ? '#E5484D' : nextPri === 1 ? '#E8A33B' : undefined, onPress: () => { dispatch({ type: 'updateTask', id: task.id, patch: { priority: nextPri } }); onClose(); } },
@@ -37,7 +37,7 @@ export function RoundMenu({ task, onClose, onEdit, onPickDate, onBreakdown, onWa
       onClose();
     } }] : []),
     ...(onWaiting ? [{ key: 'wait', label: 'ממתין ל...', icon: '⏳', onPress: onWaiting }] : []),
-    ...(onBreakdown ? [{ key: 'ai', label: 'פרק (AI)', icon: '✦', onPress: onBreakdown }] : []),
+    ...(onBreakdown ? [{ key: 'ai', label: 'לפרק', icon: '☰', onPress: onBreakdown }] : []),
     { key: 'del', label: 'מחק', icon: '✕', color: '#E5484D', onPress: () => { dispatch({ type: 'deleteTask', id: task.id }); onClose(); } },
   ];
   const R = 118;

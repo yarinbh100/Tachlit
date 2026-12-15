@@ -54,7 +54,7 @@ export function useLinkCapture(): string | undefined {
     if (text?.trim()) {
       const { n, first } = addText(text, q.has('inbox'));
       window.history.replaceState(null, '', window.location.pathname);
-      show(n > 1 ? `✓ נוספו ${n} משימות` : `✓ נוסף: ${first.slice(0, 40)}`);
+      show(n > 1 ? `נוספו ${n} משימות` : `נוסף: ${first.slice(0, 40)}`);
     }
     const pull = async () => {
       const token = await AsyncStorage.getItem(KEY);
@@ -70,8 +70,8 @@ export function useLinkCapture(): string | undefined {
           if (h) { hd({ type: 'appleDay', date: dayKey(new Date(it.at)), v: h }); health++; continue; }
           total += addText(String(it.text)).n;
         }
-        if (total) show(`🎙️ ${total === 1 ? 'משימה אחת נוספה' : `${total} משימות נוספו`} מסירי`);
-        else if (health) show('🍎 נתוני אפל בריאות עודכנו');
+        if (total) show(`${total === 1 ? 'משימה אחת נוספה' : `${total} משימות נוספו`} מסירי`);
+        else if (health) show('נתוני הבריאות התעדכנו');
       } catch {}
     };
     pull();
@@ -94,22 +94,22 @@ export function SiriSettings() {
   const step = (n: number, t: string) => <T key={n} style={{ fontSize: 13, lineHeight: 20 }}>{n}. {t}</T>;
   return (
     <View style={{ backgroundColor: '#fff', borderRadius: 18, padding: 14, marginTop: 12, gap: 6 }}>
-      <T style={{ fontWeight: '800' }}>🎙️ הוספה מסירי</T>
+      <T style={{ fontWeight: '800' }}>הוספה דרך סירי</T>
       <T style={{ fontSize: 12, color: colors.muted }}>"היי סירי, תכלית" ← מכתיבים ← המשימה נכנסת, בלי לפתוח את האפליקציה. אפשר גם כמה דברים ברצף.</T>
       {!token ? (
-        <Btn label="צור קישור אישי לסירי" onPress={create} />
+        <Btn label="ליצור קישור לסירי" onPress={create} />
       ) : (
         <>
           <Pressable onPress={copy} style={{ backgroundColor: colors.soft, borderRadius: 10, padding: 10 }} accessibilityRole="button" accessibilityLabel="העתק קישור">
             <T style={{ fontSize: 11, textAlign: 'left', writingDirection: 'ltr' }} numberOfLines={2}>{captureUrl(token)}</T>
-            <T style={{ fontSize: 12, fontWeight: '800', marginTop: 4 }}>{copied ? 'הועתק ✓' : 'הקש להעתקה'}</T>
+            <T style={{ fontSize: 12, fontWeight: '800', marginTop: 4 }}>{copied ? 'הועתק' : 'הקש להעתקה'}</T>
           </Pressable>
           {step(1, 'פתח את אפליקציית "קיצורים" ← + (קיצור חדש).')}
           {step(2, 'הוסף פעולה "הכתבת טקסט" (Dictate Text), ובחר שפה: עברית.')}
           {step(3, 'הוסף פעולה "קבלת תוכן של URL" (Get Contents of URL), והדבק בה את הקישור שהעתקת.')}
           {step(4, 'בפעולה הזו פתח "הצג עוד": שיטה POST, גוף בקשה "טופס" (Form), הוסף שדה בשם text וערך "טקסט מוכתב".')}
           {step(5, 'תן לקיצור שם: "תכלית". מעכשיו: "היי סירי, תכלית".')}
-          <T style={{ fontSize: 11, color: colors.muted }}>🔒 הקישור אישי, אל תשתף אותו. הטקסט נשמר בשרת רק עד שהאפליקציה אוספת אותו, ואז נמחק.</T>
+          <T style={{ fontSize: 11, color: colors.muted }}>הקישור אישי, אל תשתף אותו. הטקסט נשמר בשרת רק עד שהאפליקציה אוספת אותו, ואז נמחק.</T>
           <Row style={{ gap: 8 }}><Btn dark={false} label="החלף קישור" onPress={create} /></Row>
         </>
       )}

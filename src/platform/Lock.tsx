@@ -52,8 +52,8 @@ export function SecuritySettings() {
   const small = { ...input, fontSize: 18, padding: 10, minWidth: 0, flex: 1 };
   return (
     <View style={{ backgroundColor: '#fff', borderRadius: 18, padding: 14, marginTop: 12, gap: 8 }}>
-      <T style={{ fontWeight: '800' }}>🔐 הצפנה ונעילה</T>
-      <T style={{ fontSize: 13 }}>✓ כל מה שנשמר בטלפון מוצפן (AES-256).</T>
+      <T style={{ fontWeight: '800' }}>נעילה</T>
+      <T style={{ fontSize: 13 }}>כל מה שנשמר בטלפון מוצפן.</T>
       <T style={{ fontSize: 12, color: colors.muted }}>
         {has ? 'נעילה בקוד פעילה: בלי הקוד אי אפשר לקרוא את הנתונים, גם לא מהקבצים.' : 'להגנה מלאה, הוסף קוד נעילה. בלי קוד, מפתח ההצפנה שמור במכשיר עצמו.'}
       </T>

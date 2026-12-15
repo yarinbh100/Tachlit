@@ -102,7 +102,7 @@ function Home({ go }: { go: (t: string) => void }) {
               <T style={st.muted}>{weakTopics(fc.id, s).slice(0, 2).map((t) => t.name).join(', ') ? `חלש: ${weakTopics(fc.id, s).slice(0, 2).map((t) => t.name).join(', ')}` : `מבחן ${formatDM(first.date)}`}</T>
             </View>
           </Row>
-        ) : <T style={st.muted}>אין מבחנים קרובים. הוסף מבחן בלשונית קורסים.</T>}
+        ) : <T style={st.muted}>אין מבחנים קרובים.</T>}
         {exams.length > 0 && (
           <View style={{ marginTop: 10 }}>
             <View style={{ height: 26, justifyContent: 'center' }}>
@@ -125,7 +125,7 @@ function Home({ go }: { go: (t: string) => void }) {
       </Card>
 
       {/* Morning briefing, swipeable cards (sketch E) */}
-      <Row style={{ gap: 6 }}><T style={{ color: G, fontWeight: '800' }}>✦</T><T style={st.h2}>תדריך מהסוכן</T></Row>
+      <Row style={{ gap: 6 }}><T style={st.h2}>מה כדאי היום</T></Row>
       <HScroll>
         {brief.map((b) => (
           <View key={b.title} style={{ width: 200, backgroundColor: '#fff', borderRadius: 16, padding: 12, borderTopWidth: 3, borderTopColor: b.color, gap: 4, minHeight: 96 , ...shadow }}>
@@ -153,7 +153,7 @@ function Home({ go }: { go: (t: string) => void }) {
       })}
 
       <T style={st.h2}>היום</T>
-      {todays.length === 0 && <T style={st.muted}>אין בלוקי לימוד היום.</T>}
+      {todays.length === 0 && <T style={st.muted}>היום אין לימודים בתוכנית.</T>}
       {todays.map((t) => (
         <Card key={t.id} style={{ paddingVertical: 8 }}>
           <Row style={{ gap: 10 }}>
@@ -169,8 +169,8 @@ function Home({ go }: { go: (t: string) => void }) {
         <T style={st.muted}>{peaks.length ? `אתה הכי מרוכז ב-${peaks.map((h) => `${h}:00`).join(', ')}. בלוק מותאם: ${blockMinutes(s.sessions)} דקות. התוכנית משבצת שם קודם את הנושאים הקשים.` : `אחרי ${Math.max(0, 3 - s.sessions.length)} סשנים נוספים בטיימר אלמד מתי אתה הכי מרוכז, ואשבץ שם את הקשים.`}</T>
       </Card>
 
-      <Btn label="בנה לי תוכנית לשבוע" onPress={plan} />
-      <Btn dark={false} label="התחל סשן לימוד" onPress={() => setFocus(true)} />
+      <Btn label="לתכנן לי את השבוע" onPress={plan} />
+      <Btn dark={false} label="להתחיל ללמוד" onPress={() => setFocus(true)} />
       <Focus visible={focus} onClose={() => setFocus(false)} />
     </>
   );
@@ -203,14 +203,14 @@ function Focus({ visible, onClose }: { visible: boolean; onClose: () => void }) 
   const upcomingCourses = upcoming(s, today).map((e) => s.courses.find((c) => c.id === e.courseId)).filter(Boolean) as Course[];
   const list = [...upcomingCourses, ...s.courses.filter((c) => !upcomingCourses.includes(c))];
   return (
-    <Sheet visible={visible} onClose={() => (start ? undefined : onClose())} title="סשן לימוד">
+    <Sheet visible={visible} onClose={() => (start ? undefined : onClose())} title="לומדים">
       {!start ? (
         <>
           <T style={st.label}>קורס</T>
           <Row style={{ gap: 6, flexWrap: 'wrap' }}>{list.map((c) => <Chip key={c.id} label={c.name} active={courseId === c.id} color={c.color} onPress={() => setCourseId(c.id)} />)}</Row>
           <T style={st.label}>אורך</T>
           <Row style={{ gap: 6 }}>{[25, 40, 45, 60, 90].map((m) => <Chip key={m} label={`${m} ד׳`} active={planned === m} color={G} onPress={() => setPlanned(m)} />)}</Row>
-          <T style={st.muted}>הטיימר לומד כמה זמן אתה באמת מחזיק ובאילו שעות, ומתאים את התוכנית.</T>
+          <T style={st.muted}>עם הזמן אלמד כמה אתה מחזיק ובאיזה שעות הכי טוב לך.</T>
           <Btn label="התחל" onPress={() => setStart(Date.now())} />
         </>
       ) : (
@@ -388,7 +388,7 @@ function Exams({ go }: { go: (t: string) => void }) {
         <Card>
           <T style={st.h2}>תקופת הבחינות, סמסטר {sem.name}׳</T>
           <T style={{ fontWeight: '700', marginTop: 2 }}>{'\u2066'}{formatDM(sem.examsStart)}{sem.examsEnd ? `–${formatDM(sem.examsEnd)}` : ''}{'\u2069'}{sem.examsStart > today ? ` · מתחילה בעוד ${daysBetween(today, sem.examsStart)} ימים` : ''}</T>
-          <T style={st.muted}>מהלו״ז האקדמי. תאריך של כל מבחן מתפרסם בלוח המבחנים של המכללה.</T>
+          <T style={st.muted}>התאריך של כל מבחן יופיע כשהמכללה תפרסם את לוח הבחינות.</T>
         </Card>
       )}
       {s.courses.length === 0 && (
@@ -401,7 +401,7 @@ function Exams({ go }: { go: (t: string) => void }) {
       {missing.length > 0 && (
         <Card>
           <T style={st.h2}>חסר תאריך מבחן ({missing.length})</T>
-          <T style={st.muted}>הכי מהיר: להעלות את לוח המבחנים כשיתפרסם. או להזין כאן ידנית (יום/חודש).</T>
+          <T style={st.muted}>כשלוח הבחינות יתפרסם, אפשר פשוט להעלות אותו. בינתיים אפשר לכתוב כאן (יום/חודש).</T>
           {missing.map((c) => {
             const d = draft[c.id] ?? { a: '', b: '', w: '' };
             const set = (p: Partial<typeof d>) => setDraft({ ...draft, [c.id]: { ...d, ...p } });
@@ -435,14 +435,14 @@ function Exams({ go }: { go: (t: string) => void }) {
                 <T style={st.h2}>{c.name}</T>
                 <T style={st.muted}>{formatDM(e.date)}{e.hour !== undefined ? ` בשעה ${String(e.hour).padStart(2, '0')}:${String(e.minute ?? 0).padStart(2, '0')}` : ''} · עוד {daysBetween(today, e.date)} ימים{b ? ` · מועד ב׳ ${formatDM(b.date)}` : ''}</T>
                 {e.format ? <T style={st.muted}>{e.format}{e.room ? ` · חדר ${e.room}` : ''}</T> : null}
-                <T style={st.muted}>כדי להגיע ל-{c.target} צריך {requiredExam(c, e.weight)} במבחן</T>
+                {c.coursework != null && <T style={st.muted}>כדי לסיים עם {c.target}, צריך {requiredExam(c, e.weight)} במבחן</T>}
               </View>
             </Row>
             {weakTopics(c.id, s).slice(0, 3).map((t) => <T key={t.id} style={{ fontSize: 13 }}>• {t.name}: {t.weight}% מהמבחן, שליטה {t.mastery}/5</T>)}
           </Card>
         );
       })}
-      {courseIds.length > 0 && <Btn label="בדיקת מוכנות (30 שניות)" onPress={() => setCheck(true)} />}
+      {courseIds.length > 0 && <Btn label="כמה אני מוכן?" onPress={() => setCheck(true)} />}
       <Sheet visible={check} onClose={() => setCheck(false)} title="כמה אתה שולט?">
         {courseIds.map((cid) => {
           const c = s.courses.find((x) => x.id === cid)!;
@@ -495,7 +495,7 @@ function Grades({ go }: { go: (t: string) => void }) {
               <T style={st.h2}>{c.name}</T>
               <T style={{ fontWeight: '800', color: c.grade != null ? G : colors.muted }}>{c.grade ?? '—'}</T>
             </Row>
-            <T style={st.muted}>{c.credits} נק״ז{c.grade == null && e ? ` · צריך ${requiredExam(c, e.weight)} במבחן כדי להגיע ל-${c.target}` : ''}</T>
+            <T style={st.muted}>{c.credits} נק״ז{c.grade == null && e && c.coursework != null ? ` · צריך ${requiredExam(c, e.weight)} במבחן כדי להגיע ל-${c.target}` : ''}</T>
           </Card>
         );
       })}

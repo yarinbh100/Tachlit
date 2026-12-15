@@ -60,7 +60,7 @@ export function Invest() {
         <Line a="השלמה לכרית" b={`-${ils(inv.toCushion)}`} />
         <Line a="עודף להשקעה" b={ils(inv.invest)} bold color={M} />
         {inv.invest > 0 && (
-          <Btn label={`צור משימה: להעביר ${ils(inv.invest)}`} onPress={() => dispatch({ type: 'addTask', task: { title: `להעביר ${ils(inv.invest)} להשקעה`, world: 'personal', priority: 1, date: today } })} />
+          <Btn label={`תזכורת להעביר ${ils(inv.invest)}`} onPress={() => dispatch({ type: 'addTask', task: { title: `להעביר ${ils(inv.invest)} להשקעה`, world: 'personal', priority: 1, date: today } })} />
         )}
         <T style={[st.muted, { fontSize: 11 }]}>מציע כמה, לא במה. זה לא ייעוץ השקעות.</T>
       </Card>

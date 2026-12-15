@@ -37,7 +37,7 @@ export function AppleHealthCard() {
   return (
     <View style={{ backgroundColor: '#fff', borderRadius: 18, padding: 14, gap: 8 }}>
       <Row style={{ justifyContent: 'space-between' }}>
-        <T style={{ fontWeight: '800' }}>🍎 אפל בריאות</T>
+        <T style={{ fontWeight: '800' }}>אפל בריאות</T>
         <Pressable onPress={() => setSetup(true)}><T style={{ fontSize: 12, color: colors.muted }}>{d ? 'הגדרות' : ''}</T></Pressable>
       </Row>
       {d ? (
@@ -77,8 +77,8 @@ function AppleSetup({ visible, onClose }: { visible: boolean; onClose: () => voi
       <T style={{ fontSize: 12, color: colors.muted }}>אפל לא נותנת לאפליקציות אינטרנט גישה ישירה לבריאות, אז קיצור באייפון קורא את הנתונים ושולח אותם. בונים אותו פעם אחת, בערך 5 דקות.</T>
       {token && (
         <Row style={{ gap: 8 }}>
-          <Btn label={copied === 'url' ? 'הועתק ✓' : 'העתק קישור'} onPress={() => copy('url', captureUrl(token))} style={{ flex: 1 }} />
-          <Btn dark={false} label={copied === 'text' ? 'הועתק ✓' : 'העתק תבנית טקסט'} onPress={() => copy('text', text)} style={{ flex: 1 }} />
+          <Btn label={copied === 'url' ? 'הועתק' : 'העתק קישור'} onPress={() => copy('url', captureUrl(token))} style={{ flex: 1 }} />
+          <Btn dark={false} label={copied === 'text' ? 'הועתק' : 'העתק תבנית טקסט'} onPress={() => copy('text', text)} style={{ flex: 1 }} />
         </Row>
       )}
       {st(1, 'קיצורים ← אוטומציה ← + ← "שעה ביום": 23:30, כל יום, "הפעל מיד".')}
@@ -89,7 +89,7 @@ function AppleSetup({ visible, onClose }: { visible: boolean; onClose: () => voi
       {st(6, 'פעולה "טקסט": הדבק את התבנית, והחלף כל [..] במשתנה שלו.')}
       {st(7, 'פעולה "קבלת תוכן של URL": הדבק את הקישור, שיטה POST, גוף "טופס", שדה text = הטקסט.')}
       <T style={{ fontSize: 12, color: colors.muted }}>מספיק גם רק צעדים ושינה. כשהאפליקציה נפתחת, היא אוספת את הנתונים ומציגה אותם כאן.</T>
-      <T style={{ fontSize: 11, color: colors.muted }}>🔒 המספרים עוברים בשרת רק עד שהאפליקציה אוספת אותם, ואז נמחקים. בטלפון הם נשמרים מוצפנים, ולענן לא עולים.</T>
+      <T style={{ fontSize: 11, color: colors.muted }}>המספרים עוברים בשרת רק עד שהאפליקציה אוספת אותם, ואז נמחקים. בטלפון הם נשמרים מוצפנים, ולענן לא עולים.</T>
     </Sheet>
   );
 }

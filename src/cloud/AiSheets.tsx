@@ -71,7 +71,7 @@ export function BrainDump({ visible, onClose }: { visible: boolean; onClose: () 
     <Sheet visible={visible} onClose={close} title="שפיכת מוח">
       {!tasks && (
         <>
-          <T style={{ fontSize: 12, color: colors.muted }}>כתוב הכול, בלי סדר. ה-AI יפרק למשימות וינתב לעולמות. במקלדת אפשר להכתיב בקול.</T>
+          <T style={{ fontSize: 12, color: colors.muted }}>לכתוב הכול, בלי סדר. אני אפרק את זה למשימות ואשים כל אחת במקום שלה. אפשר גם להכתיב.</T>
           <TextInput value={text} onChangeText={setText} multiline autoFocus placeholder="צריך להזמין תפוזים, לדבר עם אבי על המשמרות, לסיים את העבודה בסטטיסטיקה..." placeholderTextColor={colors.muted}
             style={{ backgroundColor: '#fff', borderRadius: 12, padding: 12, minHeight: 140, textAlign: 'right', writingDirection: 'rtl', fontSize: 15, borderWidth: 1, borderColor: colors.line }} />
           {busy ? <ActivityIndicator /> : <Btn label="פרק למשימות" onPress={() => text.trim() && run(async () => setTasks((await cloud.ai<{ tasks: AiTask[] }>('dump', { text, today })).tasks))} />}
@@ -187,12 +187,12 @@ export function AiInsights({ visible, onClose }: { visible: boolean; onClose: ()
   }, [visible]);
   const color: Record<string, string> = { red: '#c0392b', yellow: '#E0A82E', green: '#27ae60' };
   return (
-    <Sheet visible={visible} onClose={onClose} title="ניתוח AI">
+    <Sheet visible={visible} onClose={onClose} title="מבט על החודש">
       {busy && <ActivityIndicator />}
       {list?.map((x, i) => (
         <View key={i} style={{ backgroundColor: '#fff', borderRadius: 12, padding: 10, borderRightWidth: 4, borderRightColor: color[x.level] ?? colors.muted, gap: 6 }}>
           <T style={{ fontSize: 13 }}>{x.text}</T>
-          {x.task && <Btn dark={false} label={`צור משימה: ${x.task}`} onPress={() => dispatch({ type: 'addTask', task: { title: x.task!, world: 'personal', priority: 1, date: today } })} />}
+          {x.task && <Btn dark={false} label={`להוסיף למשימות: ${x.task}`} onPress={() => dispatch({ type: 'addTask', task: { title: x.task!, world: 'personal', priority: 1, date: today } })} />}
         </View>
       ))}
       {err && <T style={{ color: '#c0392b', fontSize: 12 }}>{err}</T>}

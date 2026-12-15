@@ -20,7 +20,7 @@ export function CloudSettings() {
   return (
     <View style={{ backgroundColor: '#fff', borderRadius: 16, padding: 12, gap: 8 }}>
       <Row style={{ justifyContent: 'space-between' }}>
-        <T style={{ fontWeight: '700' }}>ענן ו-AI</T>
+        <T style={{ fontWeight: '700' }}>גיבוי וסנכרון</T>
         <T style={{ fontSize: 12, color: cloud.status === 'error' ? '#c0392b' : colors.muted }}>{STATUS[cloud.status]}</T>
       </Row>
       {!cloud.config && (
@@ -50,12 +50,12 @@ export function CloudSettings() {
           </T>
           {cloud.needsKey ? (
             <>
-              <T style={{ fontSize: 13, fontWeight: '700' }}>🔒 הזן את הסיסמה פעם אחת כדי לפתוח את ההצפנה במכשיר הזה</T>
+              <T style={{ fontSize: 13, fontWeight: '700' }}>צריך את הסיסמה פעם אחת כדי לפתוח את הגיבוי במכשיר הזה</T>
               <TextInput value={pw} onChangeText={setPw} placeholder="סיסמה" secureTextEntry style={input} placeholderTextColor={colors.muted} />
               <Btn label="פתח" onPress={async () => { setMsg(await cloud.unlock(pw)); setPw(''); }} />
             </>
           ) : (
-            <T style={{ fontSize: 12, color: colors.muted }}>🔒 מוצפן מקצה לקצה: השרת שומר רק טקסט מוצפן, והמפתח נגזר מהסיסמה שלך ונשאר במכשיר. הערות אישיות על אנשים ובריאות לא עולות לענן בכלל.</T>
+            <T style={{ fontSize: 12, color: colors.muted }}>הכול מוצפן לפני שהוא עולה. השרת רואה רק ג׳יבריש, והמפתח נשאר אצלך. הערות על אנשים ונתוני בריאות לא עולים בכלל.</T>
           )}
           <Row style={{ gap: 8 }}>
             <Btn label="סנכרן עכשיו" style={{ flex: 1 }} onPress={cloud.syncNow} />

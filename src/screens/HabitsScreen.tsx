@@ -58,7 +58,7 @@ export function HabitsScreen() {
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={s.page}>
         <T style={s.h1}>הרגלים</T>
-        <T style={{ color: colors.muted, fontSize: 12 }}>לחיצה על הטבעת מוסיפה התקדמות. לחיצה ארוכה: הורדה, הקפאת רצף ומחיקה.</T>
+        <T style={{ color: colors.muted, fontSize: 12 }}>נוגעים בטבעת כשעשית. לחיצה ארוכה לשאר האפשרויות.</T>
         {state.habits.length === 0 && <T style={{ marginTop: 20 }}>עוד אין הרגלים. מתחילים באחד קטן.</T>}
         {state.habits.map((h) => (
           <View key={h.id} style={s.card}>
@@ -110,13 +110,13 @@ export function HabitsScreen() {
           <Chip label="בלי" active={remindAt === undefined} onPress={() => setRemindAt(undefined)} />
           {[7, 9, 13, 18, 21].map((n) => <Chip key={n} label={`${String(n).padStart(2, '0')}:00`} active={remindAt === n} onPress={() => setRemindAt(n)} />)}
         </Row>
-        <Btn label="צור הרגל" onPress={add} />
+        <Btn label="הוספה" onPress={add} />
       </Sheet>
 
       <Sheet visible={!!menu} onClose={() => setMenu(undefined)} title={menu?.name}>
-        {menu && <Btn dark={false} label="הורד 1 מהיום" onPress={() => { dispatch({ type: 'bumpHabit', id: menu.id, day: today, delta: -1 }); setMenu(undefined); }} />}
+        {menu && <Btn dark={false} label="להוריד אחד" onPress={() => { dispatch({ type: 'bumpHabit', id: menu.id, day: today, delta: -1 }); setMenu(undefined); }} />}
         {menu && !menu.perWeek && (freezesThisMonth(menu) < 2 ? (
-          <Btn dark={false} label={`❄️ הקפא רצף להיום (נשארו ${2 - freezesThisMonth(menu)} החודש)`} onPress={() => { dispatch({ type: 'patchHabit', id: menu.id, patch: { freezes: [...(menu.freezes ?? []), today] } }); setMenu(undefined); }} />
+          <Btn dark={false} label={`להקפיא את הרצף היום (נשארו ${2 - freezesThisMonth(menu)} החודש)`} onPress={() => { dispatch({ type: 'patchHabit', id: menu.id, patch: { freezes: [...(menu.freezes ?? []), today] } }); setMenu(undefined); }} />
         ) : <T style={{ color: colors.muted, fontSize: 12 }}>ניצלת את 2 ההקפאות של החודש.</T>)}
         {menu && <Btn dark={false} label="מחק הרגל" onPress={() => { dispatch({ type: 'deleteHabit', id: menu.id }); setMenu(undefined); }} />}
       </Sheet>

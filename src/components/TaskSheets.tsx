@@ -87,13 +87,13 @@ export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProjec
 
   return (
     <Sheet visible={visible} onClose={onClose} title={task ? 'עריכת משימה' : 'משימה חדשה'}>
-      <TextInput autoFocus={!task} value={title} onChangeText={setTitle} placeholder="מה צריך לעשות? (אפשר: מחר ב-10 !)" placeholderTextColor={colors.muted} onSubmitEditing={save} style={s.input} accessibilityLabel="שם המשימה" />
+      <TextInput autoFocus={!task} value={title} onChangeText={setTitle} placeholder="מה צריך לעשות?" placeholderTextColor={colors.muted} onSubmitEditing={save} style={s.input} accessibilityLabel="שם המשימה" />
       <Row style={s.wrap}>
-        <Pill p="world" label={`${worlds[eff.world].label}${autoWorld ? ' 🧭' : ''}`} color={worlds[eff.world].color} />
-        <Pill p="date" label={`📅 ${dayLabel(eff.date)}`} on />
-        <Pill p="hour" label={eff.hour !== undefined ? `🕐 ${String(eff.hour).padStart(2, '0')}:00` : '🕐 שעה'} on={eff.hour !== undefined} />
+        <Pill p="world" label={`${worlds[eff.world].label}`} color={worlds[eff.world].color} />
+        <Pill p="date" label={dayLabel(eff.date)} on />
+        <Pill p="hour" label={eff.hour !== undefined ? `${String(eff.hour).padStart(2, '0')}:00` : 'שעה'} on={eff.hour !== undefined} />
         <Pill p="priority" label={eff.priority ? priorities[eff.priority].label : 'עדיפות'} on={!!eff.priority} />
-        <Pill p="more" label="עוד ⋯" />
+        <Pill p="more" label="עוד" />
       </Row>
 
       {panel === 'world' && (
@@ -120,14 +120,14 @@ export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProjec
       )}
       {busy && lighter && (
         <Pressable onPress={() => setDate(lighter.key)} style={s.warn}>
-          <T style={{ fontSize: 12 }}>⚠️ {dayLabel(busy.key)} כבר עמוס ({busy.count} משימות). {dayLabel(lighter.key)} פנוי יותר. <T style={{ fontWeight: '800', fontSize: 12 }}>להעביר?</T></T>
+          <T style={{ fontSize: 12 }}>{dayLabel(busy.key)} כבר עמוס ({busy.count} משימות). {dayLabel(lighter.key)} פנוי יותר. <T style={{ fontWeight: '800', fontSize: 12 }}>להעביר?</T></T>
         </Pressable>
       )}
       {panel === 'more' && (
         <View style={{ gap: 6 }}>
           <T style={s.label}>זמן משוער</T>
           <Row style={s.wrap}>{MINUTES.map((m) => <Chip key={m} label={m < 60 ? `${m} דק׳` : `${m / 60} ש׳`} active={eff.minutes === m} onPress={() => setMinutes(m)} />)}</Row>
-          <Row style={s.wrap}><Chip label="דדליין קשיח (לא מתגלגל בשקט)" active={hard} color="#E5484D" onPress={() => setHard(!hard)} /></Row>
+          <Row style={s.wrap}><Chip label="חייב לקרות עד התאריך" active={hard} color="#E5484D" onPress={() => setHard(!hard)} /></Row>
           <T style={s.label}>קשור לאדם</T>
           <TextInput value={person || parsed?.personName || ''} onChangeText={setPerson} placeholder="שם" placeholderTextColor={colors.muted} style={s.input} />
           {state.people.length > 0 && <Row style={s.wrap}>{state.people.slice(-6).map((p) => <Chip key={p.id} label={p.name} active={eff.person === p.name} onPress={() => setPerson(eff.person === p.name ? '' : p.name)} />)}</Row>}
@@ -162,7 +162,7 @@ export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProjec
           })}
         </View>
       )}
-      {autoWorld && eff.title ? <T style={{ fontSize: 11, color: colors.muted }}>🧭 הסקשן נבחר אוטומטית{parsed?.why ? ` (${parsed.why})` : ''}. לחץ עליו כדי לשנות.</T> : null}
+      {autoWorld && eff.title ? <T style={{ fontSize: 11, color: colors.muted }}>שייכתי לבד{parsed?.why ? ` (${parsed.why})` : ''}. אפשר ללחוץ ולשנות.</T> : null}
       <Btn label={task ? 'שמור' : 'הוסף'} onPress={save} style={{ marginTop: 6 }} />
     </Sheet>
   );
@@ -178,7 +178,7 @@ export function TaskMenu({ task, onClose, onEdit, onPickDate, onBreakdown }: { t
   };
   return (
     <Sheet visible onClose={onClose} title={task.title}>
-      <Btn label="עשה מחר" onPress={() => { dispatch({ type: 'moveTask', id: task.id, date: tomorrow }); onClose(); }} />
+      <Btn label="למחר" onPress={() => { dispatch({ type: 'moveTask', id: task.id, date: tomorrow }); onClose(); }} />
       <Btn dark={false} label="בחר תאריך" onPress={onPickDate} />
       <Btn dark={false} label="עריכה" onPress={onEdit} />
       <T style={s.label}>עדיפות</T>
@@ -187,7 +187,7 @@ export function TaskMenu({ task, onClose, onEdit, onPickDate, onBreakdown }: { t
           <Chip key={p.value} label={p.label} active={task.priority === p.value} onPress={() => setPri(p.value)} />
         ))}
       </Row>
-      {onBreakdown && <Btn dark={false} label="פרק לשלבים (AI)" onPress={onBreakdown} />}
+      {onBreakdown && <Btn dark={false} label="לפרק לשלבים" onPress={onBreakdown} />}
       <Btn dark={false} label="מחק" onPress={() => { dispatch({ type: 'deleteTask', id: task.id }); onClose(); }} style={{ borderColor: '#f0c4bf' }} />
     </Sheet>
   );

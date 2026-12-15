@@ -15,14 +15,14 @@ const FEATURES: { key: string; label: string; desc: string; icon?: string }[] = 
   { key: 'renewals', label: 'מרכז תוקף', desc: 'רישיון, ביטוח, טסט ודרכון, עם התראה לפני שפג' },
   { key: 'heatStrip', label: 'פס עומס שעתי', desc: 'במסך היום, לפי משימות עם שעה' },
   { key: 'habits', label: 'הרגלים', desc: 'משבצת טבעות במסך היום' },
-  { key: 'study', label: 'לימודים', desc: 'פלטפורמת לימודים עם סוכן, שיבוץ ומצב שבוע מבחנים' },
+  { key: 'study', label: 'לימודים', desc: 'קורסים, מבחנים ותוכנית למידה' },
   { key: 'dev', label: 'פיתוח אישי', desc: 'עולם משימות נפרד' },
   { key: 'projects', label: 'פרויקטים', desc: 'מעקב עם רמזור וצעד הבא' },
   { key: 'people', label: 'אנשים', desc: 'פרופילים, סגירת לולאה וקשר כהרגל' },
-  { key: 'money', label: 'כסף', desc: 'פלטפורמת ניהול הכסף' },
+  { key: 'money', label: 'כסף', desc: 'כמה נשאר עד החיוב הבא, ולאן הולך הכסף' },
   { key: 'health', label: 'בריאות וכושר', desc: 'תרופות, אימונים, שינה, תורים. נשמר רק במכשיר' },
   { key: 'summary', label: 'סיכום ערב', desc: 'כפתור סיכום במסך היום מ-18:00' },
-  { key: 'ai', label: 'עוזר AI', desc: 'שפיכת מוח, פירוק משימה, קבלות וניתוח כסף. דורש מפתח Anthropic בתשלום' },
+  { key: 'ai', label: 'עוזר חכם (בתשלום)', desc: 'פירוק משימות, קבלות וניתוח כסף. דורש מפתח בתשלום' },
 ];
 const ICONS: Record<string, string> = {"rollover": "↻", "tips": "💡", "renewals": "📄", "heatStrip": "▦", "habits": "◎", "study": "🎓", "dev": "🌱", "projects": "🚦", "people": "👥", "money": "₪", "health": "♥", "summary": "🌙", "ai": "✦"};
 export const ROLES = [{ key: 'manager', label: 'מנהל' }, { key: 'founder', label: 'יזם' }, { key: 'student', label: 'סטודנט' }];
@@ -55,7 +55,7 @@ export function SettingsScreen() {
             </Pressable>
           ))}
         </Row>
-        <T style={{ fontSize: 12, color: colors.muted, marginTop: 6 }}>ערכה מדליקה פיצ׳רים. מתחת אפשר להוסיף או לכבות כל אחד.</T>
+        <T style={{ fontSize: 12, color: colors.muted, marginTop: 6 }}>בוחרים בסיס, ומתחת מדליקים או מכבים מה שרוצים.</T>
       </View>
 
       <View style={s.card}>
@@ -74,7 +74,7 @@ export function SettingsScreen() {
         </Row>
         <T style={s.label}>מצב חנות / בית</T>
         <Row style={{ gap: 6, flexWrap: 'wrap' }}>
-          <Chip label={st.workPlace ? 'מיקום העבודה נשמר ✓ (לעדכן)' : 'אני בעבודה עכשיו: שמור מיקום'} active={!!st.workPlace} onPress={saveWork} />
+          <Chip label={st.workPlace ? 'מיקום העבודה שמור (לעדכן)' : 'אני בעבודה עכשיו, לשמור מיקום'} active={!!st.workPlace} onPress={saveWork} />
           {st.workPlace && <Chip label="מחק" onPress={() => dispatch({ type: 'patchSettings', patch: { workPlace: undefined } })} />}
         </Row>
         <T style={{ fontSize: 11, color: colors.muted }}>כשאתה ליד העבודה, עבודה מוצגת ראשונה. בבית, אישי ראשון. המיקום נשמר רק במכשיר.</T>
@@ -107,7 +107,7 @@ export function SoonScreen({ title, items }: { title: string; items: string[] })
   return (
     <ScrollView contentContainerStyle={s.page}>
       <T style={s.h1}>{title}</T>
-      <T style={{ color: colors.muted }}>בשלב הבא. מה שאושר באפיון:</T>
+      <T style={{ color: colors.muted }}>עוד לא כאן. זה מה שמתוכנן:</T>
       {items.map((i) => <View key={i} style={s.card}><T>{i}</T></View>)}
     </ScrollView>
   );

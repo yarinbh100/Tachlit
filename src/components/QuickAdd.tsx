@@ -94,10 +94,10 @@ export function QuickAdd({ visible, onClose, onMore, defaultHour, voice }: {
   });
 
   const chipsFor = (t: (typeof items)[number]) => [
-    t.inbox ? '📥 איסוף' : t.date === today ? 'היום' : `${hebrewDayLetters[fromKey(t.date).getDay()]}׳ ${formatDM(t.date)}`,
+    t.inbox ? 'איסוף' : t.date === today ? 'היום' : `${hebrewDayLetters[fromKey(t.date).getDay()]}׳ ${formatDM(t.date)}`,
     t.hour !== undefined ? `${String(t.hour).padStart(2, '0')}:00` : '',
     t.priority ? priorities[t.priority].label : '',
-    t.personName ? `👤 ${t.personName}` : '',
+    t.personName ? `עם ${t.personName}` : '',
     t.minutes && t.minutes !== 30 ? `${t.minutes} דק׳` : '',
   ].filter(Boolean);
 
@@ -135,7 +135,7 @@ export function QuickAdd({ visible, onClose, onMore, defaultHour, voice }: {
           </Pressable>
         )}
       </Row>
-      {listening && <T style={{ color: '#E5484D', fontSize: 12 }}>מקשיב... אפשר לדבר כמה דברים ברצף ("...וגם...", "...ואז...")</T>}
+      {listening && <T style={{ color: '#E5484D', fontSize: 12 }}>מקשיב... אפשר להגיד כמה דברים ברצף</T>}
       {question ? (
         <View style={[s.preview, { backgroundColor: colors.ink }]}>
           <T style={{ fontWeight: '800', fontSize: 15, color: '#fff' }}>{question.title}</T>
@@ -143,7 +143,7 @@ export function QuickAdd({ visible, onClose, onMore, defaultHour, voice }: {
         </View>
       ) : items.length ? (
         <View style={{ gap: 6 }}>
-          {items.length > 1 && <T style={{ fontSize: 12, fontWeight: '700', color: colors.muted }}>🎙️ זיהיתי {items.length} משימות</T>}
+          {items.length > 1 && <T style={{ fontSize: 12, fontWeight: '700', color: colors.muted }}>יצאו {items.length} משימות</T>}
           {items.map((t, i) => (
             <View key={i} style={s.preview}>
               <T style={{ fontWeight: '700', fontSize: 15 }}>{t.title}</T>
@@ -153,19 +153,19 @@ export function QuickAdd({ visible, onClose, onMore, defaultHour, voice }: {
                 </Pressable>
                 {chipsFor(t).map((c) => <View key={c} style={s.chip}><T style={{ fontSize: 12, fontWeight: '600' }}>{c}</T></View>)}
               </Row>
-              <T style={{ fontSize: 11, color: colors.muted, marginTop: 4 }}>{over[i] ? 'אזכור את זה להבא ✓' : t.why ? `🧭 ${t.why}` : 'לא בטוח בסקשן: לחץ כדי לבחור'}</T>
+              <T style={{ fontSize: 11, color: colors.muted, marginTop: 4 }}>{over[i] ? 'סגור, אזכור להבא' : t.why ? t.why : 'לא בטוח לאן זה שייך, אפשר ללחוץ ולבחור'}</T>
             </View>
           ))}
         </View>
       ) : (
         <T style={{ color: colors.muted, fontSize: 12, lineHeight: 18 }}>
-          כתוב או דבר חופשי: מחר, ביום חמישי, 12/01, ב-10, 30 דק׳, ! לעדיפות, @שם. הודעה ארוכה תתפצל לכמה משימות. שאלה ("מה יש לי מחר?") תקבל תשובה.
+          פשוט לכתוב כמו שמדברים, למשל "מחר ב-10 להתקשר לספק". אפשר לזרוק כמה דברים ביחד, או לשאול "מה יש לי מחר?".
         </T>
       )}
       {!question && (
         <Row style={{ gap: 6 }}>
           <Pressable onPress={() => setToInbox(!toInbox)} style={[s.chip, toInbox && { backgroundColor: colors.ink }]} accessibilityRole="switch" accessibilityState={{ checked: toInbox }}>
-            <T style={{ fontSize: 12, fontWeight: '700', color: toInbox ? '#fff' : colors.ink }}>📥 לאיסוף, אמיין אחר כך</T>
+            <T style={{ fontSize: 12, fontWeight: '700', color: toInbox ? '#fff' : colors.ink }}>לאיסוף, אסדר אחר כך</T>
           </Pressable>
         </Row>
       )}

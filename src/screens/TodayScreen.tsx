@@ -141,7 +141,7 @@ export function TodayScreen({ onOpenHabits, onSummary, onOpenInbox, planSignal }
     return (
       <Pressable onPress={() => setSection(w)} style={[s.tile, s.small]} accessibilityRole="button" accessibilityLabel={`${worlds[w].label}, ${open.length} פתוחות`}>
         <Head w={w} list={list} small />
-        <T style={{ fontSize: 12, color: open[0] ? colors.ink : colors.muted }} numberOfLines={2}>{open[0]?.title ?? (list.length ? 'הכול בוצע ✓' : '+ הוסף')}</T>
+        <T style={{ fontSize: 12, color: open[0] ? colors.ink : colors.muted }} numberOfLines={2}>{open[0]?.title ?? (list.length ? 'הכול בוצע' : '+ הוסף')}</T>
       </Pressable>
     );
   };
@@ -177,12 +177,12 @@ export function TodayScreen({ onOpenHabits, onSummary, onOpenInbox, planSignal }
         {examMode && (
           <Pressable onPress={() => setShowAll(!showAll)} style={s.examBar}>
             <T style={{ fontWeight: '800', color: '#D9485F' }}>מצב שבוע מבחנים</T>
-            <T style={{ fontSize: 12, color: '#55525a' }}>{showAll ? 'מוצג הכול · הקש להסתיר שוב' : hidden.length ? `הוסתרו ${hidden.length} משימות לא דחופות · הקש להציג` : 'רק מה שדחוף ולימודים'}</T>
+            <T style={{ fontSize: 12, color: '#55525a' }}>{showAll ? 'הכול מוצג. נגיעה כדי להסתיר שוב' : hidden.length ? `הסתרתי ${hidden.length} דברים שיכולים לחכות. נגיעה כדי לראות` : 'רק מה שדחוף ולימודים'}</T>
           </Pressable>
         )}
         {outdoor && (
           <View style={s.rain}>
-            <T style={{ fontWeight: '800', color: '#2F6FDB' }}>🌧️ צפוי גשם בסביבות {String(rain).padStart(2, '0')}:00</T>
+            <T style={{ fontWeight: '800', color: '#2F6FDB' }}>צפוי גשם בסביבות {String(rain).padStart(2, '0')}:00</T>
             <T style={{ fontSize: 12, color: '#55525a' }}>יש לך סידורים בחוץ היום. כדאי להקדים אותם.</T>
           </View>
         )}
@@ -190,20 +190,20 @@ export function TodayScreen({ onOpenHabits, onSummary, onOpenInbox, planSignal }
         {(holidays.length > 0 || stuck.length > 0 || remind.length > 0 || renewSoon.length > 0) && (
           <View style={{ gap: 6 }}>
             {holidays.map((h) => (
-              <View key={h.name} style={[s.note, { backgroundColor: '#FFF1D0' }]}><T style={{ fontWeight: '700', color: '#8A5A00', fontSize: 13 }}>✡ {h.name}{h.off ? ' · יום חג' : ''}</T></View>
+              <View key={h.name} style={[s.note, { backgroundColor: '#FFF1D0' }]}><T style={{ fontWeight: '700', color: '#8A5A00', fontSize: 13 }}>{h.name}{h.off ? ' · יום חג' : ''}</T></View>
             ))}
             {remind.map((h) => (
               <Pressable key={h.id} onPress={() => dispatch({ type: 'bumpHabit', id: h.id, day: today, delta: 1 })} style={[s.note, { backgroundColor: '#E9F8EF' }]}>
-                <T style={{ fontWeight: '700', color: '#1F8A53', fontSize: 13 }}>⏰ {h.name}: עוד לא היום. הקש לסמן</T>
+                <T style={{ fontWeight: '700', color: '#1F8A53', fontSize: 13 }}>{h.name}: עוד לא היום</T>
               </Pressable>
             ))}
             {renewSoon.map((r) => (
-              <View key={r.id} style={[s.note, { backgroundColor: '#FDECEA' }]}><T style={{ fontWeight: '700', color: '#B42318', fontSize: 13 }}>📄 {r.name}: {daysTo(r.due) < 0 ? 'פג תוקף!' : `פג בעוד ${daysTo(r.due)} ימים`}</T></View>
+              <View key={r.id} style={[s.note, { backgroundColor: '#FDECEA' }]}><T style={{ fontWeight: '700', color: '#B42318', fontSize: 13 }}>{r.name}: {daysTo(r.due) < 0 ? 'פג תוקף!' : `פג בעוד ${daysTo(r.due)} ימים`}</T></View>
             ))}
             {stuck.length > 0 && (
               <Pressable onPress={() => setMenuTask(stuck[0])} style={[s.note, { backgroundColor: '#FFF1E6' }]}>
-                <T style={{ fontWeight: '800', color: '#C2410C', fontSize: 13 }}>רדאר דחיינות: "{stuck[0].title}" נדחתה {stuck[0].postponed} פעמים</T>
-                <T style={{ fontSize: 12, color: '#55525a' }}>אולי לפרק, להעביר למישהו או לוותר? הקש לאפשרויות</T>
+                <T style={{ fontWeight: '800', color: '#C2410C', fontSize: 13 }}>"{stuck[0].title}" נדחתה כבר {stuck[0].postponed} פעמים</T>
+                <T style={{ fontSize: 12, color: '#55525a' }}>אולי לפרק, להעביר למישהו, או פשוט לוותר?</T>
               </Pressable>
             )}
           </View>
@@ -213,14 +213,14 @@ export function TodayScreen({ onOpenHabits, onSummary, onOpenInbox, planSignal }
         {isToday && <WeekGoals onPlan={() => setPlanWeek(true)} />}
         {isToday && inboxCount > 0 && onOpenInbox && (
           <Pressable onPress={onOpenInbox} style={[s.note, { backgroundColor: '#EEF2FF' }]} accessibilityRole="button">
-            <T style={{ fontWeight: '700', color: '#3730A3', fontSize: 13 }}>📥 {inboxCount === 1 ? 'פריט אחד מחכה' : `${inboxCount} פריטים מחכים`} באיסוף. הקש למיון</T>
+            <T style={{ fontWeight: '700', color: '#3730A3', fontSize: 13 }}>{inboxCount === 1 ? 'דבר אחד מחכה' : `${inboxCount} דברים מחכים`} באיסוף</T>
           </Pressable>
         )}
 
         {f.heatStrip && (
           <View style={s.card}>
             <Row style={{ justifyContent: 'space-between', marginBottom: 8 }}>
-              <T style={{ fontWeight: '800', fontSize: 13 }}>עומס לפי שעות</T>
+              <T style={{ fontWeight: '800', fontSize: 13 }}>איך היום נראה</T>
               {nextEvent && <T style={{ fontSize: 11, color: colors.muted }}>הבא: {nextEvent.title} בעוד {evIn < 60 ? `${evIn} דק׳` : `${Math.floor(evIn / 60)}:${String(evIn % 60).padStart(2, '0')} ש׳`}</T>}
             </Row>
             <HeatStrip slots={heat} nowHour={isToday ? now.getHours() : undefined} windows={windows} onWindow={(h) => setQuick({ open: true, hour: h })} />
@@ -273,13 +273,13 @@ export function TodayScreen({ onOpenHabits, onSummary, onOpenInbox, planSignal }
         {isToday && (
           <Row style={{ gap: 8 }}>
             <Pressable onPress={() => setShort(true)} style={[s.action, { flex: 1 }]} accessibilityRole="button">
-              <T style={{ fontWeight: '800' }}>⏱ יש לי {freeMin >= 120 ? 'שעה פנויה' : `${freeMin} דקות`}</T>
+              <T style={{ fontWeight: '800' }}>יש לי {freeMin >= 120 ? 'שעה פנויה' : `${freeMin} דקות`}</T>
               <T style={{ fontSize: 11, color: colors.muted }}>{fits.length ? `${fits.length} משימות נכנסות בזמן הזה` : 'אין משימה קצרה מספיק'}</T>
             </Pressable>
             {onSummary && now.getHours() >= 17 && (
               <Pressable onPress={onSummary} style={[s.action, { flex: 1, backgroundColor: '#2B2457' }]} accessibilityRole="button">
-                <T style={{ fontWeight: '800', color: '#fff' }}>{state.summaries.some((x) => x.date === today) ? 'סיכום היום ✓' : '🌙 סיכום היום'}</T>
-                <T style={{ fontSize: 11, color: 'rgba(255,255,255,.7)' }}>2 דקות, וסוגרים את היום</T>
+                <T style={{ fontWeight: '800', color: '#fff' }}>{state.summaries.some((x) => x.date === today) ? 'סגרת את היום' : 'לסגור את היום'}</T>
+                <T style={{ fontSize: 11, color: 'rgba(255,255,255,.7)' }}>מה הלך, ומה עובר למחר</T>
               </Pressable>
             )}
           </Row>
@@ -290,12 +290,12 @@ export function TodayScreen({ onOpenHabits, onSummary, onOpenInbox, planSignal }
 
       {loopTask && (() => {
         const p = state.people.find((x) => x.id === loopTask.personId);
-        const url = waFor(p, `היי ${p?.name}, עדכון: ${loopTask.title} ✓`);
+        const url = waFor(p, `היי ${p?.name}, רק מעדכן שסגרתי את זה: ${loopTask.title}`);
         return p && url ? (
           <View style={s.toast}>
             <T style={{ color: '#fff', flex: 1, fontSize: 13 }} numberOfLines={2}>לעדכן את {p.name} שזה בוצע?</T>
             <Pressable onPress={() => { Linking.openURL(url); dispatch({ type: 'touchPerson', id: p.id, date: today }); setLoopTask(undefined); }} style={s.toastBtn}>
-              <T style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>💬 שלח</T>
+              <T style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>לשלוח</T>
             </Pressable>
           </View>
         ) : null;

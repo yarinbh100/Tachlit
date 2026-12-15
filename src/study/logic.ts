@@ -161,8 +161,8 @@ export function briefing(s: StudyState, main: Main, today: string): Brief[] {
   out.push({
     title: 'היום',
     text: todays.length
-      ? `${todays.length} בלוקים, ${Math.round(todays.reduce((a, t) => a + t.minutes, 0) / 6) / 10} שעות.${busy.length ? ` עקפתי ${busy.length} אירועים.` : ''}${peaks.length ? ` הראשון בשעת שיא (${peaks[0]}:00).` : ''}`
-      : 'אין בלוקים היום. אפשר לבנות תוכנית לשבוע בלחיצה.',
+      ? `${todays.length} בלוקים, ${Math.round(todays.reduce((a, t) => a + t.minutes, 0) / 6) / 10} שעות.${busy.length ? ` מסביב ל-${busy.length} אירועים ביומן.` : ''}${peaks.length ? ` הראשון בשעת שיא (${peaks[0]}:00).` : ''}`
+      : 'היום אין לימודים בתוכנית.',
     color: GRN,
   });
   const close = exams.find((e, i) => exams[i + 1] && daysBetween(e.date, exams[i + 1].date) <= 3);

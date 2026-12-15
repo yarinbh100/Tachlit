@@ -148,10 +148,10 @@ export function SyllabusImport({ done }: { done: () => void }) {
       }} />}
       {!courses && !acad && !sheet && (
         <Card>
-          <T style={st.h2}>העלה סילבוס או לוח זמנים</T>
+          <T style={st.h2}>מה רוצים להעלות?</T>
           <T style={st.muted}>סילבוס של קורס, לוח הבחינות מהידיעון (אקסל), או הלו״ז האקדמי של השנה. PDF, Word, אקסל או טקסט. הקובץ נשאר בטלפון.</T>
           {busy ? <Row style={{ gap: 8, paddingVertical: 10 }}><ActivityIndicator color={G} /><T>קורא את הקובץ…</T></Row>
-            : <Btn label="📄 בחר קובץ" onPress={choose} />}
+            : <Btn label="בחירת קובץ" onPress={choose} />}
           <T style={[st.label, { marginTop: 10 }]}>או הדבק כאן את הטקסט (למשל מהאתר של המכללה)</T>
           <Field multiline placeholder="הדבק טקסט של סילבוס או לוח מבחנים" value={paste} onChangeText={setPaste} style={{ minHeight: 90, textAlignVertical: 'top' }} />
           {paste.trim().length > 0 && <Btn label="קרא את הטקסט" dark={false} onPress={() => load(paste)} />}
@@ -165,13 +165,13 @@ export function SyllabusImport({ done }: { done: () => void }) {
           <Card>
             <T style={st.h2}>{file ? `מה מצאתי ב-${file}` : 'מה מצאתי'}</T>
             <Row style={{ gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
-              {found.map((f) => <View key={f} style={pill('#E3F3EC')}><T style={{ fontSize: 12, color: '#0F5E48', fontWeight: '700' }}>✓ {f}</T></View>)}
-              {missing.map((f) => <View key={f} style={pill('#FCEBD9')}><T style={{ fontSize: 12, color: '#8A4B10', fontWeight: '700' }}>חסר: {f}</T></View>)}
+              {found.map((f) => <View key={f} style={pill('#E3F3EC')}><T style={{ fontSize: 12, color: '#0F5E48', fontWeight: '700' }}>{f}</T></View>)}
+              {missing.map((f) => <View key={f} style={pill('#FCEBD9')}><T style={{ fontSize: 12, color: '#8A4B10', fontWeight: '700' }}>לא מצאתי {f}</T></View>)}
             </Row>
-            <T style={[st.muted, { marginTop: 6 }]}>בדוק ותקן אם צריך, ואז שמור.</T>
+            <T style={[st.muted, { marginTop: 6 }]}>שווה לעבור על זה רגע לפני ששומרים.</T>
           </Card>
           {courses.map((c, i) => <CourseReview key={i} c={c} onChange={(p) => patch(i, p)} onRemove={courses.length > 1 ? () => setCourses(courses.filter((_, j) => j !== i)) : undefined} />)}
-          <Btn label="שמור לתכלית" onPress={save} />
+          <Btn label="שמירה" onPress={save} />
           <Btn label="ביטול" dark={false} onPress={() => setCourses(undefined)} />
         </>
       )}
@@ -269,9 +269,9 @@ function AcademicReview({ a, file, onChange, onCancel, onSave }: { a: Academic; 
     <>
       <Card>
         <T style={st.h2}>{file ? `זיהיתי לוח זמנים אקדמי${a.year ? ` ${a.year}` : ''}` : 'לוח זמנים אקדמי'}</T>
-        <T style={st.muted}>זה לא סילבוס של קורס, אלא הלו״ז של כל השנה. מה מצאתי:</T>
+        <T style={st.muted}>זה הלו״ז של כל השנה, לא סילבוס של קורס. הנה מה שיש בו:</T>
         <Row style={{ gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
-          <View style={pill('#E3F3EC')}><T style={{ fontSize: 12, color: '#0F5E48', fontWeight: '700' }}>✓ {a.semesters.length} סמסטרים</T></View>
+          <View style={pill('#E3F3EC')}><T style={{ fontSize: 12, color: '#0F5E48', fontWeight: '700' }}>{a.semesters.length} סמסטרים</T></View>
           {(['off', 'short', 'makeup'] as const).map((k) => count(k) ? <View key={k} style={pill(KIND[k].bg)}><T style={{ fontSize: 12, color: KIND[k].fg, fontWeight: '700' }}>{count(k)} × {KIND[k].l}</T></View> : null)}
         </Row>
         {a.special && (
@@ -313,7 +313,7 @@ function AcademicReview({ a, file, onChange, onCancel, onSave }: { a: Academic; 
         ))}
         {upcoming.length > 10 && <Pressable onPress={() => setAll(!all)}><T style={{ color: G, fontWeight: '700', marginTop: 4 }}>{all ? 'הצג פחות' : `הצג את כל ה-${upcoming.length}`}</T></Pressable>}
       </Card>
-      <Btn label="שמור לתכלית" onPress={onSave} />
+      <Btn label="שמירה" onPress={onSave} />
       <Btn label="ביטול" dark={false} onPress={onCancel} />
     </>
   );
@@ -355,7 +355,7 @@ function ExamPlanReview({ rows, onChange, onCancel, onSave }: { rows: (SheetExam
           </Pressable>
         );
       })}
-      <Btn label="הכנס ללוח שלי" onPress={onSave} />
+      <Btn label="להכניס ליומן" onPress={onSave} />
       <Btn label="ביטול" dark={false} onPress={onCancel} />
     </>
   );

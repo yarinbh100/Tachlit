@@ -132,7 +132,7 @@ export function buildSchedule(s: State, medTimes: string[], now = new Date()): I
   if (f.habits !== false)
     for (const h of s.habits) {
       if (h.remindAt == null) continue;
-      for (const day of days) if ((h.log[day] ?? 0) < h.target) push(at(day, h.remindAt), h.name, 'תזכורת הרגל', `habit-${h.id}-${day}`);
+      for (const day of days) if ((h.log[day] ?? 0) < h.target) push(at(day, h.remindAt), h.name, 'עוד לא היום', `habit-${h.id}-${day}`);
     }
   for (const r of s.renewals ?? []) {
     const remind = addDays(r.due, -r.remindDays);
@@ -142,12 +142,12 @@ export function buildSchedule(s: State, medTimes: string[], now = new Date()): I
   if (f.health !== false) for (const day of days)
     for (const tm of medTimes) {
       const [h, m] = tm.split(':').map(Number);
-      if (!isNaN(h)) push(at(day, h, m || 0), 'תזכורת', 'הגיע הזמן לתרופה', `med-${day}-${tm}`);
+      if (!isNaN(h)) push(at(day, h, m || 0), 'תרופה', 'הגיע הזמן', `med-${day}-${tm}`);
     }
   for (const day of days) {
     const open = s.tasks.filter((t) => t.date === day && !t.done).length;
-    push(at(day, 8), 'בוקר טוב', open ? `${open} משימות להיום. מה הדבר האחד?` : 'יום פנוי. מה חשוב היום?', `morning-${day}`);
-    if (f.summary !== false) push(at(day, 21), 'סיכום ערב', 'דקה לסגור את היום', `eve-${day}`);
+    push(at(day, 8), 'בוקר טוב', open ? `יש ${open} משימות להיום. במה מתחילים?` : 'היום פנוי. מה הכי חשוב?', `morning-${day}`);
+    if (f.summary !== false) push(at(day, 21), 'סיכום ערב', 'מה הלך היום, ומה עובר למחר?', `eve-${day}`);
   }
   return out.sort((a, b) => a.at.localeCompare(b.at)).slice(0, 300);
 }
@@ -197,7 +197,7 @@ export function NotifySettings() {
   const needInstall = isIOS() && !isStandalone();
   return (
     <View style={{ backgroundColor: '#fff', borderRadius: 18, padding: 14, marginTop: 12 }}>
-      <T style={{ fontWeight: '800', marginBottom: 6 }}>🔔 התראות בטלפון</T>
+      <T style={{ fontWeight: '800', marginBottom: 6 }}>התראות</T>
       {!web ? (
         <T style={{ fontSize: 12, color: colors.muted }}>זמין בגרסה שמותקנת מהדפדפן.</T>
       ) : needInstall ? (
@@ -214,10 +214,10 @@ export function NotifySettings() {
                 <Btn label="כבה" onPress={() => run(async () => { await disablePush(); setOn(false); return undefined; }, 'ההתראות כבויות')} />
               </>
             ) : (
-              <Btn dark label="הפעל התראות" onPress={async () => { if (await run(enablePush, 'מעולה, ההתראות פעילות ✓')) setOn(true); }} />
+              <Btn dark label="הפעל התראות" onPress={async () => { if (await run(enablePush, 'מעולה, ההתראות פועלות')) setOn(true); }} />
             )}
           </Row>
-          <T style={{ fontSize: 11, color: colors.muted, marginTop: 8 }}>🔒 התוכן מוצפן בטלפון לפני שהוא עולה לשרת, ונפתח רק בטלפון שלך. השרת יודע רק מתי לשלוח.</T>
+          <T style={{ fontSize: 11, color: colors.muted, marginTop: 8 }}>התוכן מוצפן בטלפון לפני שהוא עולה לשרת, ונפתח רק בטלפון שלך. השרת יודע רק מתי לשלוח.</T>
         </>
       )}
       {msg && <T style={{ fontSize: 13, marginTop: 8, fontWeight: '700' }}>{msg}</T>}

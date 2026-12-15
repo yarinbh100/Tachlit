@@ -48,13 +48,13 @@ const TABS: { key: Tab; label: string }[] = [
 ];
 /** Behind "עוד", so the bottom bar stays readable on a phone. */
 const MORE: { key: Tab; label: string; desc: string }[] = [
-  { key: 'inbox', label: '📥 תיבת איסוף', desc: 'זורקים בלי תאריך, ממיינים אחר כך' },
-  { key: 'plan' as Tab, label: '🗓️ תכנון שבועי', desc: 'מבט אחורה, 3 יעדים ופיזור על הימים' },
-  { key: 'people', label: 'אנשים', desc: 'פרופילים, סגירת לולאה וקשר' },
-  { key: 'projects', label: 'פרויקטים', desc: 'מעקב עם רמזור' },
+  { key: 'inbox', label: 'תיבת איסוף', desc: 'זורקים בלי תאריך, ממיינים אחר כך' },
+  { key: 'plan' as Tab, label: 'תכנון שבועי', desc: 'רבע שעה בראשון, ויש שבוע' },
+  { key: 'people', label: 'אנשים', desc: 'עם מי צריך לדבר, ומה פתוח מולו' },
+  { key: 'projects', label: 'פרויקטים', desc: 'מה זז ומה נתקע' },
   { key: 'renewals', label: 'מרכז תוקף', desc: 'רישיונות, ביטוחים, טסט ודרכון' },
   { key: 'search', label: 'חיפוש בהיסטוריה', desc: '"מתי עשיתי ספירת מלאי לאחרונה?"' },
-  { key: 'settings', label: 'הגדרות', desc: 'ערכות, פיצ׳רים וענן' },
+  { key: 'settings', label: 'הגדרות', desc: 'מה מופיע, גיבוי ונעילה' },
 ];
 
 function Shell() {
@@ -125,8 +125,8 @@ function KeepWarning() {
   if (!inArtifact() || mirrorStatus === 'ok') return null;
   return (
     <Pressable onPress={() => { try { window.open(APP_URL, '_blank'); } catch {} }} style={{ backgroundColor: '#FDECEA', padding: 10 }} accessibilityRole="link">
-      <T style={{ color: '#B42318', fontWeight: '800', fontSize: 13 }}>⚠️ בתצוגה הזו של Claude הנתונים לא נשמרים</T>
-      <T style={{ color: '#55525a', fontSize: 12 }}>פתח את tachlit.pages.dev בספארי והוסף למסך הבית. שם הכול נשמר.</T>
+      <T style={{ color: '#B42318', fontWeight: '800', fontSize: 13 }}>שים לב: כאן הנתונים לא נשמרים</T>
+      <T style={{ color: '#55525a', fontSize: 12 }}>כדאי לפתוח את tachlit.pages.dev בספארי ולהוסיף למסך הבית. שם הכול נשמר.</T>
     </Pressable>
   );
 }

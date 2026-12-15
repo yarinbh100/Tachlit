@@ -72,7 +72,7 @@ export function CalendarScreen() {
 
         {/* Weekly load map */}
         {view === 'agenda' && <View style={s.card}>
-          <T style={{ fontWeight: '800', marginBottom: 10 }}>מפת עומס שבועית</T>
+          <T style={{ fontWeight: '800', marginBottom: 10 }}>איך נראה השבוע</T>
           <Row style={{ alignItems: 'flex-end', gap: 6, height: 86 }}>
             {week.map((d) => {
               const past = d.key < today;
@@ -107,7 +107,7 @@ export function CalendarScreen() {
                     {hol.map((h) => <View key={h.name} style={s.hol}><T style={{ fontSize: 11, fontWeight: '700', color: '#8A5A00' }}>{h.name}</T></View>)}
                     <AcadChips k={k} />
                   </Row>
-                  <T style={{ fontSize: 12, color: colors.muted }}>תצוגת יום ›</T>
+                  <T style={{ fontSize: 12, color: colors.muted }}>ליום ›</T>
                 </Row>
               </Pressable>
               {(evs.length > 0 || tasks.some((t) => t.hour !== undefined)) && <HeatStrip slots={heatByHour(tasks, evs)} color={EV} height={8} labels={false} />}
@@ -155,7 +155,7 @@ function AcadChips({ k }: { k: string }) {
       {items.slice(0, 2).map((d, i) => (
         <View key={i} style={[s.hol, { backgroundColor: d.kind === 'off' ? '#FDECEA' : d.kind === 'makeup' ? '#E8EEFB' : d.kind === 'mark' ? '#E3F3EC' : '#FFF4D6' }]}>
           <T style={{ fontSize: 11, fontWeight: '700', color: d.kind === 'off' ? '#9B1C1C' : d.kind === 'makeup' ? '#1D4F9E' : d.kind === 'mark' ? '#0F5E48' : '#7A5200' }} numberOfLines={1}>
-            {d.kind === 'off' ? `אין לימודים · ${d.label}` : d.kind === 'mark' ? `🎓 ${d.label}` : d.kind === 'short' ? `לימודים עד ${d.until ?? ''}` : d.label.length > 22 ? d.label.slice(0, 22) + '…' : d.label}
+            {d.kind === 'off' ? `אין לימודים · ${d.label}` : d.kind === 'mark' ? d.label : d.kind === 'short' ? `לימודים עד ${d.until ?? ''}` : d.label.length > 22 ? d.label.slice(0, 22) + '…' : d.label}
           </T>
         </View>
       ))}
@@ -215,7 +215,7 @@ function SectionsView({ anchor, setAnchor, onEditEvent, onAddEvent }: { anchor: 
     return (
       <View key={w} style={s.sCard}>
         {head(worlds[w].color, worlds[w].label, openMin(ts), ts.filter((t) => !t.done).length, () => setTask({ world: w }))}
-        {ts.length ? ts.map(taskRow) : empty('אין כלום. יום רגוע בתחום הזה.')}
+        {ts.length ? ts.map(taskRow) : empty('ריק פה')}
       </View>
     );
   };
@@ -409,7 +409,7 @@ function DayView({ k, onClose, onAddEvent, onEdit }: { k?: string; onClose: () =
     <Sheet visible onClose={onClose} title={`${hebrewDayLetters[fromKey(k).getDay()]}׳ · ${formatDM(k)}`}>
       {untimed.length > 0 && (
         <View style={{ gap: 4 }}>
-          <T style={s.label}>בלי שעה · לחץ כדי לשבץ ב-09:00</T>
+          <T style={s.label}>בלי שעה. נגיעה שמה ב-09:00</T>
           <Row style={{ gap: 4, flexWrap: 'wrap' }}>
             {untimed.map((t) => (
               <Pressable key={t.id} onPress={() => dispatch({ type: 'updateTask', id: t.id, patch: { hour: firstFree(evs, tasks) } })} style={[s.task, { borderColor: worlds[t.world].color }]}>

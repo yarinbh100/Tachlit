@@ -50,7 +50,7 @@ export function TipCard() {
   const tip = list[(n + i) % list.length];
   return (
     <Pressable onPress={() => setI(i + 1)} style={s.tip} accessibilityHint="הקש לטיפ הבא">
-      <T style={{ fontSize: 11, fontWeight: '800', color: '#8A5A00' }}>💡 טיפ ל{ROLE_LABEL[role]}</T>
+      <T style={{ fontSize: 11, fontWeight: '800', color: '#8A5A00' }}>טיפ ל{ROLE_LABEL[role]}</T>
       <T style={{ fontSize: 13, lineHeight: 19, marginTop: 2 }}>{tip}</T>
     </Pressable>
   );
@@ -182,9 +182,9 @@ export function SearchScreen() {
           </Row>
         </View>
       ))}
-      {events.map((e) => <View key={e.id} style={s.card}><T>📅 {e.title} · {formatDM(e.date)}</T></View>)}
-      {notes.map((n) => <View key={n.date} style={s.card}><T>🌙 {n.note} · {formatDM(n.date)}</T></View>)}
-      {q.length > 1 && !tasks.length && !events.length && !notes.length && <T style={{ color: colors.muted }}>לא נמצא כלום. נסה מילה אחרת.</T>}
+      {events.map((e) => <View key={e.id} style={s.card}><T>{e.title} · {formatDM(e.date)}</T></View>)}
+      {notes.map((n) => <View key={n.date} style={s.card}><T>{n.note} · {formatDM(n.date)}</T></View>)}
+      {q.length > 1 && !tasks.length && !events.length && !notes.length && <T style={{ color: colors.muted }}>לא מצאתי. אולי במילה אחרת?</T>}
       {today && null}
     </ScrollView>
   );

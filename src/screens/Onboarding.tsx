@@ -9,11 +9,11 @@ import { ROLES } from './MoreScreens';
 
 type Preset = 'simple' | 'balanced' | 'all';
 const SOURCES = [
-  { k: 'google', label: 'יומן Google', note: 'סנכרון יגיע בשלב הבא' },
-  { k: 'apple', label: 'יומן Apple', note: 'סנכרון יגיע בשלב הבא' },
+  { k: 'google', label: 'יומן Google', note: 'בקרוב' },
+  { k: 'apple', label: 'יומן Apple', note: 'בקרוב' },
   { k: 'whatsapp', label: 'וואטסאפ', note: 'פתיחת צ׳אט מתוך משימה' },
   { k: 'shifts', label: 'משמרות', note: 'העלאת קובץ או תמונה' },
-  { k: 'money', label: 'כסף', note: 'רישום מהיר, ובהמשך קובץ חודשי' },
+  { k: 'money', label: 'כסף', note: 'כמה נשאר עד החיוב הבא' },
   { k: 'studies', label: 'לימודים', note: 'מצב סמסטר ומבחנים' },
 ];
 const PRESETS: { k: Preset; title: string; desc: string }[] = [
@@ -55,7 +55,7 @@ export function Onboarding() {
       {step === 1 && (
         <>
           <T style={s.h1}>כמה Tachlit אתה רוצה?</T>
-          <T style={s.sub}>לפי {n} מקורות שבחרת, אני ממליץ על "{PRESETS.find((p) => p.k === rec)!.title}".</T>
+          <T style={s.sub}>לפי מה שבחרת, נראה ש"{PRESETS.find((p) => p.k === rec)!.title}" יתאים לך.</T>
           {PRESETS.map((p) => (
             <Pressable key={p.k} onPress={() => setPreset(p.k)} style={[s.card, chosen === p.k && { borderColor: colors.ink, borderWidth: 2 }]}>
               <Row style={{ gap: 8 }}>
@@ -65,7 +65,7 @@ export function Onboarding() {
               <T style={s.note}>{p.desc}</T>
             </Pressable>
           ))}
-          <T style={{ fontWeight: '800', marginTop: 6 }}>מה אתה? (לטיפים מותאמים)</T>
+          <T style={{ fontWeight: '800', marginTop: 6 }}>מה אתה עושה ביום-יום?</T>
           <Row style={{ gap: 6, flexWrap: 'wrap' }}>
             {ROLES.map((r) => <Chip key={r.key} label={r.label} active={roles.includes(r.key)} onPress={() => setRoles(tg(roles, r.key))} />)}
           </Row>
@@ -80,7 +80,7 @@ export function Onboarding() {
       {step === 2 && (
         <View style={{ alignItems: 'center', gap: 14, paddingTop: 60 }}>
           <CheckCircle done priority={2} onPress={() => {}} size={92} />
-          <T style={[s.h1, { textAlign: 'center' }]}>Tachlit שלך מוכן</T>
+          <T style={[s.h1, { textAlign: 'center' }]}>מוכן. בוא נתחיל.</T>
           <T style={[s.sub, { textAlign: 'center' }]}>לא רק לעשות, אלא לדעת בשביל מה.</T>
           <Btn label="יאללה" style={{ alignSelf: 'stretch' }} onPress={() => { dispatch({ type: 'finishOnboarding', preset: chosen, sources: src }); dispatch({ type: 'patchSettings', patch: { roles, holidays: rel } }); }} />
         </View>

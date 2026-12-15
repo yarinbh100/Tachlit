@@ -27,7 +27,7 @@ function InboxRow({ t, days }: { t: Task; days: string[] }) {
         <Chip label="היום" onPress={() => place(today)} />
         <Chip label="מחר" onPress={() => place(addDays(today, 1))} />
         <Chip label={more ? 'פחות' : 'יום אחר'} onPress={() => setMore(!more)} />
-        <Chip label="🗑" onPress={() => dispatch({ type: 'deleteTask', id: t.id })} />
+        <Chip label="מחיקה" onPress={() => dispatch({ type: 'deleteTask', id: t.id })} />
       </Row>
       {more && <Row style={{ gap: 6, flexWrap: 'wrap', marginTop: 6 }}>{days.slice(2).map((k) => <Chip key={k} label={dayChip(k, today)} onPress={() => place(k)} />)}</Row>}
     </View>
@@ -47,13 +47,13 @@ export function InboxScreen() {
   };
   return (
     <ScrollView contentContainerStyle={s.page}>
-      <T style={s.h1}>📥 תיבת איסוף</T>
-      <T style={{ color: colors.muted, fontSize: 13 }}>זורקים לכאן הכול בלי לחשוב על תאריך, ומסדרים פעם ביום. לסדר זה לבחור יום, להעביר לסקשן אחר או למחוק.</T>
+      <T style={s.h1}>תיבת איסוף</T>
+      <T style={{ color: colors.muted, fontSize: 13 }}>זורקים לכאן הכול בלי לחשוב על תאריך, ומסדרים פעם ביום.</T>
       <Row style={{ gap: 8 }}>
         <TextInput value={text} onChangeText={setText} onSubmitEditing={add} placeholder="מה עלה לך לראש?" placeholderTextColor={colors.muted} style={[s.input, { flex: 1 }]} accessibilityLabel="הוסף לאיסוף" />
         <Btn label="+" onPress={add} style={{ paddingHorizontal: 18 }} />
       </Row>
-      {inbox.length === 0 && <View style={[s.card, { alignItems: 'center' }]}><T style={{ fontSize: 28 }}>✨</T><T style={{ fontWeight: '700' }}>האיסוף ריק. הראש נקי.</T></View>}
+      {inbox.length === 0 && <View style={[s.card, { alignItems: 'center' }]}><T style={{ fontWeight: '700' }}>האיסוף ריק. הראש נקי.</T></View>}
       {inbox.map((t) => <InboxRow key={t.id} t={t} days={days} />)}
     </ScrollView>
   );
@@ -101,7 +101,7 @@ export function WeeklyPlan({ visible, onClose }: { visible: boolean; onClose: ()
             </View>
           )}
           {moved.length > 0 && <View style={[s.card, { backgroundColor: '#FFF1E6' }]}><T style={{ fontWeight: '700', color: '#C2410C' }}>{moved.length} משימות נדחו פעמיים או יותר. שווה להחליט: לעשות, לפרק או לוותר.</T></View>}
-          {inbox.length > 0 && <T style={{ fontSize: 13 }}>📥 יש {inbox.length} פריטים באיסוף. נפזר אותם בשלב 3.</T>}
+          {inbox.length > 0 && <T style={{ fontSize: 13 }}>יש {inbox.length} דברים באיסוף, נסדר אותם עוד רגע.</T>}
           <Btn label="הבא" onPress={() => setStep(1)} />
         </View>
       )}
@@ -130,11 +130,11 @@ export function WeeklyPlan({ visible, onClose }: { visible: boolean; onClose: ()
           </Row>
           {unplaced.length > 0 ? (
             <>
-              <T style={{ fontSize: 13, color: colors.muted }}>לחץ על משימה ובחר לה יום. עדיף ימים ירוקים.</T>
+              <T style={{ fontSize: 13, color: colors.muted }}>בוחרים יום לכל משימה. הירוקים פנויים יותר.</T>
               {unplaced.slice(0, 12).map((t) => (
                 <View key={t.id}>
                   <Pressable onPress={() => setPick(pick?.id === t.id ? undefined : t)} style={[s.card, { padding: 10 }, pick?.id === t.id && { borderWidth: 2, borderColor: colors.ink }]}>
-                    <T>{t.inbox ? '📥 ' : '↻ '}{t.title}</T>
+                    <T>{t.title}</T>
                   </Pressable>
                   {pick?.id === t.id && (
                     <Row style={{ gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
@@ -144,7 +144,7 @@ export function WeeklyPlan({ visible, onClose }: { visible: boolean; onClose: ()
                 </View>
               ))}
             </>
-          ) : <T style={{ fontSize: 13, color: colors.muted }}>אין מה לפזר. הכול כבר משובץ ✓</T>}
+          ) : <T style={{ fontSize: 13, color: colors.muted }}>הכול כבר משובץ.</T>}
           <Row style={{ gap: 8 }}><Btn dark={false} label="חזרה" onPress={() => setStep(1)} style={{ flex: 1 }} /><Btn label="סיימתי, יאללה שבוע" onPress={save} style={{ flex: 1 }} /></Row>
         </View>
       )}
@@ -163,7 +163,7 @@ export function WeekGoals({ onPlan }: { onPlan: () => void }) {
   if (!plan?.goals.length)
     return (
       <Pressable onPress={onPlan} style={[s.card, { backgroundColor: colors.ink }]} accessibilityRole="button">
-        <T style={{ color: '#fff', fontWeight: '800' }}>🗓️ 5 דקות לתכנון השבוע</T>
+        <T style={{ color: '#fff', fontWeight: '800' }}>רגע לתכנן את השבוע?</T>
         <T style={{ color: '#d9d5e0', fontSize: 12 }}>מבט אחורה, 3 יעדים ופיזור על הימים</T>
       </Pressable>
     );
@@ -171,7 +171,7 @@ export function WeekGoals({ onPlan }: { onPlan: () => void }) {
   return (
     <View style={s.card}>
       <Row style={{ justifyContent: 'space-between', marginBottom: 6 }}>
-        <T style={{ fontWeight: '800', fontSize: 13 }}>🎯 היעדים של השבוע</T>
+        <T style={{ fontWeight: '800', fontSize: 13 }}>היעדים של השבוע</T>
         <Pressable onPress={onPlan}><T style={{ fontSize: 12, color: colors.muted }}>עריכה</T></Pressable>
       </Row>
       {plan.goals.map((g, i) => (

@@ -187,7 +187,7 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
     syncNow: pull,
     ai: async (action, input, categories) => {
       const c = client.current;
-      if (!c || !session) throw new Error('צריך להתחבר לענן בהגדרות כדי להשתמש ב-AI');
+      if (!c || !session) throw new Error('צריך קודם להתחבר לגיבוי בהגדרות');
       const { data, error: e } = await c.functions.invoke('ai', { body: { action, input, categories } });
       if (e) throw new Error(e.message);
       return data;
