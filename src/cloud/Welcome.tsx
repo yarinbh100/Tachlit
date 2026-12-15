@@ -4,6 +4,7 @@ import { T } from '../components/ui';
 import Svg, { Path } from 'react-native-svg';
 import { LogoMark } from '../components/Logo';
 import { useCloud } from './cloud';
+import { weakPassword } from '../platform/crypto';
 import { isNight, NIGHT_BG } from '../components/Splash';
 
 /** Google-style accent: a deep green that holds white text (the logo green is too light for that). */
@@ -26,7 +27,7 @@ function heb(msg?: string) {
   if (m.includes('invalid login')) return 'הסיסמה שגויה. נסה שוב או לחץ על "שכחת את הסיסמה?"';
   if (m.includes('already registered') || m.includes('already been registered')) return 'כבר יש חשבון עם האימייל הזה. נסה להיכנס.';
   if (m.includes('email not confirmed')) return 'צריך קודם לאשר את המייל ששלחנו לך.';
-  if (m.includes('password should be')) return 'הסיסמה צריכה להיות באורך 8 תווים לפחות.';
+  if (m.includes('password should be')) return 'הסיסמה צריכה להיות באורך 10 תווים לפחות, עם אותיות ומספרים.';
   if (m.includes('rate limit')) return 'יותר מדי ניסיונות. נסה שוב בעוד כמה דקות.';
   if (m.includes('network') || m.includes('fetch')) return 'אין חיבור לאינטרנט. בדוק את החיבור ונסה שוב.';
   return msg;
@@ -180,7 +181,8 @@ export function Welcome({ onDone }: { onDone: () => void }) {
   };
   const savePass = async () => {
     const e: typeof err = {};
-    if (pw.length < 8) e.pw = 'לפחות 8 תווים';
+    const weak = cloud.hasBackup ? (pw.length < 8 ? 'לפחות 8 תווים' : undefined) : weakPassword(pw);
+    if (weak) e.pw = weak;
     else if (!cloud.hasBackup && pw !== pw2) e.pw2 = 'הסיסמאות לא תואמות';
     if (Object.keys(e).length) return setErr(e);
     setBusy(true);
@@ -204,7 +206,8 @@ export function Welcome({ onDone }: { onDone: () => void }) {
   const create = async () => {
     const e: typeof err = {};
     if (!isEmail(email)) e.email = 'הזן כתובת אימייל תקינה';
-    if (pw.length < 8) e.pw = 'לפחות 8 תווים';
+    const weak = weakPassword(pw);
+    if (weak) e.pw = weak;
     else if (pw !== pw2) e.pw2 = 'הסיסמאות לא תואמות';
     if (Object.keys(e).length) return setErr(e);
     setBusy(true);
