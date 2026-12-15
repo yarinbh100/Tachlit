@@ -50,9 +50,9 @@ export function CloudSettings() {
           </T>
           {cloud.needsKey ? (
             <>
-              <T style={{ fontSize: 13, fontWeight: '700' }}>צריך את הסיסמה פעם אחת כדי לפתוח את הגיבוי במכשיר הזה</T>
+              <T style={{ fontSize: 13, fontWeight: '700' }}>{cloud.oauth ? (cloud.hasBackup ? 'הזן את סיסמת ההצפנה כדי לפתוח את הגיבוי' : 'בחר סיסמת הצפנה לגיבוי (8 תווים לפחות)') : 'צריך את הסיסמה פעם אחת כדי לפתוח את הגיבוי במכשיר הזה'}</T>
               <TextInput value={pw} onChangeText={setPw} placeholder="סיסמה" secureTextEntry style={input} placeholderTextColor={colors.muted} />
-              <Btn label="פתח" onPress={async () => { setMsg(await cloud.unlock(pw)); setPw(''); }} />
+              <Btn label="פתח" onPress={async () => { setMsg(await (cloud.oauth ? cloud.setPassphrase(pw) : cloud.unlock(pw))); setPw(''); }} />
             </>
           ) : (
             <T style={{ fontSize: 12, color: colors.muted }}>הכול מוצפן לפני שהוא עולה. השרת רואה רק ג׳יבריש, והמפתח נשאר אצלך. הערות על אנשים ונתוני בריאות לא עולים בכלל.</T>

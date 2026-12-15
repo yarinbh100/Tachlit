@@ -1,5 +1,6 @@
 import AsyncStorage from '../platform/secure';
 import { createClient, Session, SupabaseClient } from '@supabase/supabase-js';
+import { Platform } from 'react-native';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useMoney } from '../money/store';
 import { useStore } from '../store/store';
@@ -34,6 +35,14 @@ type Ctx = {
   resetPassword: (email: string) => Promise<string | undefined>;
   /** True once the saved session (or its absence) is known. */
   authReady: boolean;
+  /** Google sign-in is switched on in the Supabase project (read from its public auth settings). */
+  googleEnabled: boolean;
+  signInWithGoogle: () => Promise<string | undefined>;
+  /** Signed in with Google (or another provider): there is no password, so the data key comes from a separate encryption password. */
+  oauth: boolean;
+  /** Whether a backup row already exists (to tell "choose" from "enter" an encryption password). */
+  hasBackup?: boolean;
+  setPassphrase: (passphrase: string) => Promise<string | undefined>;
   syncNow: () => Promise<void>;
   /** True when signed in but this device has no encryption key yet (asks for the password once). */
   needsKey: boolean;
@@ -64,6 +73,8 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
   const ek = useRef<string | null>(null);
   const [hasKey, setHasKey] = useState(false);
   const [authReady, setAuthReady] = useState(false);
+  const [googleEnabled, setGoogleEnabled] = useState(false);
+  const [hasBackup, setHasBackup] = useState<boolean>();
   useEffect(() => { AsyncStorage.getItem(EK).then((k) => { ek.current = k; setHasKey(!!k); }); }, []);
   const saveKey = async (password: string, email: string) => {
     if (!hasCrypto()) return;
@@ -95,9 +106,15 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
   // (re)create the client when config changes
   useEffect(() => {
     if (!config) { client.current = null; setSession(null); setStatus('off'); return; }
-    const c = createClient(config.url, config.anonKey, { auth: { storage: AsyncStorage as any, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+    const web = Platform.OS === 'web' && typeof window !== 'undefined';
+    const c = createClient(config.url, config.anonKey, { auth: { storage: AsyncStorage as any, persistSession: true, autoRefreshToken: true, detectSessionInUrl: web, flowType: 'pkce' } });
+    fetch(`${config.url}/auth/v1/settings`, { headers: { apikey: config.anonKey } })
+      .then((r) => r.json()).then((j) => setGoogleEnabled(!!j?.external?.google)).catch(() => setGoogleEnabled(false));
     client.current = c;
-    c.auth.getSession().then(({ data }) => { setSession(data.session); setStatus(data.session ? 'synced' : 'signed-out'); setAuthReady(true); }).catch(() => setAuthReady(true));
+    c.auth.getSession().then(({ data }) => {
+      setSession(data.session); setStatus(data.session ? 'synced' : 'signed-out'); setAuthReady(true);
+      if (web && /[?&]code=/.test(window.location.search)) window.history.replaceState(null, '', window.location.pathname);
+    }).catch(() => setAuthReady(true));
     const { data: sub } = c.auth.onAuthStateChange((_e, s) => { setSession(s); setStatus(s ? 'synced' : 'signed-out'); });
     return () => sub.subscription.unsubscribe();
   }, [config]);
@@ -127,7 +144,15 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
     if (!row) return push(); // first device: upload
     let data: { app: any; money: any; updated_at: string };
     try { data = { ...row, app: await open(row.app), money: await open(row.money) }; }
-    catch { setStatus('error'); setError('הסיסמה לא פותחת את ההצפנה. התנתק והתחבר מחדש עם הסיסמה הנכונה'); return; }
+    catch {
+      setStatus('error');
+      if (session?.user.app_metadata?.provider && session.user.app_metadata.provider !== 'email') {
+        // wrong encryption password: forget the key so the person is asked again
+        ek.current = null; setHasKey(false); await AsyncStorage.removeItem(EK);
+        setError('סיסמת ההצפנה לא פותחת את הגיבוי. נסה שוב');
+      } else setError('הסיסמה לא פותחת את ההצפנה. התנתק והתחבר מחדש עם הסיסמה הנכונה');
+      return;
+    }
     const remoteNewer = !meta.current.syncedAt || data.updated_at > meta.current.syncedAt;
     if (remoteNewer && !meta.current.dirty && data.app?.version) {
       applyingRemote.current = true;
@@ -142,6 +167,14 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
       await push();
     } else setStatus('synced');
   }, [session, push]);
+
+  // signed in but no key yet: does a backup exist? (choose vs. enter the encryption password)
+  useEffect(() => {
+    const c = client.current;
+    if (!c || !session || hasKey) return;
+    c.from('user_state').select('user_id').eq('user_id', session.user.id).maybeSingle()
+      .then(({ data }) => setHasBackup(!!data), () => setHasBackup(undefined));
+  }, [session, hasKey]);
 
   // pull on sign-in and every 2 minutes
   useEffect(() => {
@@ -185,6 +218,23 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
       return r?.error?.message;
     },
     authReady,
+    googleEnabled,
+    signInWithGoogle: async () => {
+      const c = client.current;
+      if (!c) return 'אין חיבור לשרת';
+      const redirectTo = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin + window.location.pathname : undefined;
+      const r = await c.auth.signInWithOAuth({ provider: 'google', options: { redirectTo, queryParams: { prompt: 'select_account' } } });
+      return r.error?.message;
+    },
+    oauth: !!session?.user.app_metadata?.provider && session.user.app_metadata.provider !== 'email',
+    hasBackup,
+    setPassphrase: async (passphrase) => {
+      const email = session?.user.email;
+      if (!email) return 'צריך להתחבר';
+      if (passphrase.length < 8) return 'לפחות 8 תווים';
+      setError(undefined);
+      await saveKey(passphrase, email);
+    },
     signOut: async () => { await client.current?.auth.signOut(); ek.current = null; setHasKey(false); await AsyncStorage.removeItem(EK); },
     needsKey: !!session && !hasKey,
     unlock: async (password) => {
@@ -202,7 +252,7 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
       if (e) throw new Error(e.message);
       return data;
     },
-  }), [config, session, status, error, lastSync, pull, hasKey, authReady]);
+  }), [config, session, status, error, lastSync, pull, hasKey, authReady, googleEnabled, hasBackup]);
 
   return <CloudCtx.Provider value={value}>{children}</CloudCtx.Provider>;
 }

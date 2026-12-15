@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { T } from '../components/ui';
+import Svg, { Path } from 'react-native-svg';
 import { LogoMark } from '../components/Logo';
 import { useCloud } from './cloud';
 
@@ -11,7 +12,7 @@ const SUB = '#444746';
 const OUTLINE = '#747775';
 const ERR = '#B3261E';
 
-type Step = 'start' | 'email' | 'password' | 'create' | 'reset-sent' | 'check-mail';
+type Step = 'start' | 'email' | 'password' | 'create' | 'reset-sent' | 'check-mail' | 'passphrase';
 
 const noRing = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : null;
 
@@ -98,6 +99,25 @@ function Outlined({ label, onPress }: { label: string; onPress: () => void }) {
     </Pressable>
   );
 }
+/** Google's "G", for the sign-in button. */
+function GoogleG() {
+  return (
+    <Svg width={18} height={18} viewBox="0 0 48 48">
+      <Path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+      <Path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+      <Path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+      <Path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+    </Svg>
+  );
+}
+function GoogleBtn({ onPress, busy }: { onPress: () => void; busy?: boolean }) {
+  return (
+    <Pressable onPress={busy ? undefined : onPress} style={({ pressed }) => [noRing, s.outlined, { flexDirection: 'row-reverse', gap: 10 }, pressed && { backgroundColor: '#F2F7F4' }]} accessibilityRole="button" accessibilityLabel="המשך עם Google">
+      {busy ? <ActivityIndicator color={ACCENT} size="small" /> : <><GoogleG /><T style={{ color: INK, fontWeight: '600', fontSize: 14 }}>המשך עם Google</T></>}
+    </Pressable>
+  );
+}
+
 function Check({ on, label, onToggle }: { on: boolean; label: string; onToggle: () => void }) {
   return (
     <Pressable onPress={onToggle} style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 12, paddingVertical: 6 }} accessibilityRole="checkbox" accessibilityState={{ checked: on }}>
@@ -135,7 +155,27 @@ export function Welcome({ onDone }: { onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const go = (n: Step) => { setErr({}); setShow(false); setStep(n); };
 
-  useEffect(() => { if (cloud.session) onDone(); }, [cloud.session]);
+  const needPass = !!cloud.session && cloud.needsKey && cloud.oauth;
+  useEffect(() => {
+    if (!cloud.session) return;
+    if (needPass) { setStep('passphrase'); setErr({}); } else onDone();
+  }, [cloud.session, needPass]);
+  useEffect(() => { if (needPass && cloud.error) setErr({ pw: cloud.error }); }, [cloud.error, needPass]);
+  const google = async () => {
+    setBusy(true);
+    const e = await cloud.signInWithGoogle();
+    if (e) { setBusy(false); setErr({ email: heb(e) }); }
+  };
+  const savePass = async () => {
+    const e: typeof err = {};
+    if (pw.length < 8) e.pw = 'לפחות 8 תווים';
+    else if (!cloud.hasBackup && pw !== pw2) e.pw2 = 'הסיסמאות לא תואמות';
+    if (Object.keys(e).length) return setErr(e);
+    setBusy(true);
+    const r = await cloud.setPassphrase(pw);
+    setBusy(false);
+    if (r) setErr({ pw: r });
+  };
 
   const nextEmail = () => {
     if (!email.trim()) return setErr({ email: 'הזן אימייל' });
@@ -190,8 +230,10 @@ export function Welcome({ onDone }: { onDone: () => void }) {
           <T style={[s.sub, { textAlign: 'center' }]}>לא רק לעשות. לדעת בשביל מה.</T>
         </View>
         <View style={{ gap: 12, alignSelf: 'stretch' }}>
-          <Filled label="כניסה" onPress={() => go('email')} />
+          {cloud.googleEnabled && <GoogleBtn onPress={google} busy={busy} />}
+          <Filled label="כניסה עם אימייל" onPress={() => go('email')} />
           <Outlined label="יצירת חשבון" onPress={() => go('create')} />
+          {err.email && step === 'start' && <T style={{ color: ERR, fontSize: 12, textAlign: 'center' }}>{err.email}</T>}
           <Text_ label="המשך בלי חשבון" onPress={onDone} />
         </View>
         <T style={[s.small, { textAlign: 'center' }]}>עם חשבון, המשימות מגובות ומסונכרנות בין המכשירים, מוצפנות כך שרק אתה יכול לקרוא אותן. בלי חשבון, הכול נשמר רק במכשיר הזה.</T>
@@ -202,6 +244,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
       <>
         {head('כניסה', 'להמשך ל-Tachlit')}
         <Field label="אימייל" value={email} onChange={(v) => { setEmail(v); setErr({}); }} email error={err.email} autoFocus onSubmit={nextEmail} />
+        {cloud.googleEnabled && <GoogleBtn onPress={google} busy={busy} />}
         <T style={s.small}>לא המחשב שלך? כדאי לסגור את הדפדפן כשמסיימים.</T>
         {actions(<Filled label="הבא" onPress={nextEmail} />, <Text_ label="יצירת חשבון" onPress={() => go('create')} />)}
       </>
@@ -225,6 +268,23 @@ export function Welcome({ onDone }: { onDone: () => void }) {
         <Check on={show} label="הצגת הסיסמה" onToggle={() => setShow(!show)} />
         <T style={s.small}>הסיסמה גם מצפינה את הנתונים שלך. אם תשכח אותה, הגיבוי בענן לא ייפתח, אבל מה שבמכשיר נשאר.</T>
         {actions(<Filled label="הבא" onPress={create} busy={busy} />, <Text_ label="יש לי חשבון" onPress={() => go('email')} />)}
+      </>
+    );
+  } else if (step === 'passphrase') {
+    const first = !cloud.hasBackup;
+    body = (
+      <>
+        {head(first ? 'סיסמה להצפנה' : 'פתיחת הגיבוי', <>
+          {cloud.session?.user.email ? <AccountChip email={cloud.session.user.email} onPress={() => {}} /> : null}
+          <T style={s.sub}>{first
+            ? 'כל מה שעולה לענן מוצפן, ורק אתה יכול לפתוח אותו. בחר סיסמה להצפנה. גוגל לא רואה אותה, וגם אנחנו לא.'
+            : 'הזן את סיסמת ההצפנה שבחרת, כדי לפתוח את הגיבוי במכשיר הזה.'}</T>
+        </>)}
+        <Field label={first ? 'סיסמת הצפנה' : 'הזן את סיסמת ההצפנה'} value={pw} onChange={(v) => { setPw(v); setErr({}); }} secure={!show} error={err.pw} autoFocus onSubmit={first ? undefined : savePass} />
+        {first && <Field label="אישור הסיסמה" value={pw2} onChange={(v) => { setPw2(v); setErr({}); }} secure={!show} error={err.pw2} onSubmit={savePass} />}
+        <Check on={show} label="הצגת הסיסמה" onToggle={() => setShow(!show)} />
+        {first && <T style={s.small}>שמור אותה במקום בטוח. בלי הסיסמה הזו הגיבוי בענן לא ייפתח, אבל מה שבמכשיר נשאר.</T>}
+        {actions(<Filled label="הבא" onPress={savePass} busy={busy} />, <Text_ label="אחר כך" onPress={onDone} />)}
       </>
     );
   } else {

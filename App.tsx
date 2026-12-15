@@ -78,7 +78,9 @@ function Shell() {
   if (intro) return <Splash onDone={() => setIntro(false)} />;
   if (!ready) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   if (welcome === 'wait' || (welcome === 'show' && !cloud.authReady && !authWaitOver)) return <View style={{ flex: 1, backgroundColor: '#fff' }} />;
-  if (welcome === 'show' && !cloud.session) return <Welcome onDone={finishWelcome} />;
+  const [keyLater, setKeyLater] = useState(false);
+  const needPass = !!cloud.session && cloud.needsKey && cloud.oauth && !keyLater;
+  if ((welcome === 'show' && !cloud.session) || needPass) return <Welcome onDone={() => { if (needPass) setKeyLater(true); finishWelcome(); }} />;
   if (!state.onboarded && state.tasks.length === 0) return <View style={{ flex: 1 }}><KeepWarning /><Onboarding /></View>;
   const f = state.settings.features;
   const tabs = TABS.filter((t) => (t.key !== 'money' || f.money) && (t.key !== 'projects' || f.projects) && (t.key !== 'people' || f.people) && (t.key !== 'habits' || f.habits) && (t.key !== 'study' || f.study) && (t.key !== 'health' || f.health !== false));
