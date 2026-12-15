@@ -1,13 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { addDays } from './dates';
-import { defaultState, planningDay, rollover, uid } from './logic';
-import type { CalEvent, Habit, Person, State, Task } from './types';
+import { defaultState, planningDay, PRESETS, rollover, uid } from './logic';
+import type { CalEvent, DaySummary, Habit, Person, Project, State, Task } from './types';
 import type { Priority, World } from '../theme';
 
 const KEY = 'tachlit/state/v1';
 
-type NewTask = { title: string; world: World; priority: Priority; date: string; hour?: number; minutes?: number; personName?: string };
+type NewTask = { title: string; world: World; priority: Priority; date: string; hour?: number; minutes?: number; personName?: string; projectId?: string; loop?: Task['loop'] };
 
 type Action =
   | { type: 'load'; state: State }
@@ -22,7 +22,15 @@ type Action =
   | { type: 'deleteHabit'; id: string }
   | { type: 'toggleFeature'; key: string }
   | { type: 'upsertEvent'; e: Omit<CalEvent, 'id' | 'createdAt'> & { id?: string } }
-  | { type: 'deleteEvent'; id: string };
+  | { type: 'deleteEvent'; id: string }
+  | { type: 'upsertProject'; p: Omit<Project, 'id' | 'createdAt'> & { id?: string } }
+  | { type: 'deleteProject'; id: string }
+  | { type: 'upsertPerson'; p: Partial<Person> & { name: string } }
+  | { type: 'deletePerson'; id: string }
+  | { type: 'touchPerson'; id: string; date: string }
+  | { type: 'saveSummary'; s: DaySummary }
+  | { type: 'applyPreset'; preset: 'simple' | 'balanced' | 'all' }
+  | { type: 'finishOnboarding'; preset: 'simple' | 'balanced' | 'all'; sources: Record<string, boolean> };
 
 function reducer(state: State, a: Action): State {
   switch (a.type) {
@@ -54,6 +62,8 @@ function reducer(state: State, a: Action): State {
         done: false,
         postponed: 0,
         personId,
+        projectId: a.task.projectId,
+        loop: a.task.loop,
         createdAt: Date.now(),
       };
       return { ...state, tasks: [...state.tasks, t], people };
@@ -111,6 +121,27 @@ function reducer(state: State, a: Action): State {
       if (id) return { ...state, events: state.events.map((e) => (e.id === id ? { ...e, ...rest } : e)) };
       return { ...state, events: [...state.events, { ...rest, id: uid(), createdAt: Date.now() }] };
     }
+    case 'upsertProject': {
+      const { id, ...rest } = a.p;
+      if (id) return { ...state, projects: state.projects.map((p) => (p.id === id ? { ...p, ...rest } : p)) };
+      return { ...state, projects: [...state.projects, { ...rest, id: uid(), createdAt: Date.now() }] };
+    }
+    case 'deleteProject':
+      return { ...state, projects: state.projects.filter((p) => p.id !== a.id), tasks: state.tasks.map((t) => (t.projectId === a.id ? { ...t, projectId: undefined } : t)) };
+    case 'upsertPerson': {
+      if (a.p.id) return { ...state, people: state.people.map((p) => (p.id === a.p.id ? { ...p, ...a.p } : p)) };
+      return { ...state, people: [...state.people, { ...a.p, id: uid(), createdAt: Date.now() }] };
+    }
+    case 'deletePerson':
+      return { ...state, people: state.people.filter((p) => p.id !== a.id), tasks: state.tasks.map((t) => (t.personId === a.id ? { ...t, personId: undefined } : t)) };
+    case 'touchPerson':
+      return { ...state, people: state.people.map((p) => (p.id === a.id ? { ...p, lastContact: a.date } : p)) };
+    case 'saveSummary':
+      return { ...state, summaries: [...state.summaries.filter((x) => x.date !== a.s.date), a.s] };
+    case 'applyPreset':
+      return { ...state, preset: a.preset, settings: { ...state.settings, features: { ...PRESETS[a.preset] } } };
+    case 'finishOnboarding':
+      return { ...state, onboarded: true, preset: a.preset, sources: a.sources, settings: { ...state.settings, features: { ...PRESETS[a.preset] } } };
     case 'deleteEvent':
       return { ...state, events: state.events.filter((e) => e.id !== a.id) };
     case 'toggleFeature':
@@ -147,7 +178,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           const base = defaultState();
           dispatch({
             type: 'load',
-            state: { ...base, ...saved, events: saved.events ?? [], settings: { ...base.settings, ...saved.settings, features: { ...base.settings.features, ...saved.settings?.features } } },
+            state: { ...base, ...saved, events: saved.events ?? [], projects: saved.projects ?? [], summaries: saved.summaries ?? [], settings: { ...base.settings, ...saved.settings, features: { ...base.settings.features, ...saved.settings?.features } } },
           });
         }
       })

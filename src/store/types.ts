@@ -16,6 +16,9 @@ export type Task = {
   /** How many times the task was pushed to a later day (manually or by rollover). */
   postponed: number;
   personId?: string;
+  projectId?: string;
+  /** Loop type with the linked person: waiting for them, or I owe them. */
+  loop?: 'waiting' | 'owe';
   createdAt: number;
 };
 
@@ -42,11 +45,35 @@ export type CalEvent = {
   createdAt: number;
 };
 
+export type PersonKind = 'employee' | 'supplier' | 'client' | 'family' | 'friend' | 'other';
+
 export type Person = {
   id: string;
   name: string;
+  kind?: PersonKind;
+  role?: string;
+  phone?: string;
+  /** Private notes: stay on this device only, never synced. */
+  notes?: string;
+  /** Template fields (e.g. birthday, shift days, company). */
+  fields?: Record<string, string>;
+  /** Stay-in-touch cadence in days (contact as a habit). */
+  contactEvery?: number;
+  lastContact?: string;
   createdAt: number;
 };
+
+export type Project = {
+  id: string;
+  name: string;
+  color: string;
+  goal?: string;
+  deadline?: string;
+  status: 'planning' | 'active' | 'paused' | 'done';
+  createdAt: number;
+};
+
+export type DaySummary = { date: string; done: number; moved: number; note?: string; oneThing?: string };
 
 export type Settings = {
   /** Hour at which unfinished tasks roll to the next day. */
@@ -60,7 +87,12 @@ export type State = {
   habits: Habit[];
   events: CalEvent[];
   people: Person[];
+  projects: Project[];
+  summaries: DaySummary[];
   settings: Settings;
+  onboarded?: boolean;
+  preset?: 'simple' | 'balanced' | 'all';
+  sources?: Record<string, boolean>;
   /** Last day key on which rollover ran. */
   lastRollover?: string;
 };

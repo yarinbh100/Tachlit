@@ -7,9 +7,11 @@ export const defaultState = (): State => ({
   habits: [],
   events: [],
   people: [],
+  projects: [],
+  summaries: [],
   settings: {
     rolloverHour: 22,
-    features: { rollover: true, heatStrip: true, habits: true, study: true, dev: true },
+    features: { rollover: true, heatStrip: true, habits: true, study: true, dev: true, projects: true, people: true, money: true, summary: true },
   },
 });
 
@@ -90,4 +92,36 @@ export function heatByHour(tasks: Task[], events: CalEvent[] = []): number[] {
 
 export function nextTask(tasks: Task[]): Task | undefined {
   return [...tasks].filter((t) => !t.done).sort(sortTasks)[0];
+}
+
+export const PRESETS: Record<'simple' | 'balanced' | 'all', Record<string, boolean>> = {
+  simple: { rollover: true, heatStrip: false, habits: true, study: false, dev: false, projects: false, people: false, money: false, summary: false },
+  balanced: { rollover: true, heatStrip: true, habits: true, study: true, dev: true, projects: true, people: true, money: true, summary: true },
+  all: { rollover: true, heatStrip: true, habits: true, study: true, dev: true, projects: true, people: true, money: true, summary: true },
+};
+
+/** Project health light: red = stuck (no activity 7+ days with open tasks, or past deadline);
+ *  yellow = behind (progress lags time elapsed toward deadline by 20+ points); green otherwise. */
+export function projectHealth(p: import('./types').Project, tasks: Task[], today: string) {
+  const mine = tasks.filter((t) => t.projectId === p.id);
+  const done = mine.filter((t) => t.done).length;
+  const progress = mine.length ? Math.round((done / mine.length) * 100) : 0;
+  const lastActivity = Math.max(p.createdAt, ...mine.map((t) => t.doneAt ?? t.createdAt));
+  const idleDays = Math.floor((Date.now() - lastActivity) / 864e5);
+  const open = mine.filter((t) => !t.done);
+  const next = [...open].sort(sortTasks)[0];
+  let light: 'green' | 'yellow' | 'red' = 'green';
+  let reason = 'בקצב';
+  if (p.status === 'done') return { progress: 100, light, reason: 'הושלם', next, idleDays, total: mine.length, done };
+  if (p.status === 'paused') return { progress, light: 'yellow' as const, reason: 'מוקפא', next, idleDays, total: mine.length, done };
+  if (p.deadline && p.deadline < today && progress < 100) { light = 'red'; reason = 'עבר הדדליין'; }
+  else if (open.length && idleDays >= 7) { light = 'red'; reason = `תקוע ${idleDays} ימים`; }
+  else if (p.deadline) {
+    const total = (new Date(p.deadline).getTime() - p.createdAt) / 864e5;
+    const elapsed = (Date.now() - p.createdAt) / 864e5;
+    const expected = total > 0 ? Math.min(100, (elapsed / total) * 100) : 100;
+    if (expected - progress >= 20) { light = 'yellow'; reason = 'מאחר'; }
+  }
+  if (!mine.length) { light = 'yellow'; reason = 'אין משימות'; }
+  return { progress, light, reason, next, idleDays, total: mine.length, done };
 }

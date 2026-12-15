@@ -11,7 +11,7 @@ const MINUTES = [15, 30, 60, 90, 120];
 const HOURS = [8, 10, 12, 14, 16, 18, 20];
 
 /** Add or edit a task. `task` set = edit mode. */
-export function TaskEditor({ visible, onClose, task, defaultWorld }: { visible: boolean; onClose: () => void; task?: Task; defaultWorld?: World }) {
+export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProject, defaultPerson }: { visible: boolean; onClose: () => void; task?: Task; defaultWorld?: World; defaultProject?: string; defaultPerson?: string }) {
   const { state, today, tomorrow, dispatch } = useStore();
   const [title, setTitle] = useState('');
   const [world, setWorld] = useState<World>('personal');
@@ -20,6 +20,8 @@ export function TaskEditor({ visible, onClose, task, defaultWorld }: { visible: 
   const [hour, setHour] = useState<number | undefined>();
   const [minutes, setMinutes] = useState(30);
   const [person, setPerson] = useState('');
+  const [projectId, setProjectId] = useState<string>();
+  const [loop, setLoop] = useState<Task['loop']>();
 
   useEffect(() => {
     if (!visible) return;
@@ -29,15 +31,17 @@ export function TaskEditor({ visible, onClose, task, defaultWorld }: { visible: 
     setDate(task?.date ?? today);
     setHour(task?.hour);
     setMinutes(task?.minutes ?? 30);
-    setPerson(task?.personId ? state.people.find((p) => p.id === task.personId)?.name ?? '' : '');
+    setPerson(task?.personId ? state.people.find((p) => p.id === task.personId)?.name ?? '' : defaultPerson ?? '');
+    setProjectId(task?.projectId ?? defaultProject);
+    setLoop(task?.loop);
   }, [visible]);
 
   const save = () => {
     if (!title.trim()) return;
     if (task) {
-      dispatch({ type: 'updateTask', id: task.id, patch: { title: title.trim(), world, priority, date, hour, minutes }, personName: person });
+      dispatch({ type: 'updateTask', id: task.id, patch: { title: title.trim(), world, priority, date, hour, minutes, projectId, loop: person.trim() ? loop : undefined }, personName: person });
     } else {
-      dispatch({ type: 'addTask', task: { title, world, priority, date, hour, minutes, personName: person } });
+      dispatch({ type: 'addTask', task: { title, world, priority, date, hour, minutes, personName: person, projectId, loop: person.trim() ? loop : undefined } });
     }
     onClose();
   };
@@ -99,6 +103,24 @@ export function TaskEditor({ visible, onClose, task, defaultWorld }: { visible: 
             <Chip key={p.id} label={p.name} active={person === p.name} onPress={() => setPerson(person === p.name ? '' : p.name)} />
           ))}
         </Row>
+      )}
+      {person.trim() ? (
+        <Row style={s.wrap}>
+          <Chip label="רגיל" active={!loop} onPress={() => setLoop(undefined)} />
+          <Chip label="ממתין לו" active={loop === 'waiting'} onPress={() => setLoop('waiting')} />
+          <Chip label="אני חייב לו" active={loop === 'owe'} onPress={() => setLoop('owe')} />
+        </Row>
+      ) : null}
+      {state.settings.features.projects && state.projects.filter((p) => p.status !== 'done').length > 0 && (
+        <>
+          <T style={s.label}>פרויקט (לא חובה)</T>
+          <Row style={s.wrap}>
+            <Chip label="בלי" active={!projectId} onPress={() => setProjectId(undefined)} />
+            {state.projects.filter((p) => p.status !== 'done').map((p) => (
+              <Chip key={p.id} label={p.name} active={projectId === p.id} color={p.color} onPress={() => setProjectId(p.id)} />
+            ))}
+          </Row>
+        </>
       )}
       <Btn label={task ? 'שמור' : 'הוסף'} onPress={save} style={{ marginTop: 6 }} />
     </Sheet>

@@ -10,7 +10,16 @@ const FEATURES: { key: string; label: string; desc: string }[] = [
   { key: 'habits', label: 'הרגלים', desc: 'משבצת טבעות במסך היום' },
   { key: 'study', label: 'לימודים', desc: 'עולם משימות נפרד' },
   { key: 'dev', label: 'פיתוח אישי', desc: 'עולם משימות נפרד' },
+  { key: 'projects', label: 'פרויקטים', desc: 'מעקב עם רמזור וצעד הבא' },
+  { key: 'people', label: 'אנשים', desc: 'פרופילים, סגירת לולאה וקשר כהרגל' },
+  { key: 'money', label: 'כסף', desc: 'פלטפורמת ניהול הכסף' },
+  { key: 'summary', label: 'סיכום ערב', desc: 'כפתור סיכום במסך היום מ-18:00' },
 ];
+const PRESET_LABELS = [
+  { k: 'simple', l: 'פשוט' },
+  { k: 'balanced', l: 'מאוזן' },
+  { k: 'all', l: 'הכול' },
+] as const;
 
 /** Core principle: every feature has an on/off switch. */
 export function SettingsScreen() {
@@ -18,6 +27,17 @@ export function SettingsScreen() {
   return (
     <ScrollView contentContainerStyle={s.page}>
       <T style={s.h1}>הגדרות</T>
+      <View style={s.card}>
+        <T style={{ fontWeight: '700', marginBottom: 6 }}>ערכה</T>
+        <Row style={{ gap: 6 }}>
+          {PRESET_LABELS.map((p) => (
+            <Pressable key={p.k} onPress={() => dispatch({ type: 'applyPreset', preset: p.k })} style={[s.preset, state.preset === p.k && { backgroundColor: colors.ink }]}>
+              <T style={{ textAlign: 'center', fontWeight: '700', color: state.preset === p.k ? '#fff' : colors.ink }}>{p.l}</T>
+            </Pressable>
+          ))}
+        </Row>
+        <T style={{ fontSize: 12, color: colors.muted, marginTop: 6 }}>ערכה מדליקה פיצ׳רים. מתחת אפשר להוסיף או לכבות כל אחד.</T>
+      </View>
       {FEATURES.map((f) => (
         <View key={f.key} style={s.card}>
           <Row style={{ gap: 10 }}>
@@ -36,29 +56,6 @@ export function SettingsScreen() {
   );
 }
 
-export function PeopleScreen() {
-  const { state } = useStore();
-  return (
-    <ScrollView contentContainerStyle={s.page}>
-      <T style={s.h1}>אנשים</T>
-      <T style={{ fontSize: 12, color: colors.muted }}>אנשים נוצרים מתוך משימות. פרופיל מלא יגיע בשלב הבא.</T>
-      {state.people.length === 0 && <T style={{ marginTop: 16 }}>עוד אין. כשמוסיפים אדם למשימה, הוא מופיע כאן.</T>}
-      {state.people.map((p) => {
-        const open = state.tasks.filter((t) => t.personId === p.id && !t.done);
-        return (
-          <View key={p.id} style={s.card}>
-            <Row style={{ justifyContent: 'space-between' }}>
-              <T style={{ fontWeight: '700', fontSize: 16 }}>{p.name}</T>
-              <T style={{ fontSize: 12, color: colors.muted }}>{open.length} פתוחות</T>
-            </Row>
-            {open.slice(0, 3).map((t) => <T key={t.id} style={{ fontSize: 13, marginTop: 4 }}>· {t.title}</T>)}
-          </View>
-        );
-      })}
-    </ScrollView>
-  );
-}
-
 export function SoonScreen({ title, items }: { title: string; items: string[] }) {
   return (
     <ScrollView contentContainerStyle={s.page}>
@@ -73,4 +70,5 @@ const s = StyleSheet.create({
   page: { padding: 16, gap: 10, maxWidth: 560, width: '100%', alignSelf: 'center' },
   h1: { fontSize: 26, fontWeight: '800' },
   card: { backgroundColor: '#fff', borderRadius: 16, padding: 12 },
+  preset: { flex: 1, paddingVertical: 10, borderRadius: 12, borderWidth: 1, borderColor: colors.line },
 });

@@ -12,7 +12,7 @@ import { useStore } from '../store/store';
 import type { Task } from '../store/types';
 import { colors, habitColor, World, worlds } from '../theme';
 
-export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
+export function TodayScreen({ onOpenHabits, onSummary }: { onOpenHabits: () => void; onSummary?: () => void }) {
   const { state, today, tomorrow, dispatch } = useStore();
   const [selected, setSelected] = useState(today);
   const [editor, setEditor] = useState<{ open: boolean; task?: Task; world?: World }>({ open: false });
@@ -144,6 +144,9 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
             {f.dev && <Small w="dev" />}
           </View>
         </View>
+        {onSummary && isToday && now.getHours() >= 18 && (
+          <Btn dark={false} label={state.summaries.some((x) => x.date === today) ? 'סיכום היום ✓' : 'סיכום היום'} onPress={onSummary} />
+        )}
         <View style={{ height: 90 }} />
       </ScrollView>
 
