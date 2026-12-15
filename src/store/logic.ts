@@ -11,7 +11,7 @@ export const defaultState = (): State => ({
   summaries: [],
   settings: {
     rolloverHour: 22,
-    features: { rollover: true, heatStrip: true, habits: true, study: true, dev: true, projects: true, people: true, money: true, summary: true },
+    features: { rollover: true, heatStrip: true, habits: true, study: true, dev: true, projects: true, people: true, money: true, summary: true, ai: false },
   },
 });
 

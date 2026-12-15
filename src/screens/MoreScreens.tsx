@@ -15,6 +15,7 @@ const FEATURES: { key: string; label: string; desc: string }[] = [
   { key: 'people', label: 'אנשים', desc: 'פרופילים, סגירת לולאה וקשר כהרגל' },
   { key: 'money', label: 'כסף', desc: 'פלטפורמת ניהול הכסף' },
   { key: 'summary', label: 'סיכום ערב', desc: 'כפתור סיכום במסך היום מ-18:00' },
+  { key: 'ai', label: 'עוזר AI', desc: 'שפיכת מוח, פירוק משימה, קבלות וניתוח כסף. דורש מפתח Anthropic בתשלום' },
 ];
 const PRESET_LABELS = [
   { k: 'simple', l: 'פשוט' },

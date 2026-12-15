@@ -86,7 +86,7 @@ export function TodayScreen({ onOpenHabits, onSummary }: { onOpenHabits: () => v
         <Row style={{ justifyContent: 'space-between' }}>
           <T style={s.h1}>{isToday ? 'היום' : `${hebrewDayLetters[fromKey(selected).getDay()]}׳`}</T>
           <Row style={{ gap: 6 }}>
-            <Pressable onPress={() => setDump(true)} style={[s.chip, { backgroundColor: colors.ink, borderColor: colors.ink }]}><T style={[s.chipT, { color: '#fff' }]}>שפיכת מוח</T></Pressable>
+            {f.ai && <Pressable onPress={() => setDump(true)} style={[s.chip, { backgroundColor: colors.ink, borderColor: colors.ink }]}><T style={[s.chipT, { color: '#fff' }]}>שפיכת מוח</T></Pressable>}
             <View style={s.chip}><T style={s.chipT}>{time}</T></View>
             <View style={[s.chip, { backgroundColor: load > 85 ? '#fdecea' : load > 60 ? '#fff3d6' : '#e6f6ec' }]}><T style={s.chipT}>עומס {load}%</T></View>
           </Row>
@@ -164,7 +164,7 @@ export function TodayScreen({ onOpenHabits, onSummary }: { onOpenHabits: () => v
       </View>
 
       <TaskEditor visible={editor.open} task={editor.task} defaultWorld={editor.world} onClose={() => setEditor({ open: false })} />
-      <TaskMenu task={menuTask} onClose={() => setMenuTask(undefined)} onEdit={() => { const t = menuTask; setMenuTask(undefined); setEditor({ open: true, task: t }); }} onPickDate={() => { const t = menuTask; setMenuTask(undefined); setDateTask(t); }} onBreakdown={() => { const t = menuTask; setMenuTask(undefined); setBreakTask(t); }} />
+      <TaskMenu task={menuTask} onClose={() => setMenuTask(undefined)} onEdit={() => { const t = menuTask; setMenuTask(undefined); setEditor({ open: true, task: t }); }} onPickDate={() => { const t = menuTask; setMenuTask(undefined); setDateTask(t); }} onBreakdown={f.ai ? () => { const t = menuTask; setMenuTask(undefined); setBreakTask(t); } : undefined} />
       <BrainDump visible={dump} onClose={() => setDump(false)} />
       <Breakdown task={breakTask} onClose={() => setBreakTask(undefined)} />
       <DatePicker task={dateTask} onClose={() => setDateTask(undefined)} />

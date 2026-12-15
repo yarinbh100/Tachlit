@@ -139,9 +139,9 @@ function reducer(state: State, a: Action): State {
     case 'saveSummary':
       return { ...state, summaries: [...state.summaries.filter((x) => x.date !== a.s.date), a.s] };
     case 'applyPreset':
-      return { ...state, preset: a.preset, settings: { ...state.settings, features: { ...PRESETS[a.preset] } } };
+      return { ...state, preset: a.preset, settings: { ...state.settings, features: { ...PRESETS[a.preset], ai: !!state.settings.features.ai } } };
     case 'finishOnboarding':
-      return { ...state, onboarded: true, preset: a.preset, sources: a.sources, settings: { ...state.settings, features: { ...PRESETS[a.preset] } } };
+      return { ...state, onboarded: true, preset: a.preset, sources: a.sources, settings: { ...state.settings, features: { ...PRESETS[a.preset], ai: !!state.settings.features.ai } } };
     case 'deleteEvent':
       return { ...state, events: state.events.filter((e) => e.id !== a.id) };
     case 'toggleFeature':

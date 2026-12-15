@@ -13,7 +13,7 @@ import { Bar, Card, Field, Gauge, GRN, Line, M, RED, st, YEL } from './ui';
 
 export function MoneyHome({ go }: { go: (tab: string) => void }) {
   const { m, md } = useMoney();
-  const { today, dispatch } = useStore();
+  const { today, dispatch, state } = useStore();
   const [quick, setQuick] = useState(false);
   const [balEdit, setBalEdit] = useState(false);
   const [imp, setImp] = useState<'receipt' | 'statement'>();
@@ -67,11 +67,11 @@ export function MoneyHome({ go }: { go: (tab: string) => void }) {
       </Row>
 
       <Btn label="+ רישום מהיר" onPress={() => setQuick(true)} />
-      <Row style={{ gap: 8 }}>
+      {state.settings.features.ai && <Row style={{ gap: 8 }}>
         <Btn dark={false} label="צילום קבלה" style={{ flex: 1 }} onPress={() => setImp('receipt')} />
         <Btn dark={false} label="קובץ חודשי" style={{ flex: 1 }} onPress={() => setImp('statement')} />
         <Btn dark={false} label="ניתוח AI" style={{ flex: 1 }} onPress={() => setAiIns(true)} />
-      </Row>
+      </Row>}
 
       <T style={st.h2}>תובנות</T>
       {ins.length === 0 && <T style={st.muted}>אין כרגע. ככל שיהיו יותר תנועות, יהיו יותר תובנות.</T>}
