@@ -6,6 +6,7 @@ import { useStore } from '../store/store';
 import { colors, shadow } from '../theme';
 import { CloudSettings } from '../cloud/CloudSettings';
 import { NotifySettings } from '../notify/push';
+import { SecuritySettings } from '../platform/Lock';
 
 const FEATURES: { key: string; label: string; desc: string; icon?: string }[] = [
   { key: 'rollover', label: 'גלגול אוטומטי למחר', desc: 'משימות שלא בוצעו עוברות למחר בשעה שבחרת, עם מונה דחיות' },
@@ -93,6 +94,7 @@ export function SettingsScreen() {
           );
         })}
       </View>
+      <SecuritySettings />
       <NotifySettings />
       <CloudSettings />
     </ScrollView>

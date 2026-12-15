@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '../platform/secure';
 import React, { createContext, useContext, useEffect, useReducer, useRef } from 'react';
 import { addDays, fromKey } from '../store/dates';
 import { uid } from '../store/logic';

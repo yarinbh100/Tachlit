@@ -21,6 +21,7 @@ import { HealthScreen } from './src/health/HealthScreen';
 import { StudyScreen } from './src/study/StudyScreen';
 import { CloudProvider } from './src/cloud/cloud';
 import { PushScheduler, registerSW } from './src/notify/push';
+import { LockGate } from './src/platform/Lock';
 import { StoreProvider, useStore } from './src/store/store';
 import { colors, shadow } from './src/theme';
 
@@ -107,6 +108,7 @@ registerSW();
 
 export default function App() {
   return (
+    <LockGate>
     <StoreProvider>
       <MoneyProvider>
         <StudyProvider>
@@ -122,6 +124,7 @@ export default function App() {
         </StudyProvider>
       </MoneyProvider>
     </StoreProvider>
+    </LockGate>
   );
 }
 
