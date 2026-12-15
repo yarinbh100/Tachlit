@@ -125,3 +125,25 @@ export function projectHealth(p: import('./types').Project, tasks: Task[], today
   if (!mine.length) { light = 'yellow'; reason = 'אין משימות'; }
   return { progress, light, reason, next, idleDays, total: mine.length, done };
 }
+
+/** Free windows of 1h+ between `from` and 22:00, from the hourly slots (07..23). */
+export function freeWindows(slots: number[], from: number): { start: number; end: number }[] {
+  const out: { start: number; end: number }[] = [];
+  let start: number | undefined;
+  for (let h = Math.max(7, Math.ceil(from)); h <= 22; h++) {
+    const free = h < 22 && (slots[h - 7] ?? 0) === 0;
+    if (free && start === undefined) start = h;
+    if (!free && start !== undefined) {
+      if (h - start >= 1) out.push({ start, end: h });
+      start = undefined;
+    }
+  }
+  return out;
+}
+
+/** Minutes until the next event today (for "I have 15 minutes"), capped at 120. */
+export function minutesUntilNext(events: CalEvent[], now: Date): number {
+  const n = now.getHours() * 60 + now.getMinutes();
+  const next = events.map((e) => e.hour * 60 + e.minute).filter((m) => m > n).sort((a, b) => a - b)[0];
+  return Math.min(120, next !== undefined ? next - n : 120);
+}

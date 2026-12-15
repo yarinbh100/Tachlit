@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Sheet } from '../components/Sheet';
-import { DatePicker, TaskEditor, TaskMenu } from '../components/TaskSheets';
+import { DatePicker, TaskEditor } from '../components/TaskSheets';
+import { RoundMenu } from '../components/RoundMenu';
 import { TaskRow } from '../components/TaskRow';
 import { Btn, Chip, Row, T } from '../components/ui';
 import { addDays, formatDM } from '../store/dates';
@@ -88,7 +89,7 @@ function ProjectSheet({ id, onClose, onEdit }: { id: string; onClose: () => void
         </Row>
       </Sheet>
       <TaskEditor visible={editor.open} task={editor.task} defaultProject={id} defaultWorld="work" onClose={() => setEditor({ open: false })} />
-      <TaskMenu task={menuTask} onClose={() => setMenuTask(undefined)} onEdit={() => { const t = menuTask; setMenuTask(undefined); setEditor({ open: true, task: t }); }} onPickDate={() => { const t = menuTask; setMenuTask(undefined); setDateTask(t); }} />
+      <RoundMenu task={menuTask} onClose={() => setMenuTask(undefined)} onEdit={() => { const t = menuTask; setMenuTask(undefined); setEditor({ open: true, task: t }); }} onPickDate={() => { const t = menuTask; setMenuTask(undefined); setDateTask(t); }} />
       <DatePicker task={dateTask} onClose={() => setDateTask(undefined)} />
     </>
   );

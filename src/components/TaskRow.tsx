@@ -52,7 +52,7 @@ export function TaskRow({ task, personName, compact, onToggle, onTomorrow, onPic
         <Animated.Text style={[s.underT, { position: 'absolute', left: 14, opacity: Animated.subtract(1, label) }]}>מחר</Animated.Text>
       </Animated.View>
       <Animated.View style={{ transform: [{ translateX: x }] }} {...pan.panHandlers}>
-        <Pressable onPress={() => Date.now() - lastSwipe.current > 400 && onEdit()} onLongPress={onMenu} delayLongPress={350} style={[s.row, compact && { paddingVertical: 7 }]}>
+        <Pressable onPress={() => Date.now() - lastSwipe.current > 400 && onEdit()} onLongPress={onMenu} delayLongPress={350} style={[s.row, compact && { paddingVertical: 8, paddingHorizontal: 8, backgroundColor: '#FAF9F6' }]} accessibilityHint="החלקה שמאלה: למחר. לחיצה ארוכה: תפריט">
           <Row style={{ gap: 10 }}>
             <CheckCircle done={task.done} priority={task.priority} onPress={onToggle} size={compact ? 20 : 24} />
             <View style={{ flex: 1 }}>

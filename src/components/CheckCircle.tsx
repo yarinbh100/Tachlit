@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Pressable, StyleSheet } from 'react-native';
+import { Animated, Platform, Pressable, StyleSheet, Vibration } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { colors, Priority } from '../theme';
 
@@ -20,6 +20,7 @@ export function CheckCircle({ done, priority, onPress, size = 24 }: { done: bool
     }
     Animated.timing(fill, { toValue: done ? 1 : 0, duration: 180, useNativeDriver: false }).start();
     if (done) {
+      if (Platform.OS !== 'web') Vibration.vibrate(priority === 2 ? [0, 18, 50, 18] : 12);
       const peak = [1.15, 1.3, 1.5][priority];
       pop.setValue(0.6);
       Animated.spring(pop, { toValue: 1, friction: 3 + (2 - priority), tension: 120, useNativeDriver: true }).start();
@@ -38,7 +39,7 @@ export function CheckCircle({ done, priority, onPress, size = 24 }: { done: bool
   const border = fill.interpolate({ inputRange: [0, 1], outputRange: ['#c9c4ba', colors.done] });
 
   return (
-    <Pressable onPress={onPress} hitSlop={10} style={{ width: size, height: size }}>
+    <Pressable onPress={onPress} hitSlop={12} style={{ width: size, height: size }} accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel={done ? 'בוצע, הקש לביטול' : 'סמן כבוצע'}>
       <Animated.View
         pointerEvents="none"
         style={[

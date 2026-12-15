@@ -2,6 +2,8 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useState } from 'react';
 import { I18nManager, Platform, Pressable, SafeAreaView, StyleSheet, View } from 'react-native';
 import { T } from './src/components/ui';
+import { Splash } from './src/components/Splash';
+import { TabIcon } from './src/components/Icons';
 import { HabitsScreen } from './src/screens/HabitsScreen';
 import { SettingsScreen } from './src/screens/MoreScreens';
 import { PeopleScreen } from './src/screens/PeopleScreen';
@@ -48,6 +50,8 @@ function Shell() {
   const { ready, state } = useStore();
   const [tab, setTab] = useState<Tab>('today');
   const [summary, setSummary] = useState(false);
+  const [intro, setIntro] = useState(true);
+  if (intro) return <Splash onDone={() => setIntro(false)} />;
   if (!ready) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   if (!state.onboarded && state.tasks.length === 0) return <Onboarding />;
   const f = state.settings.features;
@@ -80,8 +84,10 @@ function Shell() {
       </View>
       <View style={s.nav}>
         {tabs.map((t) => (
-          <Pressable key={t.key} onPress={() => setTab(t.key)} style={s.navItem}>
-            <View style={[s.navDot, (tab === t.key || (t.key === 'more' && inMore)) && { backgroundColor: colors.ink }]} />
+          <Pressable key={t.key} onPress={() => setTab(t.key)} style={s.navItem} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: tab === t.key || (t.key === 'more' && inMore) }}>
+            <View style={[s.navPill, (tab === t.key || (t.key === 'more' && inMore)) && { backgroundColor: colors.soft }]}>
+              <TabIcon name={t.key} color={tab === t.key || (t.key === 'more' && inMore) ? colors.ink : colors.muted} />
+            </View>
             <T style={[s.navT, (tab === t.key || (t.key === 'more' && inMore)) && { color: colors.ink, fontWeight: '700' }]}>{t.label}</T>
           </Pressable>
         ))}
@@ -111,8 +117,8 @@ export default function App() {
 }
 
 const s = StyleSheet.create({
-  nav: { flexDirection: 'row-reverse', borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: '#fff', paddingVertical: 8 },
-  navItem: { flex: 1, alignItems: 'center', gap: 3 },
-  navDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: 'transparent' },
+  nav: { flexDirection: 'row-reverse', borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: '#fff', paddingTop: 6, paddingBottom: 8 },
+  navItem: { flex: 1, alignItems: 'center', gap: 2, minHeight: 44 },
+  navPill: { paddingHorizontal: 12, paddingVertical: 3, borderRadius: 999 },
   navT: { fontSize: 11, color: colors.muted, textAlign: 'center' },
 });

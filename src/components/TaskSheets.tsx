@@ -11,7 +11,7 @@ const MINUTES = [15, 30, 60, 90, 120];
 const HOURS = [8, 10, 12, 14, 16, 18, 20];
 
 /** Add or edit a task. `task` set = edit mode. */
-export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProject, defaultPerson }: { visible: boolean; onClose: () => void; task?: Task; defaultWorld?: World; defaultProject?: string; defaultPerson?: string }) {
+export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProject, defaultPerson, defaultTitle, defaultHour, defaultDate }: { visible: boolean; onClose: () => void; task?: Task; defaultWorld?: World; defaultProject?: string; defaultPerson?: string; defaultTitle?: string; defaultHour?: number; defaultDate?: string }) {
   const { state, today, tomorrow, dispatch } = useStore();
   const [title, setTitle] = useState('');
   const [world, setWorld] = useState<World>('personal');
@@ -25,11 +25,11 @@ export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProjec
 
   useEffect(() => {
     if (!visible) return;
-    setTitle(task?.title ?? '');
+    setTitle(task?.title ?? defaultTitle ?? '');
     setWorld(task?.world ?? defaultWorld ?? 'personal');
     setPriority(task?.priority ?? 0);
-    setDate(task?.date ?? today);
-    setHour(task?.hour);
+    setDate(task?.date ?? defaultDate ?? today);
+    setHour(task ? task.hour : defaultHour);
     setMinutes(task?.minutes ?? 30);
     setPerson(task?.personId ? state.people.find((p) => p.id === task.personId)?.name ?? '' : defaultPerson ?? '');
     setProjectId(task?.projectId ?? defaultProject);

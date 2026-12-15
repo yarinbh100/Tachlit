@@ -3,14 +3,17 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { HeatStrip } from '../components/HeatStrip';
 import { Ring } from '../components/Ring';
 import { Sheet } from '../components/Sheet';
-import { DatePicker, TaskEditor, TaskMenu } from '../components/TaskSheets';
+import { DatePicker, TaskEditor } from '../components/TaskSheets';
+import { RoundMenu } from '../components/RoundMenu';
+import { MicIcon, QuickAdd } from '../components/QuickAdd';
+import { DayHeader, rainSoon, useWeather } from '../components/DayHeader';
 import { TaskRow } from '../components/TaskRow';
 import { Btn, Row, T } from '../components/ui';
 import { dayKey, fromKey, hebrewDayLetters, weekOf } from '../store/dates';
-import { dayLoad, heatByHour, nextTask, sortTasks } from '../store/logic';
+import { dayLoad, freeWindows, heatByHour, minutesUntilNext, nextTask, sortTasks } from '../store/logic';
 import { useStore } from '../store/store';
 import type { Task } from '../store/types';
-import { colors, habitColor, World, worlds } from '../theme';
+import { colors, habitColor, shadow, World, worlds } from '../theme';
 import { BrainDump, Breakdown } from '../cloud/AiSheets';
 import { useStudy } from '../study/store';
 import { examModeOn } from '../study/logic';
@@ -18,14 +21,17 @@ import { examModeOn } from '../study/logic';
 export function TodayScreen({ onOpenHabits, onSummary }: { onOpenHabits: () => void; onSummary?: () => void }) {
   const { state, today, tomorrow, dispatch } = useStore();
   const [selected, setSelected] = useState(today);
-  const [editor, setEditor] = useState<{ open: boolean; task?: Task; world?: World }>({ open: false });
+  const [editor, setEditor] = useState<{ open: boolean; task?: Task; world?: World; title?: string; hour?: number }>({ open: false });
+  const [quick, setQuick] = useState<{ open: boolean; voice?: boolean; hour?: number }>({ open: false });
   const [menuTask, setMenuTask] = useState<Task>();
   const [dateTask, setDateTask] = useState<Task>();
   const [section, setSection] = useState<World>();
   const [dump, setDump] = useState(false);
+  const [short, setShort] = useState(false);
   const [breakTask, setBreakTask] = useState<Task>();
   const { st: study } = useStudy();
   const [showAll, setShowAll] = useState(false);
+  const weather = useWeather();
 
   const now = new Date();
   const isToday = selected === today;
@@ -38,10 +44,17 @@ export function TodayScreen({ onOpenHabits, onSummary }: { onOpenHabits: () => v
   const byWorld = (w: World) => day.filter((t) => t.world === w).sort(sortTasks);
   const load = dayLoad(day, now, isToday && dayKey(now) === today, dayEvents);
   const heat = useMemo(() => heatByHour(day, dayEvents), [state.tasks, state.events, selected]);
+  const windows = freeWindows(heat, isToday ? now.getHours() + now.getMinutes() / 60 : 8);
   const next = nextTask(day);
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const nextEvent = isToday ? dayEvents.find((e) => e.hour * 60 + e.minute > nowMin) : undefined;
+  const evIn = nextEvent ? nextEvent.hour * 60 + nextEvent.minute - nowMin : 0;
   const f = state.settings.features;
   const personName = (t: Task) => state.people.find((p) => p.id === t.personId)?.name;
-  const time = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const rain = isToday ? rainSoon(weather, now.getHours()) : undefined;
+  const outdoor = rain !== undefined && day.some((t) => !t.done && /(לצאת|לנסוע|לקנות|סופר|ריצה|הליכה|לרוץ|דואר|בנק|חנות)/.test(t.title));
+  const freeMin = minutesUntilNext(dayEvents, now);
+  const fits = state.tasks.filter((t) => !t.done && t.date <= today && t.minutes <= freeMin).sort(sortTasks).slice(0, 6);
 
   const rowProps = (t: Task) => ({
     task: t,
@@ -53,21 +66,37 @@ export function TodayScreen({ onOpenHabits, onSummary }: { onOpenHabits: () => v
     onMenu: () => setMenuTask(t),
   });
 
+  const Head = ({ w, list, small }: { w: World; list: Task[]; small?: boolean }) => {
+    const done = list.filter((t) => t.done).length;
+    const p = list.length ? done / list.length : 0;
+    return (
+      <View style={{ marginBottom: 8 }}>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Row style={{ gap: 6 }}>
+            <View style={[s.wdot, { backgroundColor: worlds[w].color }]} />
+            <T style={small ? s.tileHs : s.tileH}>{worlds[w].label}</T>
+          </Row>
+          <T style={s.count}>{list.length ? `${done}/${list.length}` : ''}</T>
+        </Row>
+        {list.length > 0 && (
+          <View style={s.track}><View style={[s.fill, { width: `${p * 100}%`, backgroundColor: worlds[w].color }]} /></View>
+        )}
+      </View>
+    );
+  };
+
   const Big = ({ w }: { w: World }) => {
     const list = byWorld(w);
-    const open = list.filter((t) => !t.done).length;
     return (
-      <View style={[s.tile, { borderTopColor: worlds[w].color }]}>
-        <Pressable onPress={() => setSection(w)}>
-          <Row style={{ justifyContent: 'space-between', marginBottom: 6 }}>
-            <T style={s.tileH}>{worlds[w].label}</T>
-            <T style={s.count}>{open ? `${open} פתוחות` : list.length ? 'הכול בוצע' : ''}</T>
-          </Row>
+      <View style={s.tile}>
+        <Pressable onPress={() => setSection(w)} accessibilityRole="button" accessibilityLabel={`פתח ${worlds[w].label}`}>
+          <Head w={w} list={list} />
         </Pressable>
-        <View style={{ gap: 5 }}>
+        <View style={{ gap: 4 }}>
+          {list.length === 0 && <T style={s.empty}>אין כאן משימות. יום נקי.</T>}
           {list.slice(0, 5).map((t) => <TaskRow key={t.id} compact {...rowProps(t)} />)}
-          {list.length > 5 && <Pressable onPress={() => setSection(w)}><T style={s.more}>עוד {list.length - 5}</T></Pressable>}
-          <Pressable onPress={() => setEditor({ open: true, world: w })}><T style={s.add}>+ הוסף</T></Pressable>
+          {list.length > 5 && <Pressable onPress={() => setSection(w)}><T style={s.more}>עוד {list.length - 5} ›</T></Pressable>}
+          <Pressable onPress={() => setEditor({ open: true, world: w })} accessibilityRole="button" accessibilityLabel={`הוסף משימה ל${worlds[w].label}`}><T style={[s.add, { color: worlds[w].color }]}>+ הוסף</T></Pressable>
         </View>
       </View>
     );
@@ -77,12 +106,9 @@ export function TodayScreen({ onOpenHabits, onSummary }: { onOpenHabits: () => v
     const list = byWorld(w);
     const open = list.filter((t) => !t.done);
     return (
-      <Pressable onPress={() => setSection(w)} style={[s.tile, s.small, { borderTopColor: worlds[w].color }]}>
-        <Row style={{ justifyContent: 'space-between' }}>
-          <T style={s.tileHs}>{worlds[w].label}</T>
-          <T style={s.count}>{open.length}</T>
-        </Row>
-        <T style={{ fontSize: 12, marginTop: 4 }} numberOfLines={2}>{open[0]?.title ?? (list.length ? 'הכול בוצע' : '+ הוסף')}</T>
+      <Pressable onPress={() => setSection(w)} style={[s.tile, s.small]} accessibilityRole="button" accessibilityLabel={`${worlds[w].label}, ${open.length} פתוחות`}>
+        <Head w={w} list={list} small />
+        <T style={{ fontSize: 12, color: open[0] ? colors.ink : colors.muted }} numberOfLines={2}>{open[0]?.title ?? (list.length ? 'הכול בוצע ✓' : '+ הוסף')}</T>
       </Pressable>
     );
   };
@@ -90,25 +116,26 @@ export function TodayScreen({ onOpenHabits, onSummary }: { onOpenHabits: () => v
   return (
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={s.page}>
-        {/* Header: week strip (sketch 7) + time and load chips */}
-        <Row style={{ justifyContent: 'space-between' }}>
-          <T style={s.h1}>{isToday ? 'היום' : `${hebrewDayLetters[fromKey(selected).getDay()]}׳`}</T>
-          <Row style={{ gap: 6 }}>
-            {f.ai && <Pressable onPress={() => setDump(true)} style={[s.chip, { backgroundColor: colors.ink, borderColor: colors.ink }]}><T style={[s.chipT, { color: '#fff' }]}>שפיכת מוח</T></Pressable>}
-            <View style={s.chip}><T style={s.chipT}>{time}</T></View>
-            <View style={[s.chip, { backgroundColor: load > 85 ? '#fdecea' : load > 60 ? '#fff3d6' : '#e6f6ec' }]}><T style={s.chipT}>עומס {load}%</T></View>
-          </Row>
-        </Row>
+        <DayHeader
+          now={now}
+          title={isToday ? 'היום' : `יום ${hebrewDayLetters[fromKey(selected).getDay()]}׳`}
+          load={load}
+          right={f.ai ? <Pressable onPress={() => setDump(true)} style={[s.chip, { backgroundColor: colors.ink, borderColor: colors.ink }]}><T style={[s.chipT, { color: '#fff' }]}>שפיכת מוח</T></Pressable> : undefined}
+        />
         <View style={s.week}>
           {weekOf(today).map((k) => {
             const d = fromKey(k);
             const active = k === selected;
-            const has = state.tasks.some((t) => t.date === k && !t.done);
+            const n = state.tasks.filter((t) => t.date === k && !t.done).length;
             return (
-              <Pressable key={k} onPress={() => setSelected(k)} style={[s.day, active && s.dayOn]}>
-                <T style={[s.dayL, active && { color: '#fff' }]}>{hebrewDayLetters[d.getDay()]}</T>
-                <T style={[s.dayN, active && { color: '#fff' }]}>{d.getDate()}</T>
-                <View style={[s.dayDot, { opacity: has ? 1 : 0 }, active && { backgroundColor: '#fff' }]} />
+              <Pressable key={k} onPress={() => setSelected(k)} style={[s.day, active && s.dayOn]} accessibilityRole="button" accessibilityLabel={`יום ${hebrewDayLetters[d.getDay()]}, ${d.getDate()}, ${n} משימות`}>
+                <T style={[s.dayL, active && { color: 'rgba(255,255,255,.7)' }]}>{hebrewDayLetters[d.getDay()]}</T>
+                <T style={[s.dayN, active && { color: '#fff' }, k === today && !active && { color: colors.heat }]}>{d.getDate()}</T>
+                <Row style={{ gap: 2, height: 5, justifyContent: 'center' }}>
+                  {Array.from({ length: Math.min(3, n) }, (_, i) => (
+                    <View key={i} style={[s.dayDot, active && { backgroundColor: '#fff' }, n > 6 && { backgroundColor: '#E5484D' }]} />
+                  ))}
+                </Row>
               </Pressable>
             );
           })}
@@ -120,15 +147,30 @@ export function TodayScreen({ onOpenHabits, onSummary }: { onOpenHabits: () => v
             <T style={{ fontSize: 12, color: '#55525a' }}>{showAll ? 'מוצג הכול · הקש להסתיר שוב' : hidden.length ? `הוסתרו ${hidden.length} משימות לא דחופות · הקש להציג` : 'רק מה שדחוף ולימודים'}</T>
           </Pressable>
         )}
-        {f.heatStrip && <HeatStrip slots={heat} nowHour={isToday ? now.getHours() : undefined} />}
-        {dayEvents.length > 0 && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ transform: [{ scaleX: -1 }] }} contentContainerStyle={{ gap: 6 }}>
-            {dayEvents.map((e) => (
-              <View key={e.id} style={[s.evChip, { transform: [{ scaleX: -1 }] }]}>
-                <T style={{ color: '#fff', fontSize: 12 }}>{String(e.hour).padStart(2, '0')}:{String(e.minute).padStart(2, '0')} {e.title}</T>
-              </View>
-            ))}
-          </ScrollView>
+        {outdoor && (
+          <View style={s.rain}>
+            <T style={{ fontWeight: '800', color: '#2F6FDB' }}>🌧️ צפוי גשם בסביבות {String(rain).padStart(2, '0')}:00</T>
+            <T style={{ fontSize: 12, color: '#55525a' }}>יש לך סידורים בחוץ היום. כדאי להקדים אותם.</T>
+          </View>
+        )}
+
+        {f.heatStrip && (
+          <View style={s.card}>
+            <Row style={{ justifyContent: 'space-between', marginBottom: 8 }}>
+              <T style={{ fontWeight: '800', fontSize: 13 }}>עומס לפי שעות</T>
+              {nextEvent && <T style={{ fontSize: 11, color: colors.muted }}>הבא: {nextEvent.title} בעוד {evIn < 60 ? `${evIn} דק׳` : `${Math.floor(evIn / 60)}:${String(evIn % 60).padStart(2, '0')} ש׳`}</T>}
+            </Row>
+            <HeatStrip slots={heat} nowHour={isToday ? now.getHours() : undefined} windows={windows} onWindow={(h) => setQuick({ open: true, hour: h })} />
+            {dayEvents.length > 0 && (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ transform: [{ scaleX: -1 }], marginTop: 10 }} contentContainerStyle={{ gap: 6 }}>
+                {dayEvents.map((e) => (
+                  <View key={e.id} style={[s.evChip, { transform: [{ scaleX: -1 }] }]}>
+                    <T style={{ color: '#fff', fontSize: 12, fontWeight: '600' }}>{String(e.hour).padStart(2, '0')}:{String(e.minute).padStart(2, '0')} · {e.title}</T>
+                  </View>
+                ))}
+              </ScrollView>
+            )}
+          </View>
         )}
 
         {/* Grid: right column big (work, then personal); left column 3 small */}
@@ -139,9 +181,12 @@ export function TodayScreen({ onOpenHabits, onSummary }: { onOpenHabits: () => v
           </View>
           <View style={{ flex: 1, gap: 10 }}>
             {f.habits && (
-              <Pressable onPress={onOpenHabits} style={[s.tile, { borderTopColor: habitColor }]}>
-                <Row style={{ justifyContent: 'space-between', marginBottom: 6 }}>
-                  <T style={s.tileHs}>הרגלים</T>
+              <Pressable onPress={onOpenHabits} style={s.tile} accessibilityRole="button" accessibilityLabel="הרגלים">
+                <Row style={{ justifyContent: 'space-between', marginBottom: 8 }}>
+                  <Row style={{ gap: 6 }}>
+                    <View style={[s.wdot, { backgroundColor: habitColor }]} />
+                    <T style={s.tileHs}>הרגלים</T>
+                  </Row>
                   <T style={s.count}>
                     {state.habits.filter((h) => (h.log[today] ?? 0) >= h.target).length}/{state.habits.length}
                   </T>
@@ -149,9 +194,9 @@ export function TodayScreen({ onOpenHabits, onSummary }: { onOpenHabits: () => v
                 {state.habits.length === 0 ? (
                   <T style={s.add}>+ הרגל ראשון</T>
                 ) : (
-                  <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 6, justifyContent: 'space-between' }}>
+                  <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, justifyContent: 'space-around' }}>
                     {state.habits.slice(0, 4).map((h) => (
-                      <Ring key={h.id} value={h.log[today] ?? 0} target={h.target} color={habitColor} size={40} label={h.name}
+                      <Ring key={h.id} value={h.log[today] ?? 0} target={h.target} color={habitColor} size={42} label={h.name}
                         onPress={() => dispatch({ type: 'bumpHabit', id: h.id, day: today, delta: 1 })} />
                     ))}
                   </View>
@@ -162,26 +207,52 @@ export function TodayScreen({ onOpenHabits, onSummary }: { onOpenHabits: () => v
             {f.dev && <Small w="dev" />}
           </View>
         </View>
-        {onSummary && isToday && now.getHours() >= 18 && (
-          <Btn dark={false} label={state.summaries.some((x) => x.date === today) ? 'סיכום היום ✓' : 'סיכום היום'} onPress={onSummary} />
+
+        {isToday && (
+          <Row style={{ gap: 8 }}>
+            <Pressable onPress={() => setShort(true)} style={[s.action, { flex: 1 }]} accessibilityRole="button">
+              <T style={{ fontWeight: '800' }}>⏱ יש לי {freeMin >= 120 ? 'שעה פנויה' : `${freeMin} דקות`}</T>
+              <T style={{ fontSize: 11, color: colors.muted }}>{fits.length ? `${fits.length} משימות נכנסות בזמן הזה` : 'אין משימה קצרה מספיק'}</T>
+            </Pressable>
+            {onSummary && now.getHours() >= 17 && (
+              <Pressable onPress={onSummary} style={[s.action, { flex: 1, backgroundColor: '#2B2457' }]} accessibilityRole="button">
+                <T style={{ fontWeight: '800', color: '#fff' }}>{state.summaries.some((x) => x.date === today) ? 'סיכום היום ✓' : '🌙 סיכום היום'}</T>
+                <T style={{ fontSize: 11, color: 'rgba(255,255,255,.7)' }}>2 דקות, וסוגרים את היום</T>
+              </Pressable>
+            )}
+          </Row>
         )}
-        <View style={{ height: 90 }} />
+        <View style={{ height: 96 }} />
       </ScrollView>
 
-      {/* "Next" bar */}
+      {/* "Next" bar: the next event when it is close, else the next task */}
       <View style={s.nextBar}>
-        <Pressable style={{ flex: 1 }} onPress={() => next && setEditor({ open: true, task: next })}>
-          <T style={{ color: '#aaa', fontSize: 11 }}>הבא</T>
-          <T style={{ color: '#fff', fontWeight: '700' }} numberOfLines={1}>{next?.title ?? 'אין משימות פתוחות'}</T>
+        <Pressable style={{ flex: 1 }} onPress={() => next && !(nextEvent && evIn <= 90) && setEditor({ open: true, task: next })}>
+          <T style={{ color: '#9b98a2', fontSize: 11 }}>{nextEvent && evIn <= 90 ? `בעוד ${evIn} דק׳` : 'הבא'}</T>
+          <T style={{ color: '#fff', fontWeight: '700' }} numberOfLines={1}>{nextEvent && evIn <= 90 ? nextEvent.title : next?.title ?? 'אין משימות פתוחות'}</T>
         </Pressable>
-        <Pressable onPress={() => setEditor({ open: true })} style={s.fab}><T style={{ fontSize: 26, color: colors.ink, textAlign: 'center', lineHeight: 30 }}>+</T></Pressable>
+        <Pressable onPress={() => setQuick({ open: true, voice: true })} style={[s.fab, { backgroundColor: '#2a2a31' }]} accessibilityRole="button" accessibilityLabel="הוספה בקול">
+          <MicIcon color="#fff" size={18} />
+        </Pressable>
+        <Pressable onPress={() => setQuick({ open: true })} style={s.fab} accessibilityRole="button" accessibilityLabel="משימה חדשה"><T style={{ fontSize: 26, color: colors.ink, textAlign: 'center', lineHeight: 30 }}>+</T></Pressable>
       </View>
 
-      <TaskEditor visible={editor.open} task={editor.task} defaultWorld={editor.world} onClose={() => setEditor({ open: false })} />
-      <TaskMenu task={menuTask} onClose={() => setMenuTask(undefined)} onEdit={() => { const t = menuTask; setMenuTask(undefined); setEditor({ open: true, task: t }); }} onPickDate={() => { const t = menuTask; setMenuTask(undefined); setDateTask(t); }} onBreakdown={f.ai ? () => { const t = menuTask; setMenuTask(undefined); setBreakTask(t); } : undefined} />
+      <QuickAdd visible={quick.open} voice={quick.voice} defaultHour={quick.hour} onClose={() => setQuick({ open: false })}
+        onMore={(title) => { const h = quick.hour; setQuick({ open: false }); setEditor({ open: true, title, hour: h }); }} />
+      <TaskEditor visible={editor.open} task={editor.task} defaultWorld={editor.world} defaultTitle={editor.title} defaultHour={editor.hour} defaultDate={selected} onClose={() => setEditor({ open: false })} />
+      <RoundMenu task={menuTask} onClose={() => setMenuTask(undefined)}
+        onEdit={() => { const t = menuTask; setMenuTask(undefined); setEditor({ open: true, task: t }); }}
+        onWaiting={() => { const t = menuTask; setMenuTask(undefined); setEditor({ open: true, task: t }); }}
+        onPickDate={() => { const t = menuTask; setMenuTask(undefined); setDateTask(t); }}
+        onBreakdown={f.ai ? () => { const t = menuTask; setMenuTask(undefined); setBreakTask(t); } : undefined} />
       <BrainDump visible={dump} onClose={() => setDump(false)} />
       <Breakdown task={breakTask} onClose={() => setBreakTask(undefined)} />
       <DatePicker task={dateTask} onClose={() => setDateTask(undefined)} />
+      <Sheet visible={short} onClose={() => setShort(false)} title={`מה נכנס ב-${freeMin} דקות?`}>
+        <T style={{ color: colors.muted, fontSize: 12 }}>{nextEvent ? `עד ${nextEvent.title} ב-${String(nextEvent.hour).padStart(2, '0')}:${String(nextEvent.minute).padStart(2, '0')}` : 'אין אירוע קרוב היום'}</T>
+        {fits.map((t) => <TaskRow key={t.id} {...rowProps(t)} />)}
+        {fits.length === 0 && <T style={{ color: colors.muted }}>אין משימה פתוחה קצרה מספיק. אולי זה הזמן לנשום.</T>}
+      </Sheet>
       <Sheet visible={!!section} onClose={() => setSection(undefined)} title={section ? worlds[section].label : ''}>
         {section && byWorld(section).map((t) => <TaskRow key={t.id} {...rowProps(t)} />)}
         {section && byWorld(section).length === 0 && <T style={{ color: colors.muted }}>אין משימות ביום הזה</T>}
@@ -199,25 +270,31 @@ function addOne(k: string) {
 
 const s = StyleSheet.create({
   page: { padding: 16, gap: 12, maxWidth: 560, width: '100%', alignSelf: 'center' },
-  h1: { fontSize: 26, fontWeight: '800' },
   chip: { backgroundColor: '#fff', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: colors.line },
-  chipT: { fontSize: 12, fontWeight: '600' },
-  week: { flexDirection: 'row-reverse', backgroundColor: '#fff', borderRadius: 16, padding: 4, gap: 2 },
-  day: { flex: 1, alignItems: 'center', paddingVertical: 6, borderRadius: 12 },
+  chipT: { fontSize: 12, fontWeight: '700' },
+  week: { flexDirection: 'row-reverse', backgroundColor: '#fff', borderRadius: 18, padding: 5, gap: 2, ...shadow },
+  day: { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 13, minHeight: 52 },
   dayOn: { backgroundColor: colors.ink },
   dayL: { fontSize: 11, color: colors.muted, textAlign: 'center' },
-  dayN: { fontSize: 15, fontWeight: '700', textAlign: 'center' },
-  dayDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: '#E07A2E', marginTop: 2 },
+  dayN: { fontSize: 16, fontWeight: '800', textAlign: 'center' },
+  dayDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: colors.heat, marginTop: 2 },
+  card: { backgroundColor: '#fff', borderRadius: 18, padding: 14, ...shadow },
   grid: { flexDirection: 'row-reverse', gap: 10, alignItems: 'flex-start' },
-  tile: { backgroundColor: 'rgba(0,0,0,.035)', borderRadius: 16, padding: 10, borderTopWidth: 4 },
-  small: { minHeight: 74 },
+  tile: { backgroundColor: '#fff', borderRadius: 18, padding: 12, ...shadow },
+  small: { minHeight: 84 },
+  wdot: { width: 9, height: 9, borderRadius: 5 },
   tileH: { fontSize: 16, fontWeight: '800' },
   tileHs: { fontSize: 14, fontWeight: '800' },
-  count: { fontSize: 11, color: colors.muted },
+  track: { height: 3, borderRadius: 2, backgroundColor: colors.soft, marginTop: 7, overflow: 'hidden', flexDirection: 'row-reverse' },
+  fill: { height: 3, borderRadius: 2 },
+  count: { fontSize: 11, color: colors.muted, fontWeight: '600' },
+  empty: { fontSize: 12, color: colors.muted, paddingVertical: 4 },
   more: { fontSize: 12, color: colors.muted, paddingVertical: 2 },
-  add: { fontSize: 13, color: '#55525a', paddingVertical: 4 },
+  add: { fontSize: 13, fontWeight: '700', color: '#55525a', paddingVertical: 6 },
   examBar: { backgroundColor: '#fdecea', borderRadius: 14, padding: 10, gap: 2 },
+  rain: { backgroundColor: '#E8F0FD', borderRadius: 14, padding: 10, gap: 2 },
+  action: { backgroundColor: '#fff', borderRadius: 16, padding: 12, gap: 2, ...shadow },
   evChip: { backgroundColor: '#41315c', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
-  nextBar: { position: 'absolute', bottom: 10, left: 12, right: 12, marginHorizontal: 'auto', width: 'auto', backgroundColor: colors.ink, borderRadius: 18, padding: 12, paddingHorizontal: 16, flexDirection: 'row-reverse', alignItems: 'center', gap: 12, maxWidth: 536 },
-  fab: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  nextBar: { position: 'absolute', bottom: 10, left: 12, right: 12, marginHorizontal: 'auto', width: 'auto', backgroundColor: colors.ink, borderRadius: 20, padding: 10, paddingHorizontal: 16, flexDirection: 'row-reverse', alignItems: 'center', gap: 10, maxWidth: 536, ...shadow },
+  fab: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
 });
