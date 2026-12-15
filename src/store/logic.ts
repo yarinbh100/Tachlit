@@ -1,10 +1,11 @@
 import { addDays, dayKey } from './dates';
-import type { State, Task } from './types';
+import type { CalEvent, State, Task } from './types';
 
 export const defaultState = (): State => ({
   version: 1,
   tasks: [],
   habits: [],
+  events: [],
   people: [],
   settings: {
     rolloverHour: 22,
@@ -47,8 +48,10 @@ export function sortTasks(a: Task, b: Task): number {
 }
 
 /** Load for the day: planned open minutes against the free hours left until 22:00. */
-export function dayLoad(tasks: Task[], now: Date, isToday: boolean): number {
-  const open = tasks.filter((t) => !t.done).reduce((s, t) => s + t.minutes, 0);
+export function dayLoad(tasks: Task[], now: Date, isToday: boolean, events: CalEvent[] = []): number {
+  const nowH = now.getHours() + now.getMinutes() / 60;
+  const ev = events.filter((e) => !isToday || e.hour + e.minutes / 60 > nowH).reduce((s, e) => s + e.minutes, 0);
+  const open = tasks.filter((t) => !t.done).reduce((s, t) => s + t.minutes, 0) + ev;
   const endHour = 22;
   const startHour = isToday ? Math.max(8, now.getHours() + now.getMinutes() / 60) : 8;
   const freeMinutes = Math.max(60, (endHour - startHour) * 60);
@@ -56,8 +59,21 @@ export function dayLoad(tasks: Task[], now: Date, isToday: boolean): number {
 }
 
 /** Minutes per hour slot (7..23) from tasks that have a start hour. */
-export function heatByHour(tasks: Task[]): number[] {
+export function heatByHour(tasks: Task[], events: CalEvent[] = []): number[] {
   const slots = Array.from({ length: 17 }, () => 0);
+  for (const e of events) {
+    let left = e.minutes;
+    let h = e.hour;
+    let first = 60 - e.minute;
+    while (left > 0 && h <= 23) {
+      const i = h - 7;
+      const take = Math.min(first, left);
+      if (i >= 0 && i < slots.length) slots[i] += take;
+      left -= take;
+      first = 60;
+      h += 1;
+    }
+  }
   for (const t of tasks) {
     if (t.done || t.hour === undefined) continue;
     let left = t.minutes;

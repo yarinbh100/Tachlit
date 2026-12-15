@@ -3,8 +3,11 @@ import React, { useState } from 'react';
 import { I18nManager, Platform, Pressable, SafeAreaView, StyleSheet, View } from 'react-native';
 import { T } from './src/components/ui';
 import { HabitsScreen } from './src/screens/HabitsScreen';
-import { PeopleScreen, SettingsScreen, SoonScreen } from './src/screens/MoreScreens';
+import { PeopleScreen, SettingsScreen } from './src/screens/MoreScreens';
 import { TodayScreen } from './src/screens/TodayScreen';
+import { CalendarScreen } from './src/screens/CalendarScreen';
+import { MoneyScreen } from './src/money/MoneyScreen';
+import { MoneyProvider } from './src/money/store';
 import { StoreProvider, useStore } from './src/store/store';
 import { colors } from './src/theme';
 
@@ -36,10 +39,8 @@ function Shell() {
         {tab === 'habits' && <HabitsScreen />}
         {tab === 'people' && <PeopleScreen />}
         {tab === 'settings' && <SettingsScreen />}
-        {tab === 'calendar' && <SoonScreen title="יומן" items={['סנכרון Google ו-Apple', 'אירוע חדש (סקיצה 12)', 'חגים לפי דת']} />}
-        {tab === 'money' && (
-          <SoonScreen title="כסף" items={['מסך בית: פנוי באמת עד החיוב הבא', 'הוצאות קבועות', 'הכנסה מול הוצאה', 'מפת חום הוצאות', 'סקירה חודשית מול הקודם', 'השקעות והפרשה', 'מד שקט כלכלי', 'רווחיות למכונה ב-Juice Lab', 'אירועים ומתנות', 'מה אם', 'אתגר חודשי', 'רישום מהיר ותובנות']} />
-        )}
+        {tab === 'calendar' && <CalendarScreen />}
+        {tab === 'money' && <MoneyScreen />}
       </View>
       <View style={s.nav}>
         {TABS.map((t) => (
@@ -56,10 +57,12 @@ function Shell() {
 export default function App() {
   return (
     <StoreProvider>
+      <MoneyProvider>
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
         <StatusBar style="dark" />
         <Shell />
       </SafeAreaView>
+      </MoneyProvider>
     </StoreProvider>
   );
 }

@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { addDays } from './dates';
 import { defaultState, planningDay, rollover, uid } from './logic';
-import type { Habit, Person, State, Task } from './types';
+import type { CalEvent, Habit, Person, State, Task } from './types';
 import type { Priority, World } from '../theme';
 
 const KEY = 'tachlit/state/v1';
@@ -20,7 +20,9 @@ type Action =
   | { type: 'addHabit'; name: string; target: number; unit?: string }
   | { type: 'bumpHabit'; id: string; day: string; delta: number }
   | { type: 'deleteHabit'; id: string }
-  | { type: 'toggleFeature'; key: string };
+  | { type: 'toggleFeature'; key: string }
+  | { type: 'upsertEvent'; e: Omit<CalEvent, 'id' | 'createdAt'> & { id?: string } }
+  | { type: 'deleteEvent'; id: string };
 
 function reducer(state: State, a: Action): State {
   switch (a.type) {
@@ -104,6 +106,13 @@ function reducer(state: State, a: Action): State {
       };
     case 'deleteHabit':
       return { ...state, habits: state.habits.filter((h) => h.id !== a.id) };
+    case 'upsertEvent': {
+      const { id, ...rest } = a.e;
+      if (id) return { ...state, events: state.events.map((e) => (e.id === id ? { ...e, ...rest } : e)) };
+      return { ...state, events: [...state.events, { ...rest, id: uid(), createdAt: Date.now() }] };
+    }
+    case 'deleteEvent':
+      return { ...state, events: state.events.filter((e) => e.id !== a.id) };
     case 'toggleFeature':
       return {
         ...state,
@@ -138,7 +147,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           const base = defaultState();
           dispatch({
             type: 'load',
-            state: { ...base, ...saved, settings: { ...base.settings, ...saved.settings, features: { ...base.settings.features, ...saved.settings?.features } } },
+            state: { ...base, ...saved, events: saved.events ?? [], settings: { ...base.settings, ...saved.settings, features: { ...base.settings.features, ...saved.settings?.features } } },
           });
         }
       })

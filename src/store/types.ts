@@ -30,6 +30,18 @@ export type Habit = {
   createdAt: number;
 };
 
+export type CalEvent = {
+  id: string;
+  title: string;
+  date: string;
+  /** Start hour and minute; end as minutes duration. */
+  hour: number;
+  minute: number;
+  minutes: number;
+  place?: string;
+  createdAt: number;
+};
+
 export type Person = {
   id: string;
   name: string;
@@ -46,6 +58,7 @@ export type State = {
   version: 1;
   tasks: Task[];
   habits: Habit[];
+  events: CalEvent[];
   people: Person[];
   settings: Settings;
   /** Last day key on which rollover ran. */

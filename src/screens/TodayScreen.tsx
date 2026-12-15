@@ -23,9 +23,10 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
   const now = new Date();
   const isToday = selected === today;
   const day = state.tasks.filter((t) => t.date === selected);
+  const dayEvents = state.events.filter((e) => e.date === selected).sort((a, b) => a.hour * 60 + a.minute - (b.hour * 60 + b.minute));
   const byWorld = (w: World) => day.filter((t) => t.world === w).sort(sortTasks);
-  const load = dayLoad(day, now, isToday && dayKey(now) === today);
-  const heat = useMemo(() => heatByHour(day), [state.tasks, selected]);
+  const load = dayLoad(day, now, isToday && dayKey(now) === today, dayEvents);
+  const heat = useMemo(() => heatByHour(day, dayEvents), [state.tasks, state.events, selected]);
   const next = nextTask(day);
   const f = state.settings.features;
   const personName = (t: Task) => state.people.find((p) => p.id === t.personId)?.name;
@@ -102,6 +103,15 @@ export function TodayScreen({ onOpenHabits }: { onOpenHabits: () => void }) {
         </View>
 
         {f.heatStrip && <HeatStrip slots={heat} nowHour={isToday ? now.getHours() : undefined} />}
+        {dayEvents.length > 0 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ transform: [{ scaleX: -1 }] }} contentContainerStyle={{ gap: 6 }}>
+            {dayEvents.map((e) => (
+              <View key={e.id} style={[s.evChip, { transform: [{ scaleX: -1 }] }]}>
+                <T style={{ color: '#fff', fontSize: 12 }}>{String(e.hour).padStart(2, '0')}:{String(e.minute).padStart(2, '0')} {e.title}</T>
+              </View>
+            ))}
+          </ScrollView>
+        )}
 
         {/* Grid: right column big (work, then personal); left column 3 small */}
         <View style={s.grid}>
@@ -183,6 +193,7 @@ const s = StyleSheet.create({
   count: { fontSize: 11, color: colors.muted },
   more: { fontSize: 12, color: colors.muted, paddingVertical: 2 },
   add: { fontSize: 13, color: '#55525a', paddingVertical: 4 },
+  evChip: { backgroundColor: '#41315c', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
   nextBar: { position: 'absolute', bottom: 10, left: 12, right: 12, marginHorizontal: 'auto', width: 'auto', backgroundColor: colors.ink, borderRadius: 18, padding: 12, paddingHorizontal: 16, flexDirection: 'row-reverse', alignItems: 'center', gap: 12, maxWidth: 536 },
   fab: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
 });
