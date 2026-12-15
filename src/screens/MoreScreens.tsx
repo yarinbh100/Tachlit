@@ -9,11 +9,12 @@ const FEATURES: { key: string; label: string; desc: string }[] = [
   { key: 'rollover', label: 'גלגול אוטומטי למחר', desc: 'משימות שלא בוצעו עוברות למחר ב-22:00, עם מונה דחיות' },
   { key: 'heatStrip', label: 'פס עומס שעתי', desc: 'במסך היום, לפי משימות עם שעה' },
   { key: 'habits', label: 'הרגלים', desc: 'משבצת טבעות במסך היום' },
-  { key: 'study', label: 'לימודים', desc: 'עולם משימות נפרד' },
+  { key: 'study', label: 'לימודים', desc: 'פלטפורמת לימודים עם סוכן, שיבוץ ומצב שבוע מבחנים' },
   { key: 'dev', label: 'פיתוח אישי', desc: 'עולם משימות נפרד' },
   { key: 'projects', label: 'פרויקטים', desc: 'מעקב עם רמזור וצעד הבא' },
   { key: 'people', label: 'אנשים', desc: 'פרופילים, סגירת לולאה וקשר כהרגל' },
   { key: 'money', label: 'כסף', desc: 'פלטפורמת ניהול הכסף' },
+  { key: 'health', label: 'בריאות וכושר', desc: 'תרופות, אימונים, שינה, תורים. נשמר רק במכשיר' },
   { key: 'summary', label: 'סיכום ערב', desc: 'כפתור סיכום במסך היום מ-18:00' },
   { key: 'ai', label: 'עוזר AI', desc: 'שפיכת מוח, פירוק משימה, קבלות וניתוח כסף. דורש מפתח Anthropic בתשלום' },
 ];

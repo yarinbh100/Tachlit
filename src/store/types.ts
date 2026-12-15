@@ -19,6 +19,10 @@ export type Task = {
   projectId?: string;
   /** Loop type with the linked person: waiting for them, or I owe them. */
   loop?: 'waiting' | 'owe';
+  /** Study course this task belongs to (study platform). */
+  courseId?: string;
+  /** Placed by the study planner; replaced when the plan is rebuilt. */
+  auto?: boolean;
   createdAt: number;
 };
 

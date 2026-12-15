@@ -11,7 +11,7 @@ export const defaultState = (): State => ({
   summaries: [],
   settings: {
     rolloverHour: 22,
-    features: { rollover: true, heatStrip: true, habits: true, study: true, dev: true, projects: true, people: true, money: true, summary: true, ai: false },
+    features: { rollover: true, heatStrip: true, habits: true, study: true, dev: true, projects: true, people: true, money: true, summary: true, health: true, ai: false },
   },
 });
 
@@ -95,9 +95,9 @@ export function nextTask(tasks: Task[]): Task | undefined {
 }
 
 export const PRESETS: Record<'simple' | 'balanced' | 'all', Record<string, boolean>> = {
-  simple: { rollover: true, heatStrip: false, habits: true, study: false, dev: false, projects: false, people: false, money: false, summary: false },
-  balanced: { rollover: true, heatStrip: true, habits: true, study: true, dev: true, projects: true, people: true, money: true, summary: true },
-  all: { rollover: true, heatStrip: true, habits: true, study: true, dev: true, projects: true, people: true, money: true, summary: true },
+  simple: { rollover: true, heatStrip: false, habits: true, study: false, dev: false, projects: false, people: false, money: false, summary: false, health: false },
+  balanced: { rollover: true, heatStrip: true, habits: true, study: true, dev: true, projects: true, people: true, money: true, summary: true, health: true },
+  all: { rollover: true, heatStrip: true, habits: true, study: true, dev: true, projects: true, people: true, money: true, summary: true, health: true },
 };
 
 /** Project health light: red = stuck (no activity 7+ days with open tasks, or past deadline);

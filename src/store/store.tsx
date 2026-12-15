@@ -7,12 +7,13 @@ import type { Priority, World } from '../theme';
 
 const KEY = 'tachlit/state/v1';
 
-type NewTask = { title: string; world: World; priority: Priority; date: string; hour?: number; minutes?: number; personName?: string; projectId?: string; loop?: Task['loop'] };
+export type NewTask = { title: string; world: World; priority: Priority; date: string; hour?: number; minutes?: number; personName?: string; projectId?: string; loop?: Task['loop']; courseId?: string; auto?: boolean };
 
 type Action =
   | { type: 'load'; state: State }
   | { type: 'rollover'; today: string }
   | { type: 'addTask'; task: NewTask }
+  | { type: 'replaceAutoStudy'; from: string; tasks: NewTask[] }
   | { type: 'toggleTask'; id: string }
   | { type: 'moveTask'; id: string; date: string }
   | { type: 'updateTask'; id: string; patch: Partial<Task>; personName?: string }
@@ -64,9 +65,19 @@ function reducer(state: State, a: Action): State {
         personId,
         projectId: a.task.projectId,
         loop: a.task.loop,
+        courseId: a.task.courseId,
+        auto: a.task.auto,
         createdAt: Date.now(),
       };
       return { ...state, tasks: [...state.tasks, t], people };
+    }
+    case 'replaceAutoStudy': {
+      const kept = state.tasks.filter((t) => !(t.auto && !t.done && t.date >= a.from));
+      const added: Task[] = a.tasks.map((n) => ({
+        id: uid(), title: n.title, world: n.world, priority: n.priority, date: n.date, hour: n.hour, minutes: n.minutes ?? 45,
+        done: false, postponed: 0, courseId: n.courseId, auto: true, createdAt: Date.now(),
+      }));
+      return { ...state, tasks: [...kept, ...added] };
     }
     case 'toggleTask':
       return {

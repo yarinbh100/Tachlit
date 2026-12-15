@@ -12,6 +12,8 @@ import { useStore } from '../store/store';
 import type { Task } from '../store/types';
 import { colors, habitColor, World, worlds } from '../theme';
 import { BrainDump, Breakdown } from '../cloud/AiSheets';
+import { useStudy } from '../study/store';
+import { examModeOn } from '../study/logic';
 
 export function TodayScreen({ onOpenHabits, onSummary }: { onOpenHabits: () => void; onSummary?: () => void }) {
   const { state, today, tomorrow, dispatch } = useStore();
@@ -22,10 +24,16 @@ export function TodayScreen({ onOpenHabits, onSummary }: { onOpenHabits: () => v
   const [section, setSection] = useState<World>();
   const [dump, setDump] = useState(false);
   const [breakTask, setBreakTask] = useState<Task>();
+  const { st: study } = useStudy();
+  const [showAll, setShowAll] = useState(false);
 
   const now = new Date();
   const isToday = selected === today;
-  const day = state.tasks.filter((t) => t.date === selected);
+  const allDay = state.tasks.filter((t) => t.date === selected);
+  // Exam-week mode: hide low-priority, not-done tasks outside studies so the day stays about the exams.
+  const examMode = state.settings.features.study && examModeOn(study, today);
+  const hidden = examMode && !showAll ? allDay.filter((t) => !t.done && t.world !== 'study' && t.priority === 0) : [];
+  const day = allDay.filter((t) => !hidden.includes(t));
   const dayEvents = state.events.filter((e) => e.date === selected).sort((a, b) => a.hour * 60 + a.minute - (b.hour * 60 + b.minute));
   const byWorld = (w: World) => day.filter((t) => t.world === w).sort(sortTasks);
   const load = dayLoad(day, now, isToday && dayKey(now) === today, dayEvents);
@@ -106,6 +114,12 @@ export function TodayScreen({ onOpenHabits, onSummary }: { onOpenHabits: () => v
           })}
         </View>
 
+        {examMode && (
+          <Pressable onPress={() => setShowAll(!showAll)} style={s.examBar}>
+            <T style={{ fontWeight: '800', color: '#D9485F' }}>מצב שבוע מבחנים</T>
+            <T style={{ fontSize: 12, color: '#55525a' }}>{showAll ? 'מוצג הכול · הקש להסתיר שוב' : hidden.length ? `הוסתרו ${hidden.length} משימות לא דחופות · הקש להציג` : 'רק מה שדחוף ולימודים'}</T>
+          </Pressable>
+        )}
         {f.heatStrip && <HeatStrip slots={heat} nowHour={isToday ? now.getHours() : undefined} />}
         {dayEvents.length > 0 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ transform: [{ scaleX: -1 }] }} contentContainerStyle={{ gap: 6 }}>
@@ -202,6 +216,7 @@ const s = StyleSheet.create({
   count: { fontSize: 11, color: colors.muted },
   more: { fontSize: 12, color: colors.muted, paddingVertical: 2 },
   add: { fontSize: 13, color: '#55525a', paddingVertical: 4 },
+  examBar: { backgroundColor: '#fdecea', borderRadius: 14, padding: 10, gap: 2 },
   evChip: { backgroundColor: '#41315c', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
   nextBar: { position: 'absolute', bottom: 10, left: 12, right: 12, marginHorizontal: 'auto', width: 'auto', backgroundColor: colors.ink, borderRadius: 18, padding: 12, paddingHorizontal: 16, flexDirection: 'row-reverse', alignItems: 'center', gap: 12, maxWidth: 536 },
   fab: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },

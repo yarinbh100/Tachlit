@@ -12,6 +12,10 @@ import { TodayScreen } from './src/screens/TodayScreen';
 import { CalendarScreen } from './src/screens/CalendarScreen';
 import { MoneyScreen } from './src/money/MoneyScreen';
 import { MoneyProvider } from './src/money/store';
+import { StudyProvider } from './src/study/store';
+import { HealthProvider } from './src/health/store';
+import { HealthScreen } from './src/health/HealthScreen';
+import { StudyScreen } from './src/study/StudyScreen';
 import { CloudProvider } from './src/cloud/cloud';
 import { StoreProvider, useStore } from './src/store/store';
 import { colors } from './src/theme';
@@ -23,15 +27,21 @@ if (Platform.OS !== 'web') {
   I18nManager.forceRTL(false);
 }
 
-type Tab = 'today' | 'calendar' | 'habits' | 'people' | 'money' | 'projects' | 'settings';
+type Tab = 'today' | 'calendar' | 'study' | 'habits' | 'people' | 'money' | 'health' | 'projects' | 'settings' | 'more';
 const TABS: { key: Tab; label: string }[] = [
   { key: 'today', label: 'היום' },
   { key: 'calendar', label: 'יומן' },
+  { key: 'study', label: 'לימודים' },
   { key: 'habits', label: 'הרגלים' },
-  { key: 'people', label: 'אנשים' },
   { key: 'money', label: 'כסף' },
-  { key: 'projects', label: 'פרויקטים' },
-  { key: 'settings', label: 'הגדרות' },
+  { key: 'health', label: 'בריאות' },
+  { key: 'more', label: 'עוד' },
+];
+/** Behind "עוד", so the bottom bar stays readable on a phone. */
+const MORE: { key: Tab; label: string; desc: string }[] = [
+  { key: 'people', label: 'אנשים', desc: 'פרופילים, סגירת לולאה וקשר' },
+  { key: 'projects', label: 'פרויקטים', desc: 'מעקב עם רמזור' },
+  { key: 'settings', label: 'הגדרות', desc: 'ערכות, פיצ׳רים וענן' },
 ];
 
 function Shell() {
@@ -41,7 +51,9 @@ function Shell() {
   if (!ready) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   if (!state.onboarded && state.tasks.length === 0) return <Onboarding />;
   const f = state.settings.features;
-  const tabs = TABS.filter((t) => (t.key !== 'money' || f.money) && (t.key !== 'projects' || f.projects) && (t.key !== 'people' || f.people) && (t.key !== 'habits' || f.habits));
+  const tabs = TABS.filter((t) => (t.key !== 'money' || f.money) && (t.key !== 'projects' || f.projects) && (t.key !== 'people' || f.people) && (t.key !== 'habits' || f.habits) && (t.key !== 'study' || f.study) && (t.key !== 'health' || f.health !== false));
+  const more = MORE.filter((t) => (t.key !== 'projects' || f.projects) && (t.key !== 'people' || f.people));
+  const inMore = more.some((m) => m.key === tab) || tab === 'more';
   return (
     <View style={{ flex: 1 }}>
       <View style={{ flex: 1 }}>
@@ -52,12 +64,25 @@ function Shell() {
         {tab === 'settings' && <SettingsScreen />}
         {tab === 'calendar' && <CalendarScreen />}
         {tab === 'money' && <MoneyScreen />}
+        {tab === 'study' && <StudyScreen />}
+        {tab === 'health' && <HealthScreen />}
+        {tab === 'more' && (
+          <View style={{ padding: 16, gap: 10, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
+            <T style={{ fontSize: 26, fontWeight: '800' }}>עוד</T>
+            {more.map((m) => (
+              <Pressable key={m.key} onPress={() => setTab(m.key)} style={{ backgroundColor: '#fff', borderRadius: 16, padding: 14, gap: 2 }}>
+                <T style={{ fontWeight: '800', fontSize: 16 }}>{m.label}</T>
+                <T style={{ fontSize: 12, color: colors.muted }}>{m.desc}</T>
+              </Pressable>
+            ))}
+          </View>
+        )}
       </View>
       <View style={s.nav}>
         {tabs.map((t) => (
           <Pressable key={t.key} onPress={() => setTab(t.key)} style={s.navItem}>
-            <View style={[s.navDot, tab === t.key && { backgroundColor: colors.ink }]} />
-            <T style={[s.navT, tab === t.key && { color: colors.ink, fontWeight: '700' }]}>{t.label}</T>
+            <View style={[s.navDot, (tab === t.key || (t.key === 'more' && inMore)) && { backgroundColor: colors.ink }]} />
+            <T style={[s.navT, (tab === t.key || (t.key === 'more' && inMore)) && { color: colors.ink, fontWeight: '700' }]}>{t.label}</T>
           </Pressable>
         ))}
       </View>
@@ -70,12 +95,16 @@ export default function App() {
   return (
     <StoreProvider>
       <MoneyProvider>
+        <StudyProvider>
+        <HealthProvider>
         <CloudProvider>
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
         <StatusBar style="dark" />
         <Shell />
       </SafeAreaView>
         </CloudProvider>
+        </HealthProvider>
+        </StudyProvider>
       </MoneyProvider>
     </StoreProvider>
   );
