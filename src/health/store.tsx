@@ -16,7 +16,10 @@ export type Checkup = { id: string; name: string; everyMonths: number; last?: st
 export type HealthState = {
   meds: Med[]; plan: PlanDay[]; workouts: Workout[]; sleep: Sleep[]; appts: Appt[]; treatments: Treatment[]; checkups: Checkup[];
   sleepGoal: number; weeklyGoal: number;
+  /** Daily numbers that arrived from Apple Health (through the iPhone shortcut). */
+  apple?: Record<string, AppleDay>;
 };
+export type AppleDay = { steps?: number; energy?: number; weight?: number; workout?: number; sleep?: number; hr?: number; at: number };
 
 const KEY = 'tachlit/health/v1';
 export const defaultHealth = (): HealthState => ({ meds: [], plan: [], workouts: [], sleep: [], appts: [], treatments: [], checkups: [], sleepGoal: 7.5, weeklyGoal: 4 });
@@ -39,6 +42,7 @@ type A =
   | { type: 'addCheckup'; c: Omit<Checkup, 'id'> }
   | { type: 'checkDone'; id: string; day: string }
   | { type: 'delCheckup'; id: string }
+  | { type: 'appleDay'; date: string; v: Omit<AppleDay, 'at'> }
   | { type: 'set'; patch: Partial<Pick<HealthState, 'sleepGoal' | 'weeklyGoal'>> };
 
 function reducer(s: HealthState, a: A): HealthState {
@@ -70,6 +74,18 @@ function reducer(s: HealthState, a: A): HealthState {
     case 'addCheckup': return { ...s, checkups: [...s.checkups, { ...a.c, id: uid() }] };
     case 'checkDone': return { ...s, checkups: s.checkups.map((c) => (c.id === a.id ? { ...c, last: a.day } : c)) };
     case 'delCheckup': return { ...s, checkups: s.checkups.filter((c) => c.id !== a.id) };
+    case 'appleDay': {
+      const prev = s.apple?.[a.date];
+      const day: AppleDay = { ...prev, ...a.v, at: Date.now() };
+      const keep = Object.entries({ ...s.apple, [a.date]: day }).sort((x, y) => x[0].localeCompare(y[0])).slice(-120);
+      let next: HealthState = { ...s, apple: Object.fromEntries(keep) };
+      if (a.v.sleep && a.v.sleep > 0) next = reducer(next, { type: 'logSleep', s: { date: a.date, bed: '', wake: '', hours: Math.round(a.v.sleep * 10) / 10 } });
+      if (a.v.workout && a.v.workout > 0) {
+        const rest = next.workouts.filter((w) => !(w.date === a.date && w.title === 'מאפל בריאות'));
+        next = { ...next, workouts: [...rest, { id: uid(), date: a.date, title: 'מאפל בריאות', minutes: Math.round(a.v.workout), exercises: [] }] };
+      }
+      return next;
+    }
     case 'set': return { ...s, ...a.patch };
   }
 }

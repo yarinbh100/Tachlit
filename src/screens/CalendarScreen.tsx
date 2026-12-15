@@ -25,6 +25,12 @@ export function CalendarScreen() {
   const light = open.length ? open.reduce((a, b) => (b.min < a.min ? b : a)) : undefined;
   const heavy = open.length ? open.reduce((a, b) => (b.min > a.min ? b : a)) : undefined;
   const rel = state.settings.holidays ?? ['jewish'];
+  const view = state.settings.calView ?? 'agenda';
+  const [anchor, setAnchor] = useState(today);
+  const setView = (v: NonNullable<typeof state.settings.calView>) => { dispatch({ type: 'patchSettings', patch: { calView: v } }); setAnchor(today); };
+  const span = view === 'day' ? 1 : view === '3day' ? 3 : 7;
+  const gridDays = view === 'week' ? weekOf(anchor) : Array.from({ length: span }, (_, i) => addDays(anchor, i));
+  const step = view === 'month' ? 0 : view === 'week' ? 7 : span;
   return (
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={s.page}>
@@ -37,8 +43,28 @@ export function CalendarScreen() {
           </Row>
         </Row>
 
+        <View style={s.seg} accessibilityRole="tablist">
+          {VIEWS.map((v) => (
+            <Pressable key={v.k} onPress={() => setView(v.k)} style={[s.segI, view === v.k && { backgroundColor: '#fff', ...shadow }]} accessibilityRole="tab" accessibilityState={{ selected: view === v.k }}>
+              <T style={{ fontSize: 13, fontWeight: view === v.k ? '800' : '600', color: view === v.k ? colors.ink : colors.muted, textAlign: 'center' }}>{v.l}</T>
+            </Pressable>
+          ))}
+        </View>
+
+        {(view === 'day' || view === '3day' || view === 'week') && (
+          <>
+            <Row style={{ justifyContent: 'space-between' }}>
+              <Pressable onPress={() => setAnchor(addDays(anchor, -step))} style={s.pill} accessibilityLabel="קודם"><T style={s.pillT}>›</T></Pressable>
+              <Pressable onPress={() => setAnchor(today)}><T style={{ fontWeight: '800' }}>{'\u2066'}{formatDM(gridDays[0])}{gridDays.length > 1 ? `–${formatDM(gridDays[gridDays.length - 1])}` : ''}{'\u2069'}{anchor !== today ? ' · להיום' : ''}</T></Pressable>
+              <Pressable onPress={() => setAnchor(addDays(anchor, step))} style={s.pill} accessibilityLabel="הבא"><T style={s.pillT}>‹</T></Pressable>
+            </Row>
+            <TimeGrid days={gridDays} onAdd={(k, h) => setEdit({ date: k, hour: h, minute: 0, minutes: 60 })} onEdit={setEdit} onOpenDay={setDayView} />
+          </>
+        )}
+        {view === 'month' && <MonthGrid anchor={anchor} setAnchor={setAnchor} onOpenDay={setDayView} />}
+
         {/* Weekly load map */}
-        <View style={s.card}>
+        {view === 'agenda' && <View style={s.card}>
           <T style={{ fontWeight: '800', marginBottom: 10 }}>מפת עומס שבועית</T>
           <Row style={{ alignItems: 'flex-end', gap: 6, height: 86 }}>
             {week.map((d) => {
@@ -58,9 +84,9 @@ export function CalendarScreen() {
               הכי פנוי: יום {hebrewDayLetters[fromKey(light.key).getDay()]}׳ · הכי עמוס: יום {hebrewDayLetters[fromKey(heavy.key).getDay()]}׳ ({Math.round(heavy.min / 60)} ש׳)
             </T>
           )}
-        </View>
+        </View>}
 
-        {days.map((k) => {
+        {view === 'agenda' && days.map((k) => {
           const evs = state.events.filter((e) => e.date === k).sort((a, b) => a.hour * 60 + a.minute - (b.hour * 60 + b.minute));
           const tasks = state.tasks.filter((t) => t.date === k && !t.done);
           const d = fromKey(k);
@@ -97,12 +123,116 @@ export function CalendarScreen() {
             </View>
           );
         })}
-        <T style={{ fontSize: 11, color: colors.muted, textAlign: 'center' }}>סנכרון עם Google ו-Apple: בהמשך, אחרי חיבור חשבון.</T>
+
       </ScrollView>
       <EventEditor e={edit} onClose={() => setEdit(null)} onSave={(e) => dispatch({ type: 'upsertEvent', e })} onDelete={(id) => dispatch({ type: 'deleteEvent', id })} />
       <DayView k={dayView} onClose={() => setDayView(undefined)} onAddEvent={(k, h) => { setDayView(undefined); setEdit({ date: k, hour: h, minute: 0, minutes: 60 }); }} onEdit={(e) => { setDayView(undefined); setEdit(e); }} />
       <ShiftsSheet visible={shifts} onClose={() => setShifts(false)} />
       <RoutinesSheet visible={routines} onClose={() => setRoutines(false)} />
+    </View>
+  );
+}
+
+const VIEWS: { k: 'agenda' | 'day' | '3day' | 'week' | 'month'; l: string }[] = [
+  { k: 'agenda', l: 'רשימה' }, { k: 'day', l: 'יום' }, { k: '3day', l: '3 ימים' }, { k: 'week', l: 'שבוע' }, { k: 'month', l: 'חודש' },
+];
+
+/** Hour grid for 1, 3 or 7 day columns (right to left), events and timed tasks as blocks. */
+function TimeGrid({ days, onAdd, onEdit, onOpenDay }: { days: string[]; onAdd: (k: string, h: number) => void; onEdit: (e: CalEvent) => void; onOpenDay: (k: string) => void }) {
+  const { state, today } = useStore();
+  const H = days.length === 1 ? 52 : 44;
+  const first = 7, last = 23;
+  const narrow = days.length === 7;
+  const now = new Date();
+  const nowTop = (now.getHours() + now.getMinutes() / 60 - first) * H;
+  return (
+    <View style={[s.card, { padding: 8 }]}>
+      <Row style={{ marginRight: 34 }}>
+        {days.map((k) => {
+          const t = state.tasks.filter((x) => x.date === k && !x.done && x.hour === undefined).length;
+          return (
+            <Pressable key={k} onPress={() => onOpenDay(k)} style={{ flex: 1, alignItems: 'center', paddingBottom: 6 }}>
+              <T style={{ fontSize: 11, color: colors.muted }}>{hebrewDayLetters[fromKey(k).getDay()]}׳</T>
+              <View style={[{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' }, k === today && { backgroundColor: colors.ink }]}>
+                <T style={{ fontWeight: '800', fontSize: 13, color: k === today ? '#fff' : colors.ink }}>{fromKey(k).getDate()}</T>
+              </View>
+              {t > 0 && <T style={{ fontSize: 9, color: colors.muted }}>{t} בלי שעה</T>}
+            </Pressable>
+          );
+        })}
+      </Row>
+      <View style={{ flexDirection: 'row-reverse' }}>
+        <View style={{ width: 34 }}>
+          {Array.from({ length: last - first }, (_, i) => <T key={i} style={{ height: H, fontSize: 10, color: colors.muted }}>{hm(first + i, 0)}</T>)}
+        </View>
+        {days.map((k) => {
+          const evs = state.events.filter((e) => e.date === k);
+          const tasks = state.tasks.filter((t) => t.date === k && t.hour !== undefined);
+          return (
+            <View key={k} style={{ flex: 1, height: H * (last - first), borderRightWidth: 1, borderRightColor: colors.line, position: 'relative' }}>
+              {Array.from({ length: last - first }, (_, i) => (
+                <Pressable key={i} onPress={() => onAdd(k, first + i)} style={{ position: 'absolute', top: i * H, left: 0, right: 0, height: H, borderTopWidth: 1, borderTopColor: colors.line }} accessibilityLabel={`הוסף אירוע ${hm(first + i, 0)}`} />
+              ))}
+              {evs.map((e) => (
+                <Pressable key={e.id} onPress={() => onEdit(e)} style={[s.gblock, { top: (e.hour - first + e.minute / 60) * H, height: Math.max(18, (e.minutes / 60) * H - 2), backgroundColor: e.kind === 'shift' ? '#2F6FDB' : EV }]}>
+                  <T style={{ color: '#fff', fontSize: narrow ? 9 : 11, fontWeight: '700' }} numberOfLines={narrow ? 3 : 2}>{narrow ? '' : hm(e.hour, e.minute) + ' '}{e.title}</T>
+                </Pressable>
+              ))}
+              {tasks.map((t) => (
+                <View key={t.id} style={[s.gblock, { top: ((t.hour ?? first) - first) * H + 2, height: Math.max(18, (t.minutes / 60) * H - 4), backgroundColor: worlds[t.world].color, opacity: t.done ? 0.4 : 0.9, left: narrow ? 1 : 10 }]}>
+                  <T style={{ color: '#fff', fontSize: narrow ? 9 : 11, fontWeight: '700' }} numberOfLines={narrow ? 3 : 2}>{t.done ? '✓ ' : ''}{t.title}</T>
+                </View>
+              ))}
+              {k === today && nowTop > 0 && nowTop < H * (last - first) && <View pointerEvents="none" style={{ position: 'absolute', top: nowTop, left: 0, right: 0, height: 2, backgroundColor: colors.heat }} />}
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+/** Month grid: load color per day, dots for events and tasks; tap opens the day. */
+function MonthGrid({ anchor, setAnchor, onOpenDay }: { anchor: string; setAnchor: (k: string) => void; onOpenDay: (k: string) => void }) {
+  const { state, today } = useStore();
+  const d = fromKey(anchor);
+  const firstKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+  const start = addDays(firstKey, -fromKey(firstKey).getDay());
+  const cells = Array.from({ length: 42 }, (_, i) => addDays(start, i));
+  const month = d.getMonth();
+  const loads = new Map(loadByDay(state, cells).map((x) => [x.key, x]));
+  const shiftMonth = (n: number) => { const x = new Date(d.getFullYear(), d.getMonth() + n, 1); setAnchor(`${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-01`); };
+  const rel = state.settings.holidays ?? ['jewish'];
+  return (
+    <View style={[s.card, { padding: 10 }]}>
+      <Row style={{ justifyContent: 'space-between', marginBottom: 8 }}>
+        <Pressable onPress={() => shiftMonth(-1)} style={s.pill}><T style={s.pillT}>›</T></Pressable>
+        <T style={{ fontWeight: '800', fontSize: 16 }}>{d.toLocaleDateString('he-IL', { month: 'long', year: 'numeric' })}</T>
+        <Pressable onPress={() => shiftMonth(1)} style={s.pill}><T style={s.pillT}>‹</T></Pressable>
+      </Row>
+      <Row>{hebrewDayLetters.map((l) => <T key={l} style={{ flex: 1, textAlign: 'center', fontSize: 11, color: colors.muted }}>{l}</T>)}</Row>
+      {Array.from({ length: 6 }, (_, w) => (
+        <Row key={w}>
+          {cells.slice(w * 7, w * 7 + 7).map((k) => {
+            const l = loads.get(k)!;
+            const evs = state.events.filter((e) => e.date === k).length;
+            const inMonth = fromKey(k).getMonth() === month;
+            const hol = holidaysOn(k, rel).length > 0;
+            return (
+              <Pressable key={k} onPress={() => onOpenDay(k)} style={[s.mcell, !inMonth && { opacity: 0.3 }]} accessibilityLabel={`${formatDM(k)}, ${l.count} משימות, ${evs} אירועים`}>
+                <View style={[{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' }, k === today && { backgroundColor: colors.ink }, hol && k !== today && { backgroundColor: '#FFF1D0' }]}>
+                  <T style={{ fontSize: 13, fontWeight: '700', color: k === today ? '#fff' : colors.ink }}>{fromKey(k).getDate()}</T>
+                </View>
+                <Row style={{ gap: 2, justifyContent: 'center', height: 6 }}>
+                  {evs > 0 && <View style={[s.dot, { backgroundColor: EV }]} />}
+                  {l.count > 0 && <View style={[s.dot, { backgroundColor: l.pct > 70 ? '#E5484D' : l.pct > 40 ? '#E8A33B' : '#34C77B' }]} />}
+                </Row>
+              </Pressable>
+            );
+          })}
+        </Row>
+      ))}
+      <T style={{ fontSize: 11, color: colors.muted, marginTop: 6 }}>● סגול: אירועים · ● צבע: עומס משימות · רקע צהוב: חג</T>
     </View>
   );
 }
@@ -313,6 +443,11 @@ const s = StyleSheet.create({
   card: { backgroundColor: '#fff', borderRadius: 18, padding: 14, ...shadow },
   pill: { borderRadius: 999, borderWidth: 1, borderColor: colors.line, backgroundColor: '#fff', paddingHorizontal: 12, paddingVertical: 6 },
   pillT: { fontSize: 13, fontWeight: '700' },
+  seg: { flexDirection: 'row-reverse', backgroundColor: colors.soft, borderRadius: 12, padding: 3, gap: 2 },
+  segI: { flex: 1, borderRadius: 10, paddingVertical: 7 },
+  gblock: { position: 'absolute', left: 3, right: 3, borderRadius: 6, padding: 3, overflow: 'hidden' },
+  mcell: { flex: 1, alignItems: 'center', paddingVertical: 4, gap: 2 },
+  dot: { width: 5, height: 5, borderRadius: 3 },
   hol: { backgroundColor: '#FFF1D0', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   block: { position: 'absolute', right: 50, left: 6, borderRadius: 8, paddingHorizontal: 8, justifyContent: 'center' },
   shDay: { width: '13%', minWidth: 44, borderRadius: 10, borderWidth: 1, borderColor: colors.line, backgroundColor: '#fff', paddingVertical: 5 },

@@ -6,11 +6,19 @@ import AsyncStorage from '../platform/secure';
 import { splitMessage } from '../store/router';
 import { useStore } from '../store/store';
 import { colors } from '../theme';
+import { useHealth } from '../health/store';
+import { parseHealth } from '../health/AppleHealth';
+import { dayKey } from '../store/dates';
 
 const FN = 'https://ysdnfthbmqysppusvxhi.supabase.co/functions/v1/push';
 const KEY = 'tachlit/capture/v1';
 const web = Platform.OS === 'web' && typeof window !== 'undefined';
 export const captureUrl = (token: string) => `${FN}?a=capture&t=${token}`;
+export async function ensureCaptureToken() {
+  let t = await AsyncStorage.getItem(KEY);
+  if (!t) { t = newToken(); await AsyncStorage.setItem(KEY, t); }
+  return t;
+}
 const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(20)), (x) => x.toString(16).padStart(2, '0')).join('');
 
 /**
@@ -21,6 +29,7 @@ const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(20)), (x
  */
 export function useLinkCapture(): string | undefined {
   const { ready, state, today, dispatch } = useStore();
+  const { hd } = useHealth();
   const [msg, setMsg] = useState<string>();
   const latest = useRef({ state, today });
   latest.current = { state, today };
@@ -55,8 +64,14 @@ export function useLinkCapture(): string | undefined {
         const { items } = await r.json();
         if (!items?.length) return;
         let total = 0;
-        for (const it of items) total += addText(String(it.text)).n;
-        show(`🎙️ ${total === 1 ? 'משימה אחת נוספה' : `${total} משימות נוספו`} מסירי`);
+        let health = 0;
+        for (const it of items) {
+          const h = parseHealth(String(it.text));
+          if (h) { hd({ type: 'appleDay', date: dayKey(new Date(it.at)), v: h }); health++; continue; }
+          total += addText(String(it.text)).n;
+        }
+        if (total) show(`🎙️ ${total === 1 ? 'משימה אחת נוספה' : `${total} משימות נוספו`} מסירי`);
+        else if (health) show('🍎 נתוני אפל בריאות עודכנו');
       } catch {}
     };
     pull();

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { loadByDay } from '../store/logic';
+import { parseQuick } from '../store/parse';
 import { addDays, formatDM, fromKey, hebrewDayLetters } from '../store/dates';
 import { useStore } from '../store/store';
 import type { Task } from '../store/types';
@@ -11,93 +12,143 @@ import { Btn, Chip, Row, T } from './ui';
 const MINUTES = [15, 30, 60, 90, 120];
 const HOURS = [8, 10, 12, 14, 16, 18, 20];
 
-/** Add or edit a task. `task` set = edit mode. */
+type Panel = 'world' | 'date' | 'hour' | 'priority' | 'more' | null;
+
+/**
+ * Add or edit a task, short: one line of text and a row of smart chips.
+ * The text is read like quick add ("מחר ב-10 !"), the section is routed automatically,
+ * and each chip opens only its own small picker. Rare options wait under "עוד".
+ */
 export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProject, defaultPerson, defaultTitle, defaultHour, defaultDate }: { visible: boolean; onClose: () => void; task?: Task; defaultWorld?: World; defaultProject?: string; defaultPerson?: string; defaultTitle?: string; defaultHour?: number; defaultDate?: string }) {
-  const { state, today, tomorrow, dispatch } = useStore();
+  const { state, today, dispatch } = useStore();
   const [title, setTitle] = useState('');
-  const [world, setWorld] = useState<World>('personal');
-  const [priority, setPriority] = useState<Priority>(0);
-  const [date, setDate] = useState(today);
-  const [hour, setHour] = useState<number | undefined>();
-  const [minutes, setMinutes] = useState(30);
+  const [world, setWorld] = useState<World | undefined>();
+  const [priority, setPriority] = useState<Priority | undefined>();
+  const [date, setDate] = useState<string | undefined>();
+  const [hour, setHour] = useState<number | null | undefined>();
+  const [minutes, setMinutes] = useState<number | undefined>();
   const [person, setPerson] = useState('');
   const [projectId, setProjectId] = useState<string>();
   const [loop, setLoop] = useState<Task['loop']>();
   const [hard, setHard] = useState(false);
+  const [panel, setPanel] = useState<Panel>(null);
 
   useEffect(() => {
     if (!visible) return;
     setTitle(task?.title ?? defaultTitle ?? '');
-    setWorld(task?.world ?? defaultWorld ?? 'personal');
-    setPriority(task?.priority ?? 0);
-    setDate(task?.date ?? defaultDate ?? today);
-    setHour(task ? task.hour : defaultHour);
-    setMinutes(task?.minutes ?? 30);
+    setWorld(task?.world ?? defaultWorld);
+    setPriority(task?.priority);
+    setDate(task?.date ?? (defaultDate && defaultDate !== today ? defaultDate : undefined));
+    setHour(task ? (task.hour ?? null) : defaultHour);
+    setMinutes(task?.minutes);
     setPerson(task?.personId ? state.people.find((p) => p.id === task.personId)?.name ?? '' : defaultPerson ?? '');
     setProjectId(task?.projectId ?? defaultProject);
     setLoop(task?.loop);
     setHard(!!task?.hard);
+    setPanel(null);
   }, [visible]);
 
+  // What the text itself says (new tasks only; an edit keeps the title as typed).
+  const parsed = task ? undefined : parseQuick(title, today, state.people.map((p) => p.name), state.learned);
+  const eff = {
+    title: (parsed?.title ?? title).trim(),
+    world: world ?? parsed?.world ?? 'personal',
+    priority: priority ?? parsed?.priority ?? 0,
+    date: date ?? parsed?.date ?? today,
+    hour: hour === null ? undefined : hour ?? parsed?.hour,
+    minutes: minutes ?? parsed?.minutes ?? 30,
+    person: person || parsed?.personName || '',
+  };
+  const autoWorld = !world && !task;
+
   const save = () => {
-    if (!title.trim()) return;
-    if (task) {
-      dispatch({ type: 'updateTask', id: task.id, patch: { title: title.trim(), world, priority, date, hour, minutes, projectId, hard, loop: person.trim() ? loop : undefined }, personName: person });
-    } else {
-      dispatch({ type: 'addTask', task: { title, world, priority, date, hour, minutes, personName: person, projectId, hard, loop: person.trim() ? loop : undefined } });
+    if (!eff.title) return;
+    const patch = { title: eff.title, world: eff.world, priority: eff.priority as Priority, date: eff.date, hour: eff.hour, minutes: eff.minutes, projectId, hard, loop: eff.person.trim() ? loop : undefined };
+    if (task) dispatch({ type: 'updateTask', id: task.id, patch: { ...patch, inbox: task.inbox && date ? undefined : task.inbox }, personName: eff.person });
+    else {
+      dispatch({ type: 'addTask', task: { ...patch, personName: eff.person } });
+      if (world && parsed?.world && world !== parsed.world) dispatch({ type: 'learn', title: eff.title, world });
     }
     onClose();
   };
 
   const loads = loadByDay(state, Array.from({ length: 7 }, (_, i) => addDays(today, i))).map((d) => (task && d.key === task.date ? { ...d, count: d.count - 1 } : d));
-  const busy = loads.find((d) => d.key === date && d.count >= 6);
-  const lighter = busy ? [...loads].filter((d) => d.key !== date).sort((a, b) => a.min - b.min)[0] : undefined;
+  const busy = loads.find((d) => d.key === eff.date && d.count >= 6);
+  const lighter = busy ? [...loads].filter((d) => d.key !== eff.date).sort((a, b) => a.min - b.min)[0] : undefined;
+  const enabledWorlds = (Object.keys(worlds) as World[]).filter((w) => (w !== 'study' || state.settings.features.study) && (w !== 'dev' || state.settings.features.dev));
+  const dayLabel = (k: string) => (k === today ? 'היום' : k === addDays(today, 1) ? 'מחר' : `${hebrewDayLetters[fromKey(k).getDay()]}׳ ${formatDM(k)}`);
+  const toggle = (p: Panel) => setPanel(panel === p ? null : p);
 
-  const enabledWorlds = (Object.keys(worlds) as World[]).filter(
-    (w) => (w !== 'study' || state.settings.features.study) && (w !== 'dev' || state.settings.features.dev),
+  const Pill = ({ p, label, color, on }: { p: Panel; label: string; color?: string; on?: boolean }) => (
+    <Pressable onPress={() => toggle(p)} style={[s.pill, color ? { backgroundColor: color, borderColor: color } : null, panel === p && { borderColor: colors.ink, borderWidth: 2 }]} accessibilityRole="button" accessibilityState={{ expanded: panel === p }}>
+      <T style={{ fontSize: 13, fontWeight: '700', color: color ? '#fff' : on ? colors.ink : colors.muted }}>{label}</T>
+    </Pressable>
   );
 
   return (
     <Sheet visible={visible} onClose={onClose} title={task ? 'עריכת משימה' : 'משימה חדשה'}>
-      <TextInput
-        autoFocus={!task}
-        value={title}
-        onChangeText={setTitle}
-        placeholder="מה צריך לעשות?"
-        placeholderTextColor={colors.muted}
-        onSubmitEditing={save}
-        style={s.input}
-      />
-      <T style={s.label}>עולם</T>
+      <TextInput autoFocus={!task} value={title} onChangeText={setTitle} placeholder="מה צריך לעשות? (אפשר: מחר ב-10 !)" placeholderTextColor={colors.muted} onSubmitEditing={save} style={s.input} accessibilityLabel="שם המשימה" />
       <Row style={s.wrap}>
-        {enabledWorlds.map((w) => (
-          <Chip key={w} label={worlds[w].label} active={world === w} color={worlds[w].color} onPress={() => setWorld(w)} />
-        ))}
+        <Pill p="world" label={`${worlds[eff.world].label}${autoWorld ? ' 🧭' : ''}`} color={worlds[eff.world].color} />
+        <Pill p="date" label={`📅 ${dayLabel(eff.date)}`} on />
+        <Pill p="hour" label={eff.hour !== undefined ? `🕐 ${String(eff.hour).padStart(2, '0')}:00` : '🕐 שעה'} on={eff.hour !== undefined} />
+        <Pill p="priority" label={eff.priority ? priorities[eff.priority].label : 'עדיפות'} on={!!eff.priority} />
+        <Pill p="more" label="עוד ⋯" />
       </Row>
-      <T style={s.label}>עדיפות</T>
-      <Row style={s.wrap}>
-        {priorities.map((p) => (
-          <Chip key={p.value} label={p.label} active={priority === p.value} onPress={() => setPriority(p.value)} />
-        ))}
-      </Row>
-      <T style={s.label}>מתי · המספר הקטן = כמה משימות כבר יש באותו יום</T>
-      <Row style={s.wrap}>
-        {loads.map((d, i) => (
-          <Pressable key={d.key} onPress={() => setDate(d.key)} style={[s.dchip, date === d.key && { backgroundColor: colors.ink, borderColor: colors.ink }]}>
-            <T style={[{ fontSize: 12, fontWeight: '700', textAlign: 'center' }, date === d.key && { color: '#fff' }]}>{i === 0 ? 'היום' : i === 1 ? 'מחר' : `${hebrewDayLetters[fromKey(d.key).getDay()]}׳ ${formatDM(d.key)}`}</T>
-            <View style={[s.load, { backgroundColor: d.pct > 70 ? '#E5484D' : d.pct > 40 ? '#E8A33B' : '#34C77B' }]}><T style={{ fontSize: 10, color: '#fff', fontWeight: '800', textAlign: 'center' }}>{d.count}</T></View>
-          </Pressable>
-        ))}
-      </Row>
+
+      {panel === 'world' && (
+        <Row style={s.wrap}>{enabledWorlds.map((w) => <Chip key={w} label={worlds[w].label} active={eff.world === w} color={worlds[w].color} onPress={() => { setWorld(w); setPanel(null); }} />)}</Row>
+      )}
+      {panel === 'date' && (
+        <Row style={s.wrap}>
+          {loads.map((d) => (
+            <Pressable key={d.key} onPress={() => { setDate(d.key); setPanel(null); }} style={[s.dchip, eff.date === d.key && { backgroundColor: colors.ink, borderColor: colors.ink }]}>
+              <T style={[{ fontSize: 12, fontWeight: '700', textAlign: 'center' }, eff.date === d.key && { color: '#fff' }]}>{dayLabel(d.key)}</T>
+              <View style={[s.load, { backgroundColor: d.pct > 70 ? '#E5484D' : d.pct > 40 ? '#E8A33B' : '#34C77B' }]}><T style={{ fontSize: 10, color: '#fff', fontWeight: '800', textAlign: 'center' }}>{d.count}</T></View>
+            </Pressable>
+          ))}
+        </Row>
+      )}
+      {panel === 'hour' && (
+        <Row style={s.wrap}>
+          <Chip label="בלי" active={eff.hour === undefined} onPress={() => { setHour(null); setPanel(null); }} />
+          {HOURS.map((h) => <Chip key={h} label={`${String(h).padStart(2, '0')}:00`} active={eff.hour === h} onPress={() => { setHour(h); setPanel(null); }} />)}
+        </Row>
+      )}
+      {panel === 'priority' && (
+        <Row style={s.wrap}>{priorities.map((p) => <Chip key={p.value} label={p.label} active={eff.priority === p.value} onPress={() => { setPriority(p.value); setPanel(null); }} />)}</Row>
+      )}
       {busy && lighter && (
         <Pressable onPress={() => setDate(lighter.key)} style={s.warn}>
-          <T style={{ fontSize: 12 }}>⚠️ היום הזה כבר עמוס ({busy.count} משימות). יום {hebrewDayLetters[fromKey(lighter.key).getDay()]}׳ פנוי יותר. <T style={{ fontWeight: '800', fontSize: 12 }}>להעביר?</T></T>
+          <T style={{ fontSize: 12 }}>⚠️ {dayLabel(busy.key)} כבר עמוס ({busy.count} משימות). {dayLabel(lighter.key)} פנוי יותר. <T style={{ fontWeight: '800', fontSize: 12 }}>להעביר?</T></T>
         </Pressable>
       )}
-      <Row style={s.wrap}>
-        <Chip label="דדליין רך (מתגלגל)" active={!hard} onPress={() => setHard(false)} />
-        <Chip label="דדליין קשיח" active={hard} color="#E5484D" onPress={() => setHard(true)} />
-      </Row>
+      {panel === 'more' && (
+        <View style={{ gap: 6 }}>
+          <T style={s.label}>זמן משוער</T>
+          <Row style={s.wrap}>{MINUTES.map((m) => <Chip key={m} label={m < 60 ? `${m} דק׳` : `${m / 60} ש׳`} active={eff.minutes === m} onPress={() => setMinutes(m)} />)}</Row>
+          <Row style={s.wrap}><Chip label="דדליין קשיח (לא מתגלגל בשקט)" active={hard} color="#E5484D" onPress={() => setHard(!hard)} /></Row>
+          <T style={s.label}>קשור לאדם</T>
+          <TextInput value={person || parsed?.personName || ''} onChangeText={setPerson} placeholder="שם" placeholderTextColor={colors.muted} style={s.input} />
+          {state.people.length > 0 && <Row style={s.wrap}>{state.people.slice(-6).map((p) => <Chip key={p.id} label={p.name} active={eff.person === p.name} onPress={() => setPerson(eff.person === p.name ? '' : p.name)} />)}</Row>}
+          {eff.person.trim() ? (
+            <Row style={s.wrap}>
+              <Chip label="רגיל" active={!loop} onPress={() => setLoop(undefined)} />
+              <Chip label="ממתין לו" active={loop === 'waiting'} onPress={() => setLoop('waiting')} />
+              <Chip label="אני חייב לו" active={loop === 'owe'} onPress={() => setLoop('owe')} />
+            </Row>
+          ) : null}
+          {state.settings.features.projects && state.projects.filter((p) => p.status !== 'done').length > 0 && (
+            <>
+              <T style={s.label}>פרויקט</T>
+              <Row style={s.wrap}>
+                <Chip label="בלי" active={!projectId} onPress={() => setProjectId(undefined)} />
+                {state.projects.filter((p) => p.status !== 'done').map((p) => <Chip key={p.id} label={p.name} active={projectId === p.id} color={p.color} onPress={() => setProjectId(p.id)} />)}
+              </Row>
+            </>
+          )}
+        </View>
+      )}
       {task?.steps && (
         <View style={{ gap: 6 }}>
           <T style={s.label}>שלבים</T>
@@ -111,46 +162,7 @@ export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProjec
           })}
         </View>
       )}
-      <T style={s.label}>שעה (לא חובה)</T>
-      <Row style={s.wrap}>
-        <Chip label="בלי" active={hour === undefined} onPress={() => setHour(undefined)} />
-        {HOURS.map((h) => (
-          <Chip key={h} label={`${String(h).padStart(2, '0')}:00`} active={hour === h} onPress={() => setHour(h)} />
-        ))}
-      </Row>
-      <T style={s.label}>זמן משוער</T>
-      <Row style={s.wrap}>
-        {MINUTES.map((m) => (
-          <Chip key={m} label={m < 60 ? `${m} דק׳` : `${m / 60} ש׳`} active={minutes === m} onPress={() => setMinutes(m)} />
-        ))}
-      </Row>
-      <T style={s.label}>קשור לאדם (לא חובה)</T>
-      <TextInput value={person} onChangeText={setPerson} placeholder="שם" placeholderTextColor={colors.muted} style={s.input} />
-      {state.people.length > 0 && (
-        <Row style={s.wrap}>
-          {state.people.slice(-6).map((p) => (
-            <Chip key={p.id} label={p.name} active={person === p.name} onPress={() => setPerson(person === p.name ? '' : p.name)} />
-          ))}
-        </Row>
-      )}
-      {person.trim() ? (
-        <Row style={s.wrap}>
-          <Chip label="רגיל" active={!loop} onPress={() => setLoop(undefined)} />
-          <Chip label="ממתין לו" active={loop === 'waiting'} onPress={() => setLoop('waiting')} />
-          <Chip label="אני חייב לו" active={loop === 'owe'} onPress={() => setLoop('owe')} />
-        </Row>
-      ) : null}
-      {state.settings.features.projects && state.projects.filter((p) => p.status !== 'done').length > 0 && (
-        <>
-          <T style={s.label}>פרויקט (לא חובה)</T>
-          <Row style={s.wrap}>
-            <Chip label="בלי" active={!projectId} onPress={() => setProjectId(undefined)} />
-            {state.projects.filter((p) => p.status !== 'done').map((p) => (
-              <Chip key={p.id} label={p.name} active={projectId === p.id} color={p.color} onPress={() => setProjectId(p.id)} />
-            ))}
-          </Row>
-        </>
-      )}
+      {autoWorld && eff.title ? <T style={{ fontSize: 11, color: colors.muted }}>🧭 הסקשן נבחר אוטומטית{parsed?.why ? ` (${parsed.why})` : ''}. לחץ עליו כדי לשנות.</T> : null}
       <Btn label={task ? 'שמור' : 'הוסף'} onPress={save} style={{ marginTop: 6 }} />
     </Sheet>
   );
@@ -210,4 +222,5 @@ const s = StyleSheet.create({
   load: { minWidth: 18, borderRadius: 9, paddingHorizontal: 4 },
   warn: { backgroundColor: '#FFF4E0', borderRadius: 12, padding: 10 },
   step: { backgroundColor: '#fff', borderRadius: 10, padding: 10 },
+  pill: { borderRadius: 999, borderWidth: 1, borderColor: colors.line, backgroundColor: '#fff', paddingHorizontal: 12, paddingVertical: 8 },
 });

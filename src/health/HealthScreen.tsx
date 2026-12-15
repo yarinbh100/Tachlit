@@ -1,3 +1,4 @@
+import { AppleHealthCard } from './AppleHealth';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Btn, Chip, Row, T } from '../components/ui';
@@ -107,6 +108,7 @@ function Dashboard({ open }: { open: (s: Sec) => void }) {
           {h.checkups.length ? (<><T style={{ fontSize: 12, color: overdue.length ? C.appt : C.meds }}>{overdue.length ? `${overdue.length} עברו זמנן` : 'הכול בזמן'}</T><T style={st.muted} numberOfLines={2}>{overdue.map((c) => c.name).join(', ')}</T></>) : <T style={st.muted}>+ בדיקה תקופתית</T>}
         </Tile>
       </Row>
+      <AppleHealthCard />
     </>
   );
 }
