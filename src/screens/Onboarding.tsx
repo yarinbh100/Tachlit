@@ -4,6 +4,7 @@ import { Chip, Btn, Row, T } from '../components/ui';
 import { useStore } from '../store/store';
 import { colors } from '../theme';
 import { CheckCircle } from '../components/CheckCircle';
+import { LogoMark } from '../components/Logo';
 import { RELIGIONS } from '../store/holidays';
 import { ROLES } from './MoreScreens';
 
@@ -79,7 +80,7 @@ export function Onboarding() {
       )}
       {step === 2 && (
         <View style={{ alignItems: 'center', gap: 14, paddingTop: 60 }}>
-          <CheckCircle done priority={2} onPress={() => {}} size={92} />
+          <LogoMark size={92} />
           <T style={[s.h1, { textAlign: 'center' }]}>מוכן. בוא נתחיל.</T>
           <T style={[s.sub, { textAlign: 'center' }]}>לא רק לעשות, אלא לדעת בשביל מה.</T>
           <Btn label="יאללה" style={{ alignSelf: 'stretch' }} onPress={() => { dispatch({ type: 'finishOnboarding', preset: chosen, sources: src }); dispatch({ type: 'patchSettings', patch: { roles, holidays: rel } }); }} />
