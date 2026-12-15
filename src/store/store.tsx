@@ -1,4 +1,5 @@
 import AsyncStorage from '../platform/secure';
+import { learnFrom } from './router';
 import React, { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { addDays } from './dates';
 import { defaultState, generateRoutines, planningDay, PRESETS, rollover, uid } from './logic';
@@ -7,7 +8,7 @@ import type { Priority, World } from '../theme';
 
 const KEY = 'tachlit/state/v1';
 
-export type NewTask = { hard?: boolean; steps?: Task['steps']; title: string; world: World; priority: Priority; date: string; hour?: number; minutes?: number; personName?: string; projectId?: string; loop?: Task['loop']; courseId?: string; auto?: boolean };
+export type NewTask = { inbox?: boolean; hard?: boolean; steps?: Task['steps']; title: string; world: World; priority: Priority; date: string; hour?: number; minutes?: number; personName?: string; projectId?: string; loop?: Task['loop']; courseId?: string; auto?: boolean };
 
 type Action =
   | { type: 'load'; state: State }
@@ -25,6 +26,8 @@ type Action =
   | { type: 'toggleStep'; id: string; i: number }
   | { type: 'upsertRoutine'; r: Omit<Routine, 'id' | 'createdAt'> & { id?: string }; today: string }
   | { type: 'deleteRoutine'; id: string }
+  | { type: 'saveWeekPlan'; week: string; goals: { t: string; done: boolean }[] }
+  | { type: 'learn'; title: string; world: string }
   | { type: 'upsertRenewal'; r: Omit<Renewal, 'id' | 'createdAt'> & { id?: string } }
   | { type: 'deleteRenewal'; id: string }
   | { type: 'patchSettings'; patch: Partial<Settings> }
@@ -77,6 +80,7 @@ function reducer(state: State, a: Action): State {
         auto: a.task.auto,
         hard: a.task.hard,
         steps: a.task.steps,
+        inbox: a.task.inbox || undefined,
         createdAt: Date.now(),
       };
       return { ...state, tasks: [...state.tasks, t], people };
@@ -116,7 +120,9 @@ function reducer(state: State, a: Action): State {
           patch.personId = p.id;
         }
       }
-      return { ...state, people, tasks: state.tasks.map((t) => (t.id === a.id ? { ...t, ...patch } : t)) };
+      const before = state.tasks.find((t) => t.id === a.id);
+      const learned = before && patch.world && patch.world !== before.world ? learnFrom(state.learned ?? {}, before.title, patch.world) : state.learned;
+      return { ...state, people, learned, tasks: state.tasks.map((t) => (t.id === a.id ? { ...t, ...patch } : t)) };
     }
     case 'deleteTask':
       return { ...state, tasks: state.tasks.filter((t) => t.id !== a.id) };
@@ -149,6 +155,12 @@ function reducer(state: State, a: Action): State {
           return { ...t, steps, done: all, doneAt: all ? Date.now() : undefined };
         }),
       };
+    case 'saveWeekPlan': {
+      const rest = (state.weekPlans ?? []).filter((w) => w.week !== a.week).slice(-11);
+      return { ...state, weekPlans: [...rest, { week: a.week, goals: a.goals, doneAt: Date.now() }] };
+    }
+    case 'learn':
+      return { ...state, learned: learnFrom(state.learned ?? {}, a.title, a.world) };
     case 'upsertRoutine': {
       const { id, ...rest } = a.r;
       const routines = state.routines ?? [];

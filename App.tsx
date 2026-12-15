@@ -22,6 +22,8 @@ import { StudyScreen } from './src/study/StudyScreen';
 import { CloudProvider } from './src/cloud/cloud';
 import { PushScheduler, registerSW } from './src/notify/push';
 import { LockGate } from './src/platform/Lock';
+import { InboxScreen } from './src/screens/Planner';
+import { useLinkCapture } from './src/notify/siri';
 import { StoreProvider, useStore } from './src/store/store';
 import { colors, shadow } from './src/theme';
 
@@ -32,7 +34,7 @@ if (Platform.OS !== 'web') {
   I18nManager.forceRTL(false);
 }
 
-type Tab = 'today' | 'calendar' | 'study' | 'habits' | 'people' | 'money' | 'health' | 'projects' | 'settings' | 'more' | 'renewals' | 'search';
+type Tab = 'today' | 'calendar' | 'study' | 'habits' | 'people' | 'money' | 'health' | 'projects' | 'settings' | 'more' | 'renewals' | 'search' | 'inbox' | 'plan';
 const TABS: { key: Tab; label: string }[] = [
   { key: 'today', label: 'היום' },
   { key: 'calendar', label: 'יומן' },
@@ -44,6 +46,8 @@ const TABS: { key: Tab; label: string }[] = [
 ];
 /** Behind "עוד", so the bottom bar stays readable on a phone. */
 const MORE: { key: Tab; label: string; desc: string }[] = [
+  { key: 'inbox', label: '📥 תיבת איסוף', desc: 'זורקים בלי תאריך, ממיינים אחר כך' },
+  { key: 'plan' as Tab, label: '🗓️ תכנון שבועי', desc: 'מבט אחורה, 3 יעדים ופיזור על הימים' },
   { key: 'people', label: 'אנשים', desc: 'פרופילים, סגירת לולאה וקשר' },
   { key: 'projects', label: 'פרויקטים', desc: 'מעקב עם רמזור' },
   { key: 'renewals', label: 'מרכז תוקף', desc: 'רישיונות, ביטוחים, טסט ודרכון' },
@@ -56,6 +60,8 @@ function Shell() {
   const [tab, setTab] = useState<Tab>('today');
   const [summary, setSummary] = useState(false);
   const [intro, setIntro] = useState(true);
+  const captured = useLinkCapture();
+  const [planSignal, setPlanSignal] = useState(0);
   if (intro) return <Splash onDone={() => setIntro(false)} />;
   if (!ready) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   if (!state.onboarded && state.tasks.length === 0) return <Onboarding />;
@@ -66,7 +72,7 @@ function Shell() {
   return (
     <View style={{ flex: 1 }}>
       <View style={{ flex: 1 }}>
-        {tab === 'today' && <TodayScreen onOpenHabits={() => setTab('habits')} onSummary={f.summary ? () => setSummary(true) : undefined} />}
+        {tab === 'today' && <TodayScreen planSignal={planSignal} onOpenInbox={() => setTab('inbox')} onOpenHabits={() => setTab('habits')} onSummary={f.summary ? () => setSummary(true) : undefined} />}
         {tab === 'habits' && <HabitsScreen />}
         {tab === 'people' && <PeopleScreen />}
         {tab === 'projects' && <ProjectsScreen />}
@@ -77,11 +83,12 @@ function Shell() {
         {tab === 'health' && <HealthScreen />}
         {tab === 'renewals' && <RenewalsScreen />}
         {tab === 'search' && <SearchScreen />}
+        {tab === 'inbox' && <InboxScreen />}
         {tab === 'more' && (
           <View style={{ padding: 16, gap: 10, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
             <T style={{ fontSize: 26, fontWeight: '800' }}>עוד</T>
             {more.map((m) => (
-              <Pressable key={m.key} onPress={() => setTab(m.key)} style={{ backgroundColor: '#fff', borderRadius: 18, padding: 16, gap: 2, ...shadow }} accessibilityRole="button">
+              <Pressable key={m.key} onPress={() => { if (m.key === 'plan') { setTab('today'); setPlanSignal(Date.now()); } else setTab(m.key); }} style={{ backgroundColor: '#fff', borderRadius: 18, padding: 16, gap: 2, ...shadow }} accessibilityRole="button">
                 <T style={{ fontWeight: '800', fontSize: 16 }}>{m.label}</T>
                 <T style={{ fontSize: 12, color: colors.muted }}>{m.desc}</T>
               </Pressable>
@@ -99,6 +106,9 @@ function Shell() {
           </Pressable>
         ))}
       </View>
+      {captured && (
+        <View style={s.toast} pointerEvents="none"><T style={{ color: '#fff', fontWeight: '700' }}>{captured}</T></View>
+      )}
       <EveningSummary visible={summary} onClose={() => setSummary(false)} />
     </View>
   );
@@ -129,6 +139,7 @@ export default function App() {
 }
 
 const s = StyleSheet.create({
+  toast: { position: 'absolute', top: 16, right: 16, left: 16, backgroundColor: colors.ink, borderRadius: 14, padding: 14, alignItems: 'center' },
   nav: { flexDirection: 'row-reverse', borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: '#fff', paddingTop: 6, paddingBottom: 8 },
   navItem: { flex: 1, alignItems: 'center', gap: 2, minHeight: 44 },
   navPill: { paddingHorizontal: 12, paddingVertical: 3, borderRadius: 999 },

@@ -17,10 +17,11 @@ import { useStore } from '../store/store';
 import type { Task } from '../store/types';
 import { colors, habitColor, shadow, World, worlds } from '../theme';
 import { BrainDump, Breakdown } from '../cloud/AiSheets';
+import { WeekGoals, WeeklyPlan } from './Planner';
 import { useStudy } from '../study/store';
 import { examModeOn } from '../study/logic';
 
-export function TodayScreen({ onOpenHabits, onSummary }: { onOpenHabits: () => void; onSummary?: () => void }) {
+export function TodayScreen({ onOpenHabits, onSummary, onOpenInbox, planSignal }: { onOpenHabits: () => void; onSummary?: () => void; onOpenInbox?: () => void; planSignal?: number }) {
   const { state, today, tomorrow, dispatch } = useStore();
   const [selected, setSelected] = useState(today);
   const [editor, setEditor] = useState<{ open: boolean; task?: Task; world?: World; title?: string; hour?: number }>({ open: false });
@@ -32,6 +33,9 @@ export function TodayScreen({ onOpenHabits, onSummary }: { onOpenHabits: () => v
   const [short, setShort] = useState(false);
   const [breakTask, setBreakTask] = useState<Task>();
   const [loopTask, setLoopTask] = useState<Task>();
+  const [planWeek, setPlanWeek] = useState(false);
+  React.useEffect(() => { if (planSignal) setPlanWeek(true); }, [planSignal]);
+  const inboxCount = state.tasks.filter((t) => t.inbox && !t.done).length;
   const { st: study } = useStudy();
   const [showAll, setShowAll] = useState(false);
   const weather = useWeather();
@@ -204,6 +208,13 @@ export function TodayScreen({ onOpenHabits, onSummary }: { onOpenHabits: () => v
           </View>
         )}
 
+        {isToday && <WeekGoals onPlan={() => setPlanWeek(true)} />}
+        {isToday && inboxCount > 0 && onOpenInbox && (
+          <Pressable onPress={onOpenInbox} style={[s.note, { backgroundColor: '#EEF2FF' }]} accessibilityRole="button">
+            <T style={{ fontWeight: '700', color: '#3730A3', fontSize: 13 }}>📥 {inboxCount === 1 ? 'פריט אחד מחכה' : `${inboxCount} פריטים מחכים`} באיסוף. הקש למיון</T>
+          </Pressable>
+        )}
+
         {f.heatStrip && (
           <View style={s.card}>
             <Row style={{ justifyContent: 'space-between', marginBottom: 8 }}>
@@ -299,6 +310,7 @@ export function TodayScreen({ onOpenHabits, onSummary }: { onOpenHabits: () => v
         <Pressable onPress={() => setQuick({ open: true })} style={s.fab} accessibilityRole="button" accessibilityLabel="משימה חדשה"><T style={{ fontSize: 26, color: colors.ink, textAlign: 'center', lineHeight: 30 }}>+</T></Pressable>
       </View>
 
+      <WeeklyPlan visible={planWeek} onClose={() => setPlanWeek(false)} />
       <QuickAdd visible={quick.open} voice={quick.voice} defaultHour={quick.hour} onClose={() => setQuick({ open: false })}
         onMore={(title) => { const h = quick.hour; setQuick({ open: false }); setEditor({ open: true, title, hour: h }); }} />
       <TaskEditor visible={editor.open} task={editor.task} defaultWorld={editor.world} defaultTitle={editor.title} defaultHour={editor.hour} defaultDate={selected} onClose={() => setEditor({ open: false })} />

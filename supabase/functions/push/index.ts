@@ -6,7 +6,7 @@ import webpush from 'npm:web-push@3.6.7';
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'content-type, x-cron-secret, authorization, apikey',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
 };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
@@ -18,6 +18,11 @@ async function vapid() {
   if (vapidReady) return;
   webpush.setVapidDetails('mailto:push@tachlit.app', await secret('vapid_public'), await secret('vapid_private'));
   vapidReady = true;
+}
+
+async function sha256(t: string) {
+  const b = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));
+  return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 }
 
 async function device(endpoint: string, token: string) {
@@ -39,10 +44,35 @@ async function send(d: { endpoint: string; p256dh: string; auth: string; id: str
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   let body: Record<string, any> = {};
-  try { body = await req.json(); } catch { /* empty */ }
+  const q = new URL(req.url).searchParams;
+  const type = req.headers.get('content-type') ?? '';
+  try {
+    if (type.includes('application/x-www-form-urlencoded') || type.includes('multipart/form-data')) body = Object.fromEntries((await req.formData()).entries());
+    else if (req.method === 'POST') body = await req.json();
+  } catch { /* empty */ }
+  // Shortcuts-friendly: ?a=capture&t=<token> in the link, text in the form or the link.
+  if (q.get('a')) { body.action ??= q.get('a'); body.token ??= q.get('t'); body.text ??= q.get('text'); }
   const action = body.action;
 
   if (action === 'key') return json({ key: await secret('vapid_public') });
+
+  // Siri / Shortcuts capture: a shortcut posts text with the device's capture token; the app pulls and deletes.
+  if (action === 'capture' || action === 'pull') {
+    if (typeof body.token !== 'string' || body.token.length < 24) return json({ error: 'bad token' }, 400);
+    const h = await sha256(body.token);
+    if (action === 'capture') {
+      const text = String(body.text ?? '').trim().slice(0, 1000);
+      if (!text) return json({ error: 'empty' }, 400);
+      const { count } = await db.from('capture_inbox').select('id', { count: 'exact', head: true }).eq('token_hash', h);
+      if ((count ?? 0) >= 200) return json({ error: 'full' }, 429);
+      await db.from('capture_inbox').insert({ token_hash: h, text });
+      return json({ ok: true, message: 'נוסף לתכלית ✓' });
+    }
+    const { data } = await db.from('capture_inbox').select('id, text, created_at').eq('token_hash', h).order('created_at').limit(200);
+    const ids = (data ?? []).map((r) => r.id);
+    if (ids.length) await db.from('capture_inbox').delete().in('id', ids);
+    return json({ items: (data ?? []).map((r) => ({ text: r.text, at: r.created_at })) });
+  }
 
   if (action === 'register') {
     const sub = body.subscription;
@@ -81,7 +111,8 @@ Deno.serve(async (req) => {
       if (d && (await send(d, { title: r.title, body: r.body, tag: r.tag ?? undefined }))) sent++;
       await db.from('push_queue').update({ sent_at: now.toISOString() }).eq('id', r.id);
     }
-    // housekeeping: old rows
+    // housekeeping: old rows (and captures nobody pulled for 30 days)
+    await db.from('capture_inbox').delete().lt('created_at', new Date(now.getTime() - 30 * 864e5).toISOString());
     await db.from('push_queue').delete().lt('at', new Date(now.getTime() - 2 * 864e5).toISOString());
     return json({ ok: true, sent });
   }

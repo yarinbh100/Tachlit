@@ -31,10 +31,10 @@ export function rollover(state: State, today: string): State {
   if (!state.settings.features.rollover) return generateRoutines(state, today);
   let changed = false;
   const tasks = state.tasks.map((t) => {
-    if (!t.done && t.date < today) {
+    if (!t.done && !t.inbox && t.date && t.date < today) {
       changed = true;
-      // Routine tasks don't pile up: tomorrow brings its own copy.
-      if (t.routineId) return { ...t, date: '', postponed: -1 };
+      // Weekly routine tasks don't pile up (tomorrow brings its own copy); monthly ones roll like any task.
+      if (t.routineId && !state.routines?.find((r) => r.id === t.routineId)?.monthDay) return { ...t, date: '', postponed: -1 };
       return { ...t, date: today, postponed: t.postponed + 1, hour: undefined, priority: t.hard ? 2 : t.priority };
     }
     return t;
@@ -153,6 +153,10 @@ export function minutesUntilNext(events: CalEvent[], now: Date): number {
 /** Does the routine run on this day? */
 export function routineOn(r: import('./types').Routine, key: string): boolean {
   const d = new Date(key + 'T12:00:00');
+  if (r.monthDay) {
+    const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    return d.getDate() === Math.min(r.monthDay, last);
+  }
   if (!r.days.includes(d.getDay())) return false;
   if (r.every === 1) return true;
   const weeks = Math.floor((d.getTime() - new Date(r.anchor + 'T12:00:00').getTime()) / (7 * 864e5));
@@ -164,7 +168,16 @@ export function generateRoutines(state: State, today: string): State {
   const rs = state.routines ?? [];
   const add: Task[] = [];
   for (const r of rs) {
-    if (!routineOn(r, today)) continue;
+    if (r.monthDay) {
+      // Monthly: due from its day until done; a missed day still creates it (once per month).
+      const d = new Date(today + 'T12:00:00');
+      const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+      if (d.getDate() < Math.min(r.monthDay, last)) continue;
+      const month = today.slice(0, 7);
+      if (state.tasks.some((t) => t.routineId === r.id && (t.date.startsWith(month) || (!t.done && t.date)))) continue;
+      // Created after this month's day: start next month.
+      if (r.anchor.slice(0, 7) === month && Number(r.anchor.slice(8)) > Math.min(r.monthDay, last)) continue;
+    } else if (!routineOn(r, today)) continue;
     if (state.tasks.some((t) => t.routineId === r.id && t.date === today)) continue;
     add.push({
       id: uid(), title: r.name, world: r.world, priority: 0, date: today, hour: r.hour, minutes: r.minutes,

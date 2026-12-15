@@ -31,6 +31,8 @@ export type Task = {
   steps?: { t: string; done: boolean }[];
   /** Created by this routine. */
   routineId?: string;
+  /** Captured into the inbox: no day yet, sorted later. */
+  inbox?: boolean;
   createdAt: number;
 };
 
@@ -43,6 +45,8 @@ export type Routine = {
   days: number[];
   /** 1 = every week, 2 = every other week (counted from `anchor`). */
   every: 1 | 2;
+  /** Monthly routine: day of month 1-31 (last day when the month is shorter). Overrides days/every. */
+  monthDay?: number;
   anchor: string;
   hour?: number;
   minutes: number;
@@ -141,6 +145,10 @@ export type State = {
   onboarded?: boolean;
   preset?: 'simple' | 'balanced' | 'all';
   sources?: Record<string, boolean>;
+  /** Sunday planning: goals per week (week = its Sunday key). */
+  weekPlans?: { week: string; goals: { t: string; done: boolean }[]; doneAt: number }[];
+  /** What the router learned from your corrections: word -> section counts. */
+  learned?: Record<string, Partial<Record<string, number>>>;
   /** Last day key on which rollover ran. */
   lastRollover?: string;
 };

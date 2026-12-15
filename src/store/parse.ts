@@ -1,5 +1,6 @@
 import { addDays, fromKey } from './dates';
 import type { Priority, World } from '../theme';
+import { route } from './router';
 
 export type Parsed = {
   title: string;
@@ -9,6 +10,10 @@ export type Parsed = {
   world?: World;
   priority?: Priority;
   personName?: string;
+  /** Why the router picked this section. */
+  why?: string;
+  /** "באיסוף" / "לאיסוף" said: goes to the inbox. */
+  inbox?: boolean;
 };
 
 const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
@@ -27,7 +32,7 @@ const E = '(?=$|\\s|[.,!?])';
  * Free-text quick add, rule-based (no AI): "להתקשר ליוסי מחר ב-10 #עבודה !!" becomes
  * title, tomorrow, 10:00, work, top priority, person Yossi.
  */
-export function parseQuick(input: string, today: string, people: string[] = []): Parsed {
+export function parseQuick(input: string, today: string, people: string[] = [], learned?: Record<string, Partial<Record<string, number>>>): Parsed {
   let t = ` ${input.trim()} `;
   const out: Parsed = { title: '' };
   const take = (re: RegExp, fn: (m: RegExpMatchArray) => void) => {
@@ -37,6 +42,8 @@ export function parseQuick(input: string, today: string, people: string[] = []):
       t = t.replace(m[0], ' ');
     }
   };
+
+  take(new RegExp(`${B}(לאיסוף|באיסוף|לתיבה)${E}`), () => (out.inbox = true));
 
   // Priority
   take(/!!+/, () => (out.priority = 2));
@@ -101,7 +108,11 @@ export function parseQuick(input: string, today: string, people: string[] = []):
     }
   }
 
-  out.title = t.replace(/\s+/g, ' ').trim();
-  if (!out.world) out.world = WORLD_WORDS.find(([re]) => re.test(out.title))?.[1];
+  out.title = t.replace(/\s+/g, ' ').trim().replace(/\s+(עד|עד ל|עד יום|ל|ב|של|עם)$/, '').trim();
+  if (!out.world) {
+    const r = route(out.title, learned);
+    out.world = r?.world ?? WORLD_WORDS.find(([re]) => re.test(out.title))?.[1];
+    out.why = r?.why;
+  } else out.why = 'לפי התגית';
   return out;
 }

@@ -197,18 +197,20 @@ function ShiftsSheet({ visible, onClose }: { visible: boolean; onClose: () => vo
 /** Routines and templates: checklists that repeat weekly or every other week. */
 function RoutinesSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { state, today, dispatch } = useStore();
-  const [form, setForm] = useState<{ id?: string; name: string; steps: string; days: number[]; every: 1 | 2; world: World; hour?: number; minutes: number } | null>(null);
+  const [form, setForm] = useState<{ id?: string; name: string; steps: string; days: number[]; every: 1 | 2; monthDay?: number; world: World; hour?: number; minutes: number } | null>(null);
   const list = state.routines ?? [];
   const TEMPLATES = [
     { name: 'פתיחת סניף', steps: 'לבדוק קופה\nלעבור על משלוחים\nלעדכן את הצוות ביעד היומי', world: 'work' as World, days: [0, 1, 2, 3, 4] },
     { name: 'ספירת מלאי', steps: 'קומה ראשית\nמחסן\nלעדכן במערכת', world: 'work' as World, days: [4], every: 2 as const },
     { name: 'ניקוי מכונות Juice Lab', steps: 'לפרק ולשטוף\nלבדוק מלאי תפוזים\nלרשום תקלות', world: 'work' as World, days: [0, 3] },
+    { name: 'סגירת חודש Juice Lab', steps: 'לעבור על הכנסות מכל מכונה\nלשלם לספקים\nלהוציא חשבוניות', world: 'work' as World, days: [], monthDay: 1 },
+    { name: 'תשלומים חודשיים', steps: 'שכירות\nכרטיס אשראי\nלבדוק חיובים לא מוכרים', world: 'personal' as World, days: [], monthDay: 10 },
     { name: 'סקירה שבועית', steps: 'לעבור על מה שנדחה\nלבחור 3 דברים לשבוע הבא\nלסגור פתוחים מול אנשים', world: 'dev' as World, days: [5] },
   ];
   const save = () => {
-    if (!form || !form.name.trim() || !form.days.length) return;
+    if (!form || !form.name.trim() || (!form.days.length && !form.monthDay)) return;
     const existing = list.find((r) => r.id === form.id);
-    dispatch({ type: 'upsertRoutine', today, r: { id: form.id, name: form.name.trim(), steps: form.steps.split('\n').map((x) => x.trim()).filter(Boolean), days: form.days, every: form.every, anchor: existing?.anchor ?? today, world: form.world, hour: form.hour, minutes: form.minutes } });
+    dispatch({ type: 'upsertRoutine', today, r: { id: form.id, name: form.name.trim(), steps: form.steps.split('\n').map((x) => x.trim()).filter(Boolean), days: form.days, every: form.every, monthDay: form.monthDay, anchor: existing?.anchor ?? today, world: form.world, hour: form.hour, minutes: form.minutes } });
     setForm(null);
   };
   return (
@@ -216,17 +218,17 @@ function RoutinesSheet({ visible, onClose }: { visible: boolean; onClose: () => 
       {!form && (
         <>
           {list.map((r) => (
-            <Pressable key={r.id} onPress={() => setForm({ id: r.id, name: r.name, steps: r.steps.join('\n'), days: r.days, every: r.every, world: r.world, hour: r.hour, minutes: r.minutes })} style={s.day}>
+            <Pressable key={r.id} onPress={() => setForm({ id: r.id, name: r.name, steps: r.steps.join('\n'), days: r.days, every: r.every, monthDay: r.monthDay, world: r.world, hour: r.hour, minutes: r.minutes })} style={s.day}>
               <Row style={{ justifyContent: 'space-between' }}>
                 <T style={{ fontWeight: '800' }}>{r.name}</T>
-                <T style={{ fontSize: 12, color: colors.muted }}>{r.every === 2 ? 'כל שבועיים · ' : ''}{r.days.map((d) => hebrewDayLetters[d]).join(' ')}</T>
+                <T style={{ fontSize: 12, color: colors.muted }}>{r.monthDay ? `כל חודש ב-${r.monthDay}` : `${r.every === 2 ? 'כל שבועיים · ' : ''}${r.days.map((d) => hebrewDayLetters[d]).join(' ')}`}</T>
               </Row>
               <T style={{ fontSize: 12, color: colors.muted }}>{r.steps.length} שלבים · {worlds[r.world].label}</T>
             </Pressable>
           ))}
           {list.length === 0 && <T style={{ color: colors.muted }}>עוד אין שגרות. אפשר להתחיל מתבנית:</T>}
           <Row style={{ gap: 6, flexWrap: 'wrap' }}>
-            {TEMPLATES.map((t) => <Chip key={t.name} label={`+ ${t.name}`} onPress={() => setForm({ name: t.name, steps: t.steps, days: t.days, every: t.every ?? 1, world: t.world, minutes: 30 })} />)}
+            {TEMPLATES.map((t) => <Chip key={t.name} label={`+ ${t.name}`} onPress={() => setForm({ name: t.name, steps: t.steps, days: t.days, every: t.every ?? 1, monthDay: t.monthDay, world: t.world, minutes: 30 })} />)}
           </Row>
           <Btn label="+ שגרה חדשה" onPress={() => setForm({ name: '', steps: '', days: [fromKey(today).getDay()], every: 1, world: 'personal', minutes: 30 })} />
         </>
@@ -236,14 +238,28 @@ function RoutinesSheet({ visible, onClose }: { visible: boolean; onClose: () => 
           <TextInput value={form.name} onChangeText={(name: string) => setForm({ ...form, name })} placeholder="שם השגרה" placeholderTextColor={colors.muted} style={s.input} />
           <T style={s.label}>שלבים (שורה לכל שלב)</T>
           <TextInput value={form.steps} onChangeText={(steps: string) => setForm({ ...form, steps })} multiline placeholder={'שלב ראשון\nשלב שני'} placeholderTextColor={colors.muted} style={[s.input, { minHeight: 90 }]} />
-          <T style={s.label}>ימים</T>
+          <T style={s.label}>תדירות</T>
           <Row style={{ gap: 6 }}>
-            {hebrewDayLetters.map((l, i) => <Chip key={l} label={l} active={form.days.includes(i)} onPress={() => setForm({ ...form, days: form.days.includes(i) ? form.days.filter((x) => x !== i) : [...form.days, i] })} />)}
+            <Chip label="כל שבוע" active={!form.monthDay && form.every === 1} onPress={() => setForm({ ...form, every: 1, monthDay: undefined })} />
+            <Chip label="כל שבועיים" active={!form.monthDay && form.every === 2} onPress={() => setForm({ ...form, every: 2, monthDay: undefined })} />
+            <Chip label="כל חודש" active={!!form.monthDay} onPress={() => setForm({ ...form, monthDay: form.monthDay ?? fromKey(today).getDate() })} />
           </Row>
-          <Row style={{ gap: 6 }}>
-            <Chip label="כל שבוע" active={form.every === 1} onPress={() => setForm({ ...form, every: 1 })} />
-            <Chip label="כל שבועיים" active={form.every === 2} onPress={() => setForm({ ...form, every: 2 })} />
-          </Row>
+          {form.monthDay ? (
+            <>
+              <T style={s.label}>באיזה יום בחודש</T>
+              <Row style={{ gap: 4, flexWrap: 'wrap' }}>
+                {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => <Chip key={d} label={String(d)} active={form.monthDay === d} onPress={() => setForm({ ...form, monthDay: d })} />)}
+              </Row>
+              <T style={{ fontSize: 11, color: colors.muted }}>בחודש קצר יותר, נופל ביום האחרון. אם לא ביצעת, נשאר פתוח עד שתסיים.</T>
+            </>
+          ) : (
+            <>
+              <T style={s.label}>ימים</T>
+              <Row style={{ gap: 6 }}>
+                {hebrewDayLetters.map((l, i) => <Chip key={l} label={l} active={form.days.includes(i)} onPress={() => setForm({ ...form, days: form.days.includes(i) ? form.days.filter((x) => x !== i) : [...form.days, i] })} />)}
+              </Row>
+            </>
+          )}
           <T style={s.label}>סקשן</T>
           <Row style={{ gap: 6, flexWrap: 'wrap' }}>
             {(Object.keys(worlds) as World[]).map((w) => <Chip key={w} label={worlds[w].label} color={worlds[w].color} active={form.world === w} onPress={() => setForm({ ...form, world: w })} />)}
