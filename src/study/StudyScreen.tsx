@@ -14,6 +14,7 @@ import {
 import { useStudy } from './store';
 import { SyllabusImport } from './SyllabusImport';
 import { AcademicStrip } from './AcademicStrip';
+import { currentSemester } from './academic';
 import type { Course } from './types';
 
 const G = '#1E9C7A';
@@ -28,9 +29,9 @@ export function StudyScreen() {
       </ScrollView>
       <ScrollView contentContainerStyle={st.page} keyboardShouldPersistTaps="handled">
         {tab === 'home' && <Home go={setTab} />}
-        {tab === 'courses' && <Courses />}
-        {tab === 'exams' && <Exams />}
-        {tab === 'grades' && <Grades />}
+        {tab === 'courses' && <Courses go={setTab} />}
+        {tab === 'exams' && <Exams go={setTab} />}
+        {tab === 'grades' && <Grades go={setTab} />}
         {tab === 'import' && <SyllabusImport done={() => setTab('home')} />}
         {tab === 'settings' && <StudySettings />}
         <View style={{ height: 40 }} />
@@ -236,15 +237,40 @@ function parseDate(v: string, today: string): string | undefined {
   return key;
 }
 
-function Courses() {
-  const { st: s } = useStudy();
-  const { state } = useStore();
+function Courses({ go }: { go: (t: string) => void }) {
+  const { st: s, sd } = useStudy();
+  const { state, today } = useStore();
   const [edit, setEdit] = useState<Course | 'new'>();
+  const [bulk, setBulk] = useState('');
+  const sem = currentSemester(s.academic, today);
+  const addBulk = () => {
+    const rows = bulk.split(/\n|,|;/).map((l) => l.trim()).filter(Boolean);
+    for (const r of rows) {
+      const m = r.match(/^(.*?)[\s\-–]*(\d+(?:\.\d)?)\s*(?:נ["״']?ז|נק["״']?ז)?$/);
+      const name = (m ? m[1] : r).trim();
+      if (name.length < 2 || s.courses.some((c) => c.name === name)) continue;
+      sd({ type: 'upsertCourse', c: { name, credits: m ? Math.min(12, +m[2]) || 3 : 3, semester: sem?.name } });
+    }
+    setBulk('');
+  };
+  const groups = [...new Set(s.courses.map((c) => c.semester ?? ''))];
   return (
     <>
       <Row style={{ justifyContent: 'space-between' }}><T style={st.h1}>קורסים</T><Chip label="+ קורס" active color={G} onPress={() => setEdit('new')} /></Row>
-      {s.courses.length === 0 && <T style={st.muted}>אין עדיין קורסים.</T>}
-      {s.courses.map((c) => {
+      <AcademicStrip s={s} today={today} />
+      {(s.courses.length === 0 || sem) && (
+        <Card>
+          <T style={st.h2}>{sem ? `הקורסים שלי בסמסטר ${sem.name}׳` : 'הוספת קורסים'}</T>
+          <T style={st.muted}>{s.courses.length === 0 && s.academic ? 'הלו״ז האקדמי כולל את תאריכי השנה, אבל לא את רשימת הקורסים שלך. ' : ''}כתוב קורס בכל שורה, אפשר עם נק״ז בסוף. למשל: מימון התנהגותי 3</T>
+          <Field multiline placeholder={'מימון התנהגותי 3\nסטטיסטיקה ב 4'} value={bulk} onChangeText={setBulk} style={{ minHeight: 70, textAlignVertical: 'top' }} />
+          {bulk.trim().length > 0 && <Btn label="הוסף קורסים" onPress={addBulk} />}
+          <Pressable onPress={() => go('import')}><T style={{ color: G, fontWeight: '700', marginTop: 6 }}>או העלה סילבוס של קורס ›</T></Pressable>
+        </Card>
+      )}
+      {groups.map((g) => (
+        <View key={g || 'none'} style={{ gap: 10 }}>
+          {groups.length > 1 && <T style={st.label}>{g ? `סמסטר ${g}׳` : 'בלי סמסטר'}</T>}
+      {s.courses.filter((c) => (c.semester ?? '') === g).map((c) => {
         const r = readiness(c, s, state.tasks);
         return (
           <Pressable key={c.id} onPress={() => setEdit(c)}>
@@ -256,6 +282,8 @@ function Courses() {
           </Pressable>
         );
       })}
+        </View>
+      ))}
       <CourseSheet course={edit} onClose={() => setEdit(undefined)} />
     </>
   );
@@ -334,17 +362,66 @@ function CourseSheet({ course, onClose }: { course?: Course | 'new'; onClose: ()
   );
 }
 
-function Exams() {
+function Exams({ go }: { go: (t: string) => void }) {
   const { st: s, sd } = useStudy();
   const { state, today } = useStore();
   const [check, setCheck] = useState(false);
+  const [draft, setDraft] = useState<Record<string, { a: string; b: string; w: string }>>({});
   const exams = upcoming(s, today);
   const backups = s.exams.filter((e) => e.moed === 'b' && e.date >= today);
   const courseIds = [...new Set(exams.map((e) => e.courseId))];
+  const sem = currentSemester(s.academic, today);
+  const missing = s.courses.filter((c) => c.grade == null && !s.exams.some((e) => e.courseId === c.id && e.moed === 'a' && e.date >= today));
+  const outside = (k?: string) => !!k && !!sem?.examsStart && !!sem.examsEnd && (k < sem.examsStart || k > sem.examsEnd);
+  const saveRow = (cid: string) => {
+    const d = draft[cid]; if (!d) return;
+    const a = parseDate(d.a, today), b = parseDate(d.b, today);
+    const w = +d.w || 60;
+    if (a) sd({ type: 'upsertExam', e: { courseId: cid, date: a, moed: 'a', weight: w } });
+    if (b) sd({ type: 'upsertExam', e: { courseId: cid, date: b, moed: 'b', weight: w } });
+    setDraft({ ...draft, [cid]: { a: '', b: '', w: '' } });
+  };
   return (
     <>
       <T style={st.h1}>מבחנים</T>
-      {exams.length === 0 && <T style={st.muted}>אין מבחנים קרובים.</T>}
+      {sem?.examsStart && (
+        <Card>
+          <T style={st.h2}>תקופת הבחינות, סמסטר {sem.name}׳</T>
+          <T style={{ fontWeight: '700', marginTop: 2 }}>{'\u2066'}{formatDM(sem.examsStart)}{sem.examsEnd ? `–${formatDM(sem.examsEnd)}` : ''}{'\u2069'}{sem.examsStart > today ? ` · מתחילה בעוד ${daysBetween(today, sem.examsStart)} ימים` : ''}</T>
+          <T style={st.muted}>מהלו״ז האקדמי. תאריך של כל מבחן מתפרסם בלוח המבחנים של המכללה.</T>
+        </Card>
+      )}
+      {s.courses.length === 0 && (
+        <Card>
+          <T style={st.h2}>עוד אין קורסים</T>
+          <T style={st.muted}>כדי לראות מבחנים צריך קודם קורסים. אפשר להוסיף אותם בלשונית קורסים, או להעלות סילבוס או לוח מבחנים.</T>
+          <Row style={{ gap: 8, marginTop: 6 }}><Chip label="לקורסים" active color={G} onPress={() => go('courses')} /><Chip label="העלאת לוח מבחנים" onPress={() => go('import')} /></Row>
+        </Card>
+      )}
+      {missing.length > 0 && (
+        <Card>
+          <T style={st.h2}>חסר תאריך מבחן ({missing.length})</T>
+          <T style={st.muted}>הכי מהיר: להעלות את לוח המבחנים כשיתפרסם. או להזין כאן ידנית (יום/חודש).</T>
+          {missing.map((c) => {
+            const d = draft[c.id] ?? { a: '', b: '', w: '' };
+            const set = (p: Partial<typeof d>) => setDraft({ ...draft, [c.id]: { ...d, ...p } });
+            const warn = outside(parseDate(d.a, today)) || outside(parseDate(d.b, today));
+            return (
+              <View key={c.id} style={{ gap: 4, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.soft, marginTop: 6 }}>
+                <T style={{ fontWeight: '700' }}>{c.name}</T>
+                <Row style={{ gap: 6 }}>
+                  <View style={{ flex: 1 }}><Field placeholder="מועד א׳" value={d.a} onChangeText={(v) => set({ a: v })} /></View>
+                  <View style={{ flex: 1 }}><Field placeholder="מועד ב׳" value={d.b} onChangeText={(v) => set({ b: v })} /></View>
+                  <View style={{ width: 64 }}><Field placeholder="%" keyboardType="numeric" value={d.w} onChangeText={(v) => set({ w: v })} /></View>
+                </Row>
+                {warn && <T style={{ fontSize: 12, color: '#9B5B00' }}>התאריך מחוץ לתקופת הבחינות של הסמסטר. כדאי לבדוק.</T>}
+                {(d.a || d.b) && <Chip label="שמור" active color={G} onPress={() => saveRow(c.id)} />}
+              </View>
+            );
+          })}
+        </Card>
+      )}
+      {exams.length === 0 && s.courses.length > 0 && missing.length === 0 && <T style={st.muted}>אין מבחנים קרובים.</T>}
       {exams.map((e) => {
         const c = s.courses.find((x) => x.id === e.courseId);
         if (!c) return null;
@@ -388,16 +465,27 @@ function Exams() {
   );
 }
 
-function Grades() {
+function Grades({ go }: { go: (t: string) => void }) {
   const { st: s } = useStudy();
+  const { today } = useStore();
   const avg = weightedAverage(s.courses);
+  const sem = currentSemester(s.academic, today);
+  const graded = s.courses.filter((c) => c.grade != null);
   return (
     <>
       <T style={st.h1}>ציונים</T>
       <Card>
         <T style={st.muted}>ממוצע משוקלל (לפי נק״ז)</T>
         <T style={[st.big, { color: G }]}>{avg ?? '—'}</T>
+        {graded.length > 0 && <T style={st.muted}>{graded.length} קורסים עם ציון · {graded.reduce((n, c) => n + c.credits, 0)} נק״ז</T>}
+        {graded.length === 0 && sem?.examsStart && <T style={st.muted}>הציונים של סמסטר {sem.name}׳ יתחילו להגיע אחרי הבחינות, {'\u2066'}{formatDM(sem.examsStart)}{sem.examsEnd ? `–${formatDM(sem.examsEnd)}` : ''}{'\u2069'}.</T>}
       </Card>
+      {s.courses.length === 0 && (
+        <Card>
+          <T style={st.muted}>אין עדיין קורסים, אז אין ציונים להציג. הלו״ז האקדמי לא כולל ציונים: כל ציון נכנס בעמוד הקורס כשהוא מגיע.</T>
+          <Chip label="להוספת קורסים" active color={G} onPress={() => go('courses')} />
+        </Card>
+      )}
       {s.courses.map((c) => {
         const e = s.exams.find((x) => x.courseId === c.id && x.moed === 'a');
         return (

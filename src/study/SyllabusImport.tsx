@@ -8,7 +8,7 @@ import { pickFile, readFileText } from './fileText';
 import { CLAUDE_PROMPT, Imported, parseImport } from './logic';
 import { useStudy } from './store';
 import { parseSyllabus } from './syllabus';
-import { Academic, AcadDay, academicNow, looksAcademic, parseAcademic, Track } from './academic';
+import { Academic, AcadDay, academicNow, currentSemester, looksAcademic, parseAcademic, Track } from './academic';
 
 const G = '#17876A';
 type ICourse = Imported['courses'][number];
@@ -23,7 +23,7 @@ function fromDM(s: string): string {
 
 /** Syllabus import: pick a file (or paste text), the app reads it on the device, you check and save. */
 export function SyllabusImport({ done }: { done: () => void }) {
-  const { sd } = useStudy();
+  const { sd, st: study } = useStudy();
   const { dispatch, today } = useStore();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string>();
@@ -72,6 +72,7 @@ export function SyllabusImport({ done }: { done: () => void }) {
       courses: courses.filter((c) => c.name.trim()).map((c) => ({
         ...c,
         name: c.name.trim(),
+        semester: currentSemester(study.academic, today)?.name,
         exams: (c.exams ?? []).filter((e) => /^\d{4}-\d{2}-\d{2}$/.test(e.date)),
         topics: (c.topics ?? []).filter((t) => t.name.trim()).map((t, _i, all) => ({ name: t.name.trim(), weight: Math.max(1, Math.round(100 / all.length)) })),
         assignments: (c.assignments ?? []).filter((a) => a.title.trim()),
@@ -215,6 +216,7 @@ const KIND: Record<AcadDay['kind'], { l: string; bg: string; fg: string }> = {
   short: { l: 'יום מקוצר', bg: '#FFF4D6', fg: '#7A5200' },
   makeup: { l: 'השלמה', bg: '#E8EEFB', fg: '#1D4F9E' },
   exams: { l: 'בחינות', bg: '#E3F3EC', fg: '#0F5E48' },
+  mark: { l: 'אבן דרך', bg: '#EFECE5', fg: '#141418' },
 };
 const dm = (k: string) => `${k.slice(8, 10)}/${k.slice(5, 7)}`;
 const range = (d: { date: string; to?: string }) => `\u2066${dm(d.date)}${d.to && d.to !== d.date ? `–${dm(d.to)}` : ''}\u2069`;

@@ -153,9 +153,9 @@ function AcadChips({ k }: { k: string }) {
   return (
     <>
       {items.slice(0, 2).map((d, i) => (
-        <View key={i} style={[s.hol, { backgroundColor: d.kind === 'off' ? '#FDECEA' : d.kind === 'makeup' ? '#E8EEFB' : '#FFF4D6' }]}>
-          <T style={{ fontSize: 11, fontWeight: '700', color: d.kind === 'off' ? '#9B1C1C' : d.kind === 'makeup' ? '#1D4F9E' : '#7A5200' }} numberOfLines={1}>
-            {d.kind === 'off' ? `אין לימודים · ${d.label}` : d.kind === 'short' ? `לימודים עד ${d.until ?? ''}` : d.label.length > 22 ? d.label.slice(0, 22) + '…' : d.label}
+        <View key={i} style={[s.hol, { backgroundColor: d.kind === 'off' ? '#FDECEA' : d.kind === 'makeup' ? '#E8EEFB' : d.kind === 'mark' ? '#E3F3EC' : '#FFF4D6' }]}>
+          <T style={{ fontSize: 11, fontWeight: '700', color: d.kind === 'off' ? '#9B1C1C' : d.kind === 'makeup' ? '#1D4F9E' : d.kind === 'mark' ? '#0F5E48' : '#7A5200' }} numberOfLines={1}>
+            {d.kind === 'off' ? `אין לימודים · ${d.label}` : d.kind === 'mark' ? `🎓 ${d.label}` : d.kind === 'short' ? `לימודים עד ${d.until ?? ''}` : d.label.length > 22 ? d.label.slice(0, 22) + '…' : d.label}
           </T>
         </View>
       ))}

@@ -5,7 +5,7 @@
  */
 
 export type Track = 'rest' | 'special';
-export type AcadDay = { date: string; to?: string; kind: 'off' | 'short' | 'makeup' | 'exams'; label: string; until?: string; track: Track | 'all' };
+export type AcadDay = { date: string; to?: string; kind: 'off' | 'short' | 'makeup' | 'exams' | 'mark'; label: string; until?: string; track: Track | 'all' };
 export type Semester = { name: string; start: string; weeks: { n: number; start: string; end: string }[]; end: Partial<Record<Track, string>>; examsStart: Partial<Record<Track, string>> };
 export type Academic = { year?: string; special?: string; semesters: Semester[]; days: AcadDay[]; nextYear?: string; track: Track; importedAt: number };
 
@@ -185,7 +185,27 @@ export function parseAcademic(raw: string): Academic {
 /** Items of the calendar that apply to my track on a day. */
 export function academicOn(a: Academic | undefined, key: string): AcadDay[] {
   if (!a) return [];
-  return a.days.filter((d) => (d.track === 'all' || d.track === a.track) && d.kind !== 'exams' && key >= d.date && key <= (d.to ?? d.date));
+  const marks: AcadDay[] = [];
+  for (const s of a.semesters) {
+    const end = s.end[a.track] ?? s.end.rest;
+    const ex = s.examsStart[a.track] ?? s.examsStart.rest;
+    if (s.start === key) marks.push({ date: key, kind: 'mark', label: `פתיחת סמסטר ${s.name}׳`, track: 'all' });
+    if (end === key) marks.push({ date: key, kind: 'mark', label: `סיום לימודים סמסטר ${s.name}׳`, track: 'all' });
+    if (ex === key) marks.push({ date: key, kind: 'mark', label: `תחילת בחינות סמסטר ${s.name}׳`, track: 'all' });
+  }
+  if (a.nextYear === key) marks.push({ date: key, kind: 'mark', label: 'פתיחת שנת הלימודים הבאה', track: 'all' });
+  return [...marks, ...a.days.filter((d) => (d.track === 'all' || d.track === a.track) && d.kind !== 'exams' && key >= d.date && key <= (d.to ?? d.date))];
+}
+
+/** The semester that is running now, or the next one. With its dates for my track. */
+export function currentSemester(a: Academic | undefined, today: string) {
+  if (!a) return;
+  const s = a.semesters.find((x) => today <= (x.weeks[x.weeks.length - 1]?.end ?? x.start)) ?? a.semesters[a.semesters.length - 1];
+  if (!s) return;
+  const end = s.end[a.track] ?? s.end.rest;
+  const examsStart = s.examsStart[a.track] ?? s.examsStart.rest;
+  const examsEnd = s.weeks[s.weeks.length - 1]?.end;
+  return { name: s.name, start: s.start, end, examsStart, examsEnd };
 }
 
 /** Where I am in the year: semester, week, days to exams. */

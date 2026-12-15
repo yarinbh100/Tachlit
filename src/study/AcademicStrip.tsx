@@ -6,7 +6,7 @@ import { formatDM } from '../store/dates';
 import { academicNow } from './academic';
 import type { StudyState } from './types';
 
-const KIND = { off: 'אין לימודים', short: 'יום מקוצר', makeup: 'השלמה', exams: 'בחינות' } as const;
+const KIND = { off: 'אין לימודים', short: 'יום מקוצר', makeup: 'השלמה', exams: 'בחינות', mark: '' } as const;
 
 /** Where I am in the academic year, and the next special day for my track. */
 export function AcademicStrip({ s, today }: { s: StudyState; today: string }) {

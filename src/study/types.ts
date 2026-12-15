@@ -11,6 +11,8 @@ export type Course = {
   coursework?: number;
   /** Final grade once known. */
   grade?: number;
+  /** Semester name from the academic calendar (א, ב, קיץ). */
+  semester?: string;
 };
 
 export type Exam = { id: string; courseId: string; date: string; moed: 'a' | 'b'; /** Share of the final grade, %. */ weight: number };

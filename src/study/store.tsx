@@ -41,7 +41,7 @@ function reducer(s: StudyState, a: A): StudyState {
         if (!ic?.name) continue;
         let c = next.courses.find((x) => x.name.trim() === ic.name.trim());
         if (!c) {
-          c = { id: uid(), name: ic.name.trim(), credits: ic.credits ?? 3, target: 85, difficulty: 3, color: COURSE_COLORS[next.courses.length % COURSE_COLORS.length] };
+          c = { id: uid(), name: ic.name.trim(), semester: (ic as any).semester, credits: ic.credits ?? 3, target: 85, difficulty: 3, color: COURSE_COLORS[next.courses.length % COURSE_COLORS.length] };
           next = { ...next, courses: [...next.courses, c] };
         } else if (ic.credits) {
           const id = c.id;
