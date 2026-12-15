@@ -7,6 +7,7 @@ import { Invest } from './Invest';
 import { FixedList, TxList } from './Lists';
 import { Challenge, Gifts, JuiceLab, MoneySettings, WhatIf } from './More';
 import { st } from './ui';
+import { UnderlineTabs } from '../components/UnderlineTabs';
 
 const TABS = [
   { k: 'home', l: 'בית' }, { k: 'tx', l: 'תנועות' }, { k: 'fixed', l: 'קבועות' }, { k: 'analysis', l: 'ניתוח' }, { k: 'invest', l: 'השקעות' },
@@ -17,9 +18,7 @@ export function MoneyScreen() {
   const [tab, setTab] = useState('home');
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0, transform: [{ scaleX: -1 }] }} contentContainerStyle={{ gap: 6, paddingHorizontal: 10, paddingVertical: 8, alignItems: 'center' }}>
-        {TABS.map((t) => <View key={t.k} style={{ transform: [{ scaleX: -1 }] }}><Chip label={t.l} active={tab === t.k} color="#0e7c66" onPress={() => setTab(t.k)} /></View>)}
-      </ScrollView>
+      <UnderlineTabs tabs={TABS} value={tab} onChange={setTab} color="#0e7c66" />
       <ScrollView contentContainerStyle={st.page} keyboardShouldPersistTaps="handled">
         {tab === 'home' && <MoneyHome go={setTab} />}
         {tab === 'tx' && <TxList />}
