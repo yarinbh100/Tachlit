@@ -1,5 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { I18nManager, ScrollView, Platform, Pressable, SafeAreaView, StyleSheet, View } from 'react-native';
 import { T } from './src/components/ui';
 import { Splash } from './src/components/Splash';
@@ -19,7 +19,9 @@ import { StudyProvider } from './src/study/store';
 import { HealthProvider } from './src/health/store';
 import { HealthScreen } from './src/health/HealthScreen';
 import { StudyScreen } from './src/study/StudyScreen';
-import { CloudProvider } from './src/cloud/cloud';
+import { CloudProvider, useCloud } from './src/cloud/cloud';
+import { Welcome } from './src/cloud/Welcome';
+import AsyncStorage from './src/platform/secure';
 import { PushScheduler, registerSW } from './src/notify/push';
 import { LockGate } from './src/platform/Lock';
 import { InboxScreen } from './src/screens/Planner';
@@ -57,15 +59,26 @@ const MORE: { key: Tab; label: string; desc: string }[] = [
   { key: 'settings', label: 'הגדרות', desc: 'מה מופיע, גיבוי ונעילה' },
 ];
 
+const WELCOME_KEY = 'tachlit/welcome/done';
+
 function Shell() {
   const { ready, state } = useStore();
   const [tab, setTab] = useState<Tab>('today');
   const [summary, setSummary] = useState(false);
   const [intro, setIntro] = useState(true);
+  const cloud = useCloud();
+  // Landing/sign-in shows until the person signs in or picks "continue without an account".
+  const [welcome, setWelcome] = useState<'wait' | 'show' | 'done'>('wait');
+  useEffect(() => { AsyncStorage.getItem(WELCOME_KEY).then((v) => setWelcome(v ? 'done' : 'show')).catch(() => setWelcome('show')); }, []);
+  const [authWaitOver, setAuthWaitOver] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setAuthWaitOver(true), 2500); return () => clearTimeout(t); }, []);
+  const finishWelcome = () => { AsyncStorage.setItem(WELCOME_KEY, '1').catch(() => {}); setWelcome('done'); };
   const captured = useLinkCapture();
   const [planSignal, setPlanSignal] = useState(0);
   if (intro) return <Splash onDone={() => setIntro(false)} />;
   if (!ready) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
+  if (welcome === 'wait' || (welcome === 'show' && !cloud.authReady && !authWaitOver)) return <View style={{ flex: 1, backgroundColor: '#fff' }} />;
+  if (welcome === 'show' && !cloud.session) return <Welcome onDone={finishWelcome} />;
   if (!state.onboarded && state.tasks.length === 0) return <View style={{ flex: 1 }}><KeepWarning /><Onboarding /></View>;
   const f = state.settings.features;
   const tabs = TABS.filter((t) => (t.key !== 'money' || f.money) && (t.key !== 'projects' || f.projects) && (t.key !== 'people' || f.people) && (t.key !== 'habits' || f.habits) && (t.key !== 'study' || f.study) && (t.key !== 'health' || f.health !== false));

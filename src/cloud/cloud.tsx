@@ -30,6 +30,10 @@ type Ctx = {
   signIn: (email: string, password: string) => Promise<string | undefined>;
   signUp: (email: string, password: string) => Promise<string | undefined>;
   signOut: () => Promise<void>;
+  /** Sends a password reset link to the email. */
+  resetPassword: (email: string) => Promise<string | undefined>;
+  /** True once the saved session (or its absence) is known. */
+  authReady: boolean;
   syncNow: () => Promise<void>;
   /** True when signed in but this device has no encryption key yet (asks for the password once). */
   needsKey: boolean;
@@ -59,6 +63,7 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
   const client = useRef<SupabaseClient | null>(null);
   const ek = useRef<string | null>(null);
   const [hasKey, setHasKey] = useState(false);
+  const [authReady, setAuthReady] = useState(false);
   useEffect(() => { AsyncStorage.getItem(EK).then((k) => { ek.current = k; setHasKey(!!k); }); }, []);
   const saveKey = async (password: string, email: string) => {
     if (!hasCrypto()) return;
@@ -92,7 +97,7 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
     if (!config) { client.current = null; setSession(null); setStatus('off'); return; }
     const c = createClient(config.url, config.anonKey, { auth: { storage: AsyncStorage as any, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
     client.current = c;
-    c.auth.getSession().then(({ data }) => { setSession(data.session); setStatus(data.session ? 'synced' : 'signed-out'); });
+    c.auth.getSession().then(({ data }) => { setSession(data.session); setStatus(data.session ? 'synced' : 'signed-out'); setAuthReady(true); }).catch(() => setAuthReady(true));
     const { data: sub } = c.auth.onAuthStateChange((_e, s) => { setSession(s); setStatus(s ? 'synced' : 'signed-out'); });
     return () => sub.subscription.unsubscribe();
   }, [config]);
@@ -175,6 +180,11 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
       await saveKey(password, email);
       if (!r?.data.session) return 'נשלח מייל אישור. אחרי האישור, התחבר.';
     },
+    resetPassword: async (email) => {
+      const r = await client.current?.auth.resetPasswordForEmail(email);
+      return r?.error?.message;
+    },
+    authReady,
     signOut: async () => { await client.current?.auth.signOut(); ek.current = null; setHasKey(false); await AsyncStorage.removeItem(EK); },
     needsKey: !!session && !hasKey,
     unlock: async (password) => {
@@ -192,7 +202,7 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
       if (e) throw new Error(e.message);
       return data;
     },
-  }), [config, session, status, error, lastSync, pull, hasKey]);
+  }), [config, session, status, error, lastSync, pull, hasKey, authReady]);
 
   return <CloudCtx.Provider value={value}>{children}</CloudCtx.Provider>;
 }
