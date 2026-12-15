@@ -68,9 +68,7 @@ export function HabitsScreen() {
               <View style={{ flex: 1, gap: 2 }}>
                 <T style={{ fontSize: 16, fontWeight: '800' }}>{h.name}</T>
                 <T style={{ fontSize: 12, color: colors.muted }}>
-                  {h.perWeek ? `${habitWeek(h, today)}/${h.perWeek} השבוע · ` : ''}
-                  {h.target > 1 ? `יעד ${h.target}${h.unit ? ` ${h.unit}` : ''} ביום · ` : ''}
-                  {h.remindAt !== undefined ? `תזכורת ${String(h.remindAt).padStart(2, '0')}:00 · ` : ''}
+                  {[h.perWeek ? `${habitWeek(h, today)}/${h.perWeek} השבוע` : '', h.target > 1 ? `יעד ${h.target}${h.unit ? ` ${h.unit}` : ''} ביום` : '', h.remindAt !== undefined ? `תזכורת ${String(h.remindAt).padStart(2, '0')}:00` : ''].filter(Boolean).join(' · ')}
                 </T>
               </View>
               <View style={{ alignItems: 'center' }}>

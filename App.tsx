@@ -4,6 +4,7 @@ import { I18nManager, Platform, Pressable, SafeAreaView, StyleSheet, View } from
 import { T } from './src/components/ui';
 import { Splash } from './src/components/Splash';
 import { TabIcon } from './src/components/Icons';
+import { RenewalsScreen, SearchScreen } from './src/screens/Centers';
 import { HabitsScreen } from './src/screens/HabitsScreen';
 import { SettingsScreen } from './src/screens/MoreScreens';
 import { PeopleScreen } from './src/screens/PeopleScreen';
@@ -20,7 +21,7 @@ import { HealthScreen } from './src/health/HealthScreen';
 import { StudyScreen } from './src/study/StudyScreen';
 import { CloudProvider } from './src/cloud/cloud';
 import { StoreProvider, useStore } from './src/store/store';
-import { colors } from './src/theme';
+import { colors, shadow } from './src/theme';
 
 // Layout is mirrored by hand (row-reverse, right-aligned text), so the system RTL flip must stay off
 // to look the same on every device and on the web.
@@ -29,7 +30,7 @@ if (Platform.OS !== 'web') {
   I18nManager.forceRTL(false);
 }
 
-type Tab = 'today' | 'calendar' | 'study' | 'habits' | 'people' | 'money' | 'health' | 'projects' | 'settings' | 'more';
+type Tab = 'today' | 'calendar' | 'study' | 'habits' | 'people' | 'money' | 'health' | 'projects' | 'settings' | 'more' | 'renewals' | 'search';
 const TABS: { key: Tab; label: string }[] = [
   { key: 'today', label: 'היום' },
   { key: 'calendar', label: 'יומן' },
@@ -43,6 +44,8 @@ const TABS: { key: Tab; label: string }[] = [
 const MORE: { key: Tab; label: string; desc: string }[] = [
   { key: 'people', label: 'אנשים', desc: 'פרופילים, סגירת לולאה וקשר' },
   { key: 'projects', label: 'פרויקטים', desc: 'מעקב עם רמזור' },
+  { key: 'renewals', label: 'מרכז תוקף', desc: 'רישיונות, ביטוחים, טסט ודרכון' },
+  { key: 'search', label: 'חיפוש בהיסטוריה', desc: '"מתי עשיתי ספירת מלאי לאחרונה?"' },
   { key: 'settings', label: 'הגדרות', desc: 'ערכות, פיצ׳רים וענן' },
 ];
 
@@ -56,7 +59,7 @@ function Shell() {
   if (!state.onboarded && state.tasks.length === 0) return <Onboarding />;
   const f = state.settings.features;
   const tabs = TABS.filter((t) => (t.key !== 'money' || f.money) && (t.key !== 'projects' || f.projects) && (t.key !== 'people' || f.people) && (t.key !== 'habits' || f.habits) && (t.key !== 'study' || f.study) && (t.key !== 'health' || f.health !== false));
-  const more = MORE.filter((t) => (t.key !== 'projects' || f.projects) && (t.key !== 'people' || f.people));
+  const more = MORE.filter((t) => (t.key !== 'projects' || f.projects) && (t.key !== 'people' || f.people) && (t.key !== 'renewals' || f.renewals !== false));
   const inMore = more.some((m) => m.key === tab) || tab === 'more';
   return (
     <View style={{ flex: 1 }}>
@@ -70,11 +73,13 @@ function Shell() {
         {tab === 'money' && <MoneyScreen />}
         {tab === 'study' && <StudyScreen />}
         {tab === 'health' && <HealthScreen />}
+        {tab === 'renewals' && <RenewalsScreen />}
+        {tab === 'search' && <SearchScreen />}
         {tab === 'more' && (
           <View style={{ padding: 16, gap: 10, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
             <T style={{ fontSize: 26, fontWeight: '800' }}>עוד</T>
             {more.map((m) => (
-              <Pressable key={m.key} onPress={() => setTab(m.key)} style={{ backgroundColor: '#fff', borderRadius: 16, padding: 14, gap: 2 }}>
+              <Pressable key={m.key} onPress={() => setTab(m.key)} style={{ backgroundColor: '#fff', borderRadius: 18, padding: 16, gap: 2, ...shadow }} accessibilityRole="button">
                 <T style={{ fontWeight: '800', fontSize: 16 }}>{m.label}</T>
                 <T style={{ fontSize: 12, color: colors.muted }}>{m.desc}</T>
               </Pressable>

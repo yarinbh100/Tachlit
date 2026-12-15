@@ -187,7 +187,7 @@ function ShiftsSheet({ visible, onClose }: { visible: boolean; onClose: () => vo
         })}
       </View>
       <Row style={{ gap: 6, flexWrap: 'wrap' }}>
-        {presets.map((p) => <Btn key={p.name} label={`${p.name} ${hm(p.start, 0)}–${hm(p.end, 0)}`} onPress={() => apply(p)} style={{ paddingHorizontal: 12 }} />)}
+        {presets.map((p) => <Btn key={p.name} label={`${p.name} \u2066${hm(p.start, 0)}–${hm(p.end, 0)}\u2069`} onPress={() => apply(p)} style={{ paddingHorizontal: 12 }} />)}
         <Btn dark={false} label="חופש" onPress={() => apply()} style={{ paddingHorizontal: 12 }} />
       </Row>
     </Sheet>

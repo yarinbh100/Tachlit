@@ -9,7 +9,7 @@ import { addDays, formatDM } from '../store/dates';
 import { projectHealth, sortTasks } from '../store/logic';
 import { useStore } from '../store/store';
 import type { Project, Task } from '../store/types';
-import { colors } from '../theme';
+import { colors, shadow } from '../theme';
 
 const LIGHT = { green: '#27ae60', yellow: '#E0A82E', red: '#c0392b' };
 const PALETTE = ['#d4a017', '#2F6FDB', '#41315c', '#5b6b7a', '#1E9C7A', '#E07A2E', '#7A55C8', '#c0392b'];
@@ -124,7 +124,7 @@ const s = StyleSheet.create({
   h1: { fontSize: 26, fontWeight: '800' },
   pill: { borderRadius: 999, paddingHorizontal: 7, paddingVertical: 3 },
   pillT: { fontSize: 10, fontWeight: '600' },
-  row: { backgroundColor: '#fff', borderRadius: 14, padding: 12, gap: 6, borderRightWidth: 5 },
+  row: { backgroundColor: '#fff', borderRadius: 16, padding: 14, gap: 6, borderRightWidth: 5, ...shadow },
   light: { width: 10, height: 10, borderRadius: 5, shadowOpacity: 0.5, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },
   track: { height: 6, borderRadius: 3, backgroundColor: '#eee', overflow: 'hidden', flexDirection: 'row-reverse' },
   input: { backgroundColor: '#fff', borderRadius: 12, padding: 12, fontSize: 16, textAlign: 'right', writingDirection: 'rtl', borderWidth: 1, borderColor: colors.line },

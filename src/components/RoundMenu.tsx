@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Linking, Modal, Pressable, StyleSheet, View } from 'react-native';
+import type { Person } from '../store/types';
 import { useStore } from '../store/store';
 import type { Task } from '../store/types';
 import { colors, Priority, worlds } from '../theme';
@@ -14,7 +15,7 @@ type Item = { key: string; label: string; icon: string; color?: string; onPress:
 export function RoundMenu({ task, onClose, onEdit, onPickDate, onBreakdown, onWaiting }: {
   task?: Task; onClose: () => void; onEdit: () => void; onPickDate: () => void; onBreakdown?: () => void; onWaiting?: () => void;
 }) {
-  const { tomorrow, dispatch } = useStore();
+  const { state, today, tomorrow, dispatch } = useStore();
   const open = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (task) {
@@ -29,6 +30,12 @@ export function RoundMenu({ task, onClose, onEdit, onPickDate, onBreakdown, onWa
     { key: 'date', label: 'תאריך', icon: '📅', onPress: onPickDate },
     { key: 'edit', label: 'עריכה', icon: '✎', onPress: onEdit },
     { key: 'pri', label: ['נמוך', 'גבוה', 'גבוה מאוד'][nextPri], icon: ['·', '!', '!!'][nextPri], color: nextPri === 2 ? '#E5484D' : nextPri === 1 ? '#E8A33B' : undefined, onPress: () => { dispatch({ type: 'updateTask', id: task.id, patch: { priority: nextPri } }); onClose(); } },
+    ...(waFor(state.people.find((p) => p.id === task.personId)) ? [{ key: 'wa', label: 'וואטסאפ', icon: '💬', color: '#25A35A', onPress: () => {
+      const p = state.people.find((x) => x.id === task.personId)!;
+      Linking.openURL(waFor(p, `היי ${p.name}, לגבי "${task.title}"`)!);
+      dispatch({ type: 'touchPerson', id: p.id, date: today });
+      onClose();
+    } }] : []),
     ...(onWaiting ? [{ key: 'wait', label: 'ממתין ל...', icon: '⏳', onPress: onWaiting }] : []),
     ...(onBreakdown ? [{ key: 'ai', label: 'פרק (AI)', icon: '✦', onPress: onBreakdown }] : []),
     { key: 'del', label: 'מחק', icon: '✕', color: '#E5484D', onPress: () => { dispatch({ type: 'deleteTask', id: task.id }); onClose(); } },
@@ -69,3 +76,11 @@ const s = StyleSheet.create({
   btn: { width: 54, height: 54, borderRadius: 27, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   label: { color: '#fff', fontSize: 11, fontWeight: '700', textAlign: 'center', marginTop: 4 },
 });
+
+/** wa.me link for an Israeli or international number, with an optional ready text. */
+export function waFor(p?: Person, text?: string): string | undefined {
+  const phone = p?.phone?.replace(/[^\d+]/g, '');
+  if (!phone) return undefined;
+  const n = phone.startsWith('0') ? '972' + phone.slice(1) : phone.replace('+', '');
+  return `https://wa.me/${n}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+}

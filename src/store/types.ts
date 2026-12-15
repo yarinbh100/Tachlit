@@ -95,6 +95,8 @@ export type Person = {
   /** Stay-in-touch cadence in days (contact as a habit). */
   contactEvery?: number;
   lastContact?: string;
+  /** Days we were in touch (for the contact strip). */
+  contacts?: string[];
   createdAt: number;
 };
 

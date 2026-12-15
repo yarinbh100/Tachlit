@@ -6,7 +6,7 @@ import { Btn, Chip, Row, T } from '../components/ui';
 import { addDays, formatDM, fromKey } from '../store/dates';
 import { useStore } from '../store/store';
 import type { Person, PersonKind } from '../store/types';
-import { colors, worlds } from '../theme';
+import { colors, shadow, worlds } from '../theme';
 
 const KINDS: Record<PersonKind, { label: string; fields: string[] }> = {
   employee: { label: 'עובד', fields: ['תפקיד בחנות', 'ימי משמרת', 'תאריך תחילת עבודה', 'יום הולדת'] },
@@ -16,6 +16,33 @@ const KINDS: Record<PersonKind, { label: string; fields: string[] }> = {
   friend: { label: 'חבר', fields: ['איך הכרנו', 'יום הולדת'] },
   other: { label: 'אחר', fields: [] },
 };
+
+const KIND_COLOR: Record<PersonKind, string> = { employee: '#2F6FDB', supplier: '#E8743B', client: '#1E9C7A', family: '#D9485F', friend: '#7A55C8', other: '#86838C' };
+
+/** Contact strip: 12 weeks, a cell per week, darker = more contact that week. */
+export function ContactStrip({ p, today, h = 8 }: { p: Person; today: string; h?: number }) {
+  const weeks = Array.from({ length: 12 }, (_, i) => {
+    const end = addDays(today, -7 * (11 - i));
+    const startK = addDays(end, -6);
+    return (p.contacts ?? []).filter((d) => d >= startK && d <= end).length + ((p.contacts ?? []).length === 0 && p.lastContact && p.lastContact >= startK && p.lastContact <= end ? 1 : 0);
+  });
+  return (
+    <View style={{ flexDirection: 'row-reverse', gap: 2 }} accessibilityLabel="פס קשר ב-12 השבועות האחרונים">
+      {weeks.reverse().map((n, i) => <View key={i} style={{ flex: 1, height: h, borderRadius: 2, backgroundColor: '#E8743B', opacity: n ? Math.min(1, 0.35 + n * 0.3) : 0.1 }} />)}
+    </View>
+  );
+}
+
+/** Days until the next birthday from a DD/MM field. */
+export function birthdayIn(p: Person, today: string): number | undefined {
+  const b = p.fields?.['יום הולדת'];
+  const m = b?.match(/(\d{1,2})[/.](\d{1,2})/);
+  if (!m) return undefined;
+  const t = fromKey(today);
+  let next = new Date(t.getFullYear(), Number(m[2]) - 1, Number(m[1]));
+  if (next < t) next = new Date(t.getFullYear() + 1, Number(m[2]) - 1, Number(m[1]));
+  return Math.round((next.getTime() - t.getTime()) / 864e5);
+}
 
 const daysSince = (from: string | undefined, today: string) => (from ? Math.round((fromKey(today).getTime() - fromKey(from).getTime()) / 864e5) : undefined);
 
@@ -48,10 +75,11 @@ export function PeopleScreen() {
         return (
           <Pressable key={p.id} onPress={() => setOpen(p.id)} style={s.card}>
             <Row style={{ gap: 10 }}>
-              <View style={s.avatar}><T style={{ fontWeight: '800', textAlign: 'center' }}>{p.name.slice(0, 1)}</T></View>
-              <View style={{ flex: 1 }}>
-                <T style={{ fontWeight: '700', fontSize: 15 }}>{p.name}</T>
+              <View style={[s.avatar, { backgroundColor: KIND_COLOR[p.kind ?? 'other'] }]}><T style={{ fontWeight: '800', textAlign: 'center', color: '#fff' }}>{p.name.slice(0, 1)}</T></View>
+              <View style={{ flex: 1, gap: 4 }}>
+                <T style={{ fontWeight: '700', fontSize: 15 }}>{p.name}{(birthdayIn(p, today) ?? 99) <= 7 ? '  🎂' : ''}</T>
                 <T style={{ fontSize: 12, color: colors.muted }}>{[p.kind ? KINDS[p.kind].label : '', p.role ?? '', p.lastContact ? `קשר אחרון ${formatDM(p.lastContact)}` : ''].filter(Boolean).join(' · ')}</T>
+                <ContactStrip p={p} today={today} h={5} />
               </View>
               <View style={{ alignItems: 'flex-start' }}>
                 {tasks.length > 0 && <T style={{ fontSize: 12 }}>{tasks.length} פתוחות</T>}
@@ -92,6 +120,14 @@ function Profile({ id, onClose }: { id: string; onClose: () => void }) {
     <>
       <Sheet visible={!edit && !newTask} onClose={onClose} title={p.name}>
         <T style={{ color: colors.muted, marginTop: -6 }}>{[p.kind ? KINDS[p.kind].label : '', p.role].filter(Boolean).join(' · ')}</T>
+        <View style={[s.tile, { borderTopColor: '#E8743B' }]}>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <T style={s.tileH}>פס קשר · 12 שבועות</T>
+            <T style={s.small}>{since === undefined ? 'עוד לא תועד קשר' : since === 0 ? 'דיברתם היום' : `לפני ${since} ימים`}</T>
+          </Row>
+          <ContactStrip p={p} today={today} />
+          {birthdayIn(p, today) !== undefined && <T style={[s.small, { marginTop: 4 }]}>🎂 {birthdayIn(p, today) === 0 ? 'יום הולדת היום!' : `יום הולדת בעוד ${birthdayIn(p, today)} ימים`}</T>}
+        </View>
         <View style={s.grid}>
           <View style={[s.tile, { flex: 1.3, borderTopColor: '#15151a' }]}>
             <T style={s.tileH}>שיחה אחת, כל הפתוחים</T>
@@ -175,12 +211,12 @@ function PersonEditor({ visible, person, onClose }: { visible: boolean; person?:
 const s = StyleSheet.create({
   page: { padding: 16, gap: 10, maxWidth: 560, width: '100%', alignSelf: 'center' },
   h1: { fontSize: 26, fontWeight: '800' },
-  card: { backgroundColor: '#fff', borderRadius: 14, padding: 12 },
+  card: { backgroundColor: '#fff', borderRadius: 16, padding: 12, ...shadow },
   avatar: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#efeae0', alignItems: 'center', justifyContent: 'center' },
   due: { backgroundColor: '#15151a', borderRadius: 16, padding: 12, gap: 8 },
   dueChip: { backgroundColor: '#fff', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
   grid: { flexDirection: 'row-reverse', gap: 8, alignItems: 'stretch' },
-  tile: { backgroundColor: '#fff', borderRadius: 14, padding: 10, borderTopWidth: 4, gap: 3 },
+  tile: { backgroundColor: '#fff', borderRadius: 16, padding: 12, borderTopWidth: 4, gap: 4, ...shadow },
   tileH: { fontWeight: '800', fontSize: 13 },
   small: { fontSize: 12, color: '#3a3a40' },
   input: { backgroundColor: '#fff', borderRadius: 12, padding: 12, fontSize: 16, textAlign: 'right', writingDirection: 'rtl', borderWidth: 1, borderColor: colors.line },

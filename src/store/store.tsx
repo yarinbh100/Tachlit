@@ -191,7 +191,7 @@ function reducer(state: State, a: Action): State {
     case 'deletePerson':
       return { ...state, people: state.people.filter((p) => p.id !== a.id), tasks: state.tasks.map((t) => (t.personId === a.id ? { ...t, personId: undefined } : t)) };
     case 'touchPerson':
-      return { ...state, people: state.people.map((p) => (p.id === a.id ? { ...p, lastContact: a.date } : p)) };
+      return { ...state, people: state.people.map((p) => (p.id === a.id ? { ...p, lastContact: a.date, contacts: Array.from(new Set([...(p.contacts ?? []), a.date])).slice(-120) } : p)) };
     case 'saveSummary':
       return { ...state, summaries: [...state.summaries.filter((x) => x.date !== a.s.date), a.s] };
     case 'applyPreset':

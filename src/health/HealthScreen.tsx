@@ -4,7 +4,7 @@ import { Btn, Chip, Row, T } from '../components/ui';
 import { Bar, Card, Field, Gauge, st } from '../money/ui';
 import { addDays, formatDM, fromKey, hebrewDayLetters, weekOf } from '../store/dates';
 import { useStore } from '../store/store';
-import { colors } from '../theme';
+import { colors, shadow } from '../theme';
 import { checkupDue, daysLeft, sleepHours, useHealth, weekStreak, weekWorkouts } from './store';
 
 const C = { meds: '#1E9C7A', work: '#E07A2E', sleep: '#4A5BC4', appt: '#D9485F', treat: '#7A55C8', check: '#E0A82E' };
@@ -44,7 +44,7 @@ export function HealthScreen() {
 
 function Tile({ title, color, onPress, children }: { title: string; color: string; onPress: () => void; children: React.ReactNode }) {
   return (
-    <Pressable onPress={onPress} style={{ flex: 1, backgroundColor: '#fff', borderRadius: 16, padding: 12, gap: 6, minHeight: 112 }}>
+    <Pressable onPress={onPress} style={{ flex: 1, backgroundColor: '#fff', borderRadius: 18, padding: 12, gap: 6, minHeight: 112 , ...shadow }}>
       <Row style={{ justifyContent: 'space-between' }}><T style={{ fontWeight: '800', color }}>{title}</T><T style={{ color: '#bbb', fontSize: 16 }}>‹</T></Row>
       {children}
     </Pressable>

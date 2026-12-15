@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
-import { Btn, Row, T } from '../components/ui';
+import { Chip, Btn, Row, T } from '../components/ui';
 import { useStore } from '../store/store';
 import { colors } from '../theme';
+import { CheckCircle } from '../components/CheckCircle';
+import { RELIGIONS } from '../store/holidays';
+import { ROLES } from './MoreScreens';
 
 type Preset = 'simple' | 'balanced' | 'all';
 const SOURCES = [
@@ -28,6 +31,9 @@ export function Onboarding() {
   const rec: Preset = n <= 1 ? 'simple' : n <= 4 ? 'balanced' : 'all';
   const [preset, setPreset] = useState<Preset>();
   const chosen = preset ?? rec;
+  const [roles, setRoles] = useState<string[]>(['manager']);
+  const [rel, setRel] = useState<string[]>(['jewish']);
+  const tg = (l: string[], k: string) => (l.includes(k) ? l.filter((x) => x !== k) : [...l, k]);
   return (
     <ScrollView contentContainerStyle={s.page}>
       <Row style={{ gap: 6, justifyContent: 'center' }}>{[0, 1, 2].map((i) => <View key={i} style={[s.dot, i === step && { backgroundColor: colors.ink, width: 22 }]} />)}</Row>
@@ -59,16 +65,24 @@ export function Onboarding() {
               <T style={s.note}>{p.desc}</T>
             </Pressable>
           ))}
+          <T style={{ fontWeight: '800', marginTop: 6 }}>מה אתה? (לטיפים מותאמים)</T>
+          <Row style={{ gap: 6, flexWrap: 'wrap' }}>
+            {ROLES.map((r) => <Chip key={r.key} label={r.label} active={roles.includes(r.key)} onPress={() => setRoles(tg(roles, r.key))} />)}
+          </Row>
+          <T style={{ fontWeight: '800', marginTop: 6 }}>אילו חגים להציג ביומן?</T>
+          <Row style={{ gap: 6, flexWrap: 'wrap' }}>
+            {RELIGIONS.map((r) => <Chip key={r.key} label={r.label} active={rel.includes(r.key)} onPress={() => setRel(tg(rel, r.key))} />)}
+          </Row>
           <Btn label="המשך" onPress={() => setStep(2)} />
           <Btn dark={false} label="חזרה" onPress={() => setStep(0)} />
         </>
       )}
       {step === 2 && (
         <View style={{ alignItems: 'center', gap: 14, paddingTop: 60 }}>
-          <View style={s.check}><T style={{ color: '#fff', fontSize: 40, textAlign: 'center' }}>✓</T></View>
+          <CheckCircle done priority={2} onPress={() => {}} size={92} />
           <T style={[s.h1, { textAlign: 'center' }]}>Tachlit שלך מוכן</T>
           <T style={[s.sub, { textAlign: 'center' }]}>לא רק לעשות, אלא לדעת בשביל מה.</T>
-          <Btn label="יאללה" style={{ alignSelf: 'stretch' }} onPress={() => dispatch({ type: 'finishOnboarding', preset: chosen, sources: src })} />
+          <Btn label="יאללה" style={{ alignSelf: 'stretch' }} onPress={() => { dispatch({ type: 'finishOnboarding', preset: chosen, sources: src }); dispatch({ type: 'patchSettings', patch: { roles, holidays: rel } }); }} />
         </View>
       )}
     </ScrollView>

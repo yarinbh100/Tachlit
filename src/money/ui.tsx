@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, TextInput, TextInputProps, View, ViewStyle } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { T } from '../components/ui';
-import { colors } from '../theme';
+import { colors, shadow } from '../theme';
 
 export const M = '#0e7c66';
 export const RED = '#c0392b';
@@ -53,7 +53,7 @@ export const st = StyleSheet.create({
   h2: { fontSize: 15, fontWeight: '800' },
   big: { fontSize: 28, fontWeight: '800' },
   muted: { fontSize: 12, color: colors.muted },
-  card: { backgroundColor: '#fff', borderRadius: 16, padding: 12, gap: 4 },
+  card: { backgroundColor: '#fff', borderRadius: 18, padding: 14, gap: 4, ...shadow },
   input: { backgroundColor: '#fff', borderRadius: 12, padding: 12, fontSize: 16, textAlign: 'right', writingDirection: 'rtl', borderWidth: 1, borderColor: colors.line },
   label: { fontSize: 12, fontWeight: '700', color: '#55525a', marginTop: 4 },
 });

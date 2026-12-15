@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { HeatStrip } from '../components/HeatStrip';
 import { Ring } from '../components/Ring';
 import { Sheet } from '../components/Sheet';
 import { DatePicker, TaskEditor } from '../components/TaskSheets';
-import { RoundMenu } from '../components/RoundMenu';
+import { RoundMenu, waFor } from '../components/RoundMenu';
 import { holidaysOn } from '../store/holidays';
+import { TipCard } from './Centers';
 import { MicIcon, QuickAdd } from '../components/QuickAdd';
 import { DayHeader, rainSoon, useWeather } from '../components/DayHeader';
 import { TaskRow } from '../components/TaskRow';
@@ -30,6 +31,7 @@ export function TodayScreen({ onOpenHabits, onSummary }: { onOpenHabits: () => v
   const [dump, setDump] = useState(false);
   const [short, setShort] = useState(false);
   const [breakTask, setBreakTask] = useState<Task>();
+  const [loopTask, setLoopTask] = useState<Task>();
   const { st: study } = useStudy();
   const [showAll, setShowAll] = useState(false);
   const weather = useWeather();
@@ -78,7 +80,14 @@ export function TodayScreen({ onOpenHabits, onSummary }: { onOpenHabits: () => v
   const rowProps = (t: Task) => ({
     task: t,
     personName: personName(t),
-    onToggle: () => dispatch({ type: 'toggleTask', id: t.id }),
+    onToggle: () => {
+      dispatch({ type: 'toggleTask', id: t.id });
+      // Close the loop: a done task with a person offers a quick update message.
+      if (!t.done && t.personId && state.people.find((p) => p.id === t.personId)?.phone) {
+        setLoopTask(t);
+        setTimeout(() => setLoopTask((x) => (x?.id === t.id ? undefined : x)), 7000);
+      }
+    },
     onTomorrow: () => dispatch({ type: 'moveTask', id: t.id, date: t.date >= tomorrow ? addOne(t.date) : tomorrow }),
     onPickDate: () => setDateTask(t),
     onEdit: () => setEditor({ open: true, task: t }),
@@ -262,9 +271,22 @@ export function TodayScreen({ onOpenHabits, onSummary }: { onOpenHabits: () => v
             )}
           </Row>
         )}
+        {f.tips !== false && isToday && <TipCard />}
         <View style={{ height: 96 }} />
       </ScrollView>
 
+      {loopTask && (() => {
+        const p = state.people.find((x) => x.id === loopTask.personId);
+        const url = waFor(p, `היי ${p?.name}, עדכון: ${loopTask.title} ✓`);
+        return p && url ? (
+          <View style={s.toast}>
+            <T style={{ color: '#fff', flex: 1, fontSize: 13 }} numberOfLines={2}>לעדכן את {p.name} שזה בוצע?</T>
+            <Pressable onPress={() => { Linking.openURL(url); dispatch({ type: 'touchPerson', id: p.id, date: today }); setLoopTask(undefined); }} style={s.toastBtn}>
+              <T style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>💬 שלח</T>
+            </Pressable>
+          </View>
+        ) : null;
+      })()}
       {/* "Next" bar: the next event when it is close, else the next task */}
       <View style={s.nextBar}>
         <Pressable style={{ flex: 1 }} onPress={() => next && !(nextEvent && evIn <= 90) && setEditor({ open: true, task: next })}>
@@ -333,6 +355,8 @@ const s = StyleSheet.create({
   add: { fontSize: 13, fontWeight: '700', color: '#55525a', paddingVertical: 6 },
   examBar: { backgroundColor: '#fdecea', borderRadius: 14, padding: 10, gap: 2 },
   rain: { backgroundColor: '#E8F0FD', borderRadius: 14, padding: 10, gap: 2 },
+  toast: { position: 'absolute', bottom: 82, left: 12, right: 12, maxWidth: 536, marginHorizontal: 'auto', backgroundColor: '#1F8A53', borderRadius: 16, padding: 12, flexDirection: 'row-reverse', alignItems: 'center', gap: 10, ...shadow },
+  toastBtn: { backgroundColor: 'rgba(255,255,255,.2)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   note: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 9, gap: 2 },
   action: { backgroundColor: '#fff', borderRadius: 16, padding: 12, gap: 2, ...shadow },
   evChip: { backgroundColor: '#41315c', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },

@@ -6,7 +6,7 @@ import { Btn, Chip, Row, T } from '../components/ui';
 import { Bar, Card, Field, Gauge, st } from '../money/ui';
 import { dayKey, formatDM } from '../store/dates';
 import { useStore } from '../store/store';
-import { colors } from '../theme';
+import { colors, shadow } from '../theme';
 import {
   blockMinutes, briefing, CLAUDE_PROMPT, daysBetween, examModeOn, GRN, hoursNeeded, parseImport, peakHours, planWeek,
   readiness, readyColor, requiredExam, upcoming, weakTopics, weightedAverage,
@@ -123,7 +123,7 @@ function Home({ go }: { go: (t: string) => void }) {
       <Row style={{ gap: 6 }}><T style={{ color: G, fontWeight: '800' }}>✦</T><T style={st.h2}>תדריך מהסוכן</T></Row>
       <HScroll>
         {brief.map((b) => (
-          <View key={b.title} style={{ width: 200, backgroundColor: '#fff', borderRadius: 14, padding: 12, borderTopWidth: 3, borderTopColor: b.color, gap: 4, minHeight: 96 }}>
+          <View key={b.title} style={{ width: 200, backgroundColor: '#fff', borderRadius: 16, padding: 12, borderTopWidth: 3, borderTopColor: b.color, gap: 4, minHeight: 96 , ...shadow }}>
             <T style={{ fontWeight: '800' }}>{b.title}</T>
             <T style={{ fontSize: 13, lineHeight: 19 }}>{b.text}</T>
           </View>
