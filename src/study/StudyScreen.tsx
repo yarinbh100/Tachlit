@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, Share, View } from 'react-native';
 import { CheckCircle } from '../components/CheckCircle';
 import { Sheet } from '../components/Sheet';
+import { UnderlineTabs } from '../components/UnderlineTabs';
 import { Btn, Chip, Row, T } from '../components/ui';
 import { Bar, Card, Field, Gauge, st } from '../money/ui';
 import { dayKey, formatDM } from '../store/dates';
@@ -24,9 +25,7 @@ export function StudyScreen() {
   const [tab, setTab] = useState('home');
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0, transform: [{ scaleX: -1 }] }} contentContainerStyle={{ gap: 6, paddingHorizontal: 10, paddingVertical: 8, alignItems: 'center' }}>
-        {TABS.map((t) => <View key={t.k} style={{ transform: [{ scaleX: -1 }] }}><Chip label={t.l} active={tab === t.k} color={G} onPress={() => setTab(t.k)} /></View>)}
-      </ScrollView>
+      <UnderlineTabs tabs={TABS} value={tab} onChange={setTab} color={G} />
       <ScrollView contentContainerStyle={st.page} keyboardShouldPersistTaps="handled">
         {tab === 'home' && <Home go={setTab} />}
         {tab === 'courses' && <Courses go={setTab} />}
