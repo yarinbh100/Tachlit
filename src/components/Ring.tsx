@@ -3,8 +3,8 @@ import { Pressable, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { T } from './ui';
 
-export function Ring({ value, target, color, size = 46, label, onPress, onLongPress }: {
-  value: number; target: number; color: string; size?: number; label?: string; onPress?: () => void; onLongPress?: () => void;
+export function Ring({ value, target, color, size = 46, label, text, onPress, onLongPress }: {
+  value: number; target: number; color: string; size?: number; label?: string; text?: string; onPress?: () => void; onLongPress?: () => void;
 }) {
   const sw = size * 0.13;
   const r = (size - sw) / 2;
@@ -18,7 +18,7 @@ export function Ring({ value, target, color, size = 46, label, onPress, onLongPr
           {p > 0 && <Circle cx={size / 2} cy={size / 2} r={r} stroke={color} strokeWidth={sw} fill="none" strokeDasharray={`${c * p} ${c}`} strokeLinecap="round" />}
         </Svg>
         <View style={{ position: 'absolute', inset: 0, alignItems: 'center', justifyContent: 'center' } as any}>
-          <T style={{ fontSize: size * 0.24, fontWeight: '700', textAlign: 'center' }}>{target > 1 ? `${value}/${target}` : p >= 1 ? '✓' : ''}</T>
+          <T style={{ fontSize: size * 0.24, fontWeight: '700', textAlign: 'center' }}>{text ?? (target > 1 ? `${value}/${target}` : p >= 1 ? '✓' : '')}</T>
         </View>
       </View>
       {label ? <T style={{ fontSize: 10, textAlign: 'center' }} numberOfLines={1}>{label}</T> : null}

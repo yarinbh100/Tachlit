@@ -67,8 +67,14 @@ export type Habit = {
   remindAt?: number;
   /** Days covered by a streak freeze (max 2 a month). */
   freezes?: string[];
+  /** Part of the day the habit is shown under. Unset: taken from the reminder hour. */
+  part?: HabitPart;
+  /** The moment it hangs on, e.g. "אחרי הקפה". */
+  anchor?: string;
   createdAt: number;
 };
+
+export type HabitPart = 'morning' | 'noon' | 'evening' | 'any';
 
 export type CalEvent = {
   id: string;
