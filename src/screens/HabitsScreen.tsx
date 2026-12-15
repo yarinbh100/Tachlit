@@ -5,6 +5,7 @@ import { Ring } from '../components/Ring';
 import { Sheet } from '../components/Sheet';
 import { Btn, Chip, Row, T } from '../components/ui';
 import { addDays, dayKey, formatDM, fromKey, weekOf } from '../store/dates';
+import { packLine, packs, type PackHabit } from '../habits/packs';
 import { habitWeek } from '../store/logic';
 import { useStore } from '../store/store';
 import type { Habit, HabitPart } from '../store/types';
@@ -41,11 +42,58 @@ function Flame({ color = FLAME, size = 14 }: { color?: string; size?: number }) 
   );
 }
 
+function Packs({ onAdd, have = [] }: { onAdd: (h: PackHabit[]) => void; have?: string[] }) {
+  // names switched off per pack, so a pack can be trimmed before it's added
+  const [off, setOff] = useState<Record<string, string[]>>({});
+  return (
+    <View style={{ gap: 10 }}>
+      <T style={{ fontSize: 13, color: MUTED }}>בוחרים חבילה, ומורידים ממנה מה שלא מתאים.</T>
+      {packs.map((p) => ({ ...p, habits: p.habits.filter((h) => !have.includes(h.name)) })).filter((p) => p.habits.length).map((p) => {
+        const skip = off[p.key] ?? [];
+        const chosen = p.habits.filter((h) => !skip.includes(h.name));
+        return (
+          <View key={p.key} style={s.card}>
+            <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <View style={{ flex: 1 }}>
+                <T style={{ fontSize: 17, fontWeight: '800' }}>{p.title}</T>
+                <T style={{ fontSize: 12, color: MUTED }}>{p.sub}</T>
+              </View>
+              <Pressable disabled={!chosen.length} onPress={() => onAdd(chosen)} accessibilityRole="button"
+                style={{ height: 40, paddingHorizontal: 16, borderRadius: 20, justifyContent: 'center', backgroundColor: chosen.length ? colors.ink : colors.line }}>
+                <T style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>{chosen.length < p.habits.length ? `להוסיף ${chosen.length}` : 'להוסיף'}</T>
+              </Pressable>
+            </Row>
+            <View style={{ marginTop: 8 }}>
+              {p.habits.map((h) => {
+                const on = !skip.includes(h.name);
+                return (
+                  <Pressable key={h.name} accessibilityRole="checkbox" accessibilityState={{ checked: on }}
+                    onPress={() => setOff({ ...off, [p.key]: on ? [...skip, h.name] : skip.filter((n) => n !== h.name) })}
+                    style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 10, minHeight: 44 }}>
+                    <View style={{ width: 22, height: 22, borderRadius: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? p.color : '#fff', borderWidth: on ? 0 : 2, borderColor: colors.line }}>
+                      {on ? <T style={{ color: '#fff', fontSize: 13, fontWeight: '800' }}>✓</T> : null}
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <T style={[{ fontSize: 14, fontWeight: '600' }, !on && { color: MUTED, textDecorationLine: 'line-through' }]}>{h.name}</T>
+                      {packLine(h) ? <T style={{ fontSize: 11, color: MUTED }}>{packLine(h)}</T> : null}
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 export function HabitsScreen() {
   const { state, today, dispatch } = useStore();
   const [adding, setAdding] = useState(false);
   const [menu, setMenu] = useState<Habit>();
   const [open, setOpen] = useState<string>();
+  const [showPacks, setShowPacks] = useState(false);
   const [name, setName] = useState('');
   const [target, setTarget] = useState(1);
   const [unit, setUnit] = useState('');
@@ -126,7 +174,7 @@ export function HabitsScreen() {
         </View>
 
         {state.habits.length === 0 ? (
-          <T style={{ marginTop: 20 }}>עוד אין הרגלים. מתחילים באחד קטן.</T>
+          <Packs onAdd={(habits) => dispatch({ type: 'addHabits', habits })} />
         ) : (
           <View style={[s.card, s.top]}>
             <Ring value={todayStats.done} target={Math.max(1, todayStats.due)} color={GREEN} size={96} text={`${todayStats.done}/${todayStats.due}`} />
@@ -192,7 +240,9 @@ export function HabitsScreen() {
           );
         })}
         {state.habits.length > 0 && <T style={{ color: MUTED, fontSize: 12 }}>נוגעים בטבעת כשעשית. נגיעה בשם פותחת 12 שבועות אחורה, לחיצה ארוכה לשאר האפשרויות.</T>}
-        <Btn label="+ הרגל חדש" onPress={() => setAdding(true)} style={{ marginTop: 8 }} />
+        <Btn dark={state.habits.length > 0} label={state.habits.length ? '+ הרגל חדש' : '+ משהו אחר'} onPress={() => setAdding(true)} style={{ marginTop: 8 }} />
+        {state.habits.length > 0 && <Btn dark={false} label={showPacks ? 'לסגור את החבילות' : '+ מחבילה מוכנה'} onPress={() => setShowPacks(!showPacks)} />}
+        {state.habits.length > 0 && showPacks && <Packs have={state.habits.map((h) => h.name)} onAdd={(habits) => { dispatch({ type: 'addHabits', habits }); setShowPacks(false); }} />}
         <View style={{ height: 40 }} />
       </ScrollView>
 

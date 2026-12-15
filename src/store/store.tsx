@@ -20,6 +20,7 @@ type Action =
   | { type: 'updateTask'; id: string; patch: Partial<Task>; personName?: string }
   | { type: 'deleteTask'; id: string }
   | { type: 'addHabit'; name: string; target: number; unit?: string }
+  | { type: 'addHabits'; habits: (Omit<Habit, 'id' | 'log' | 'createdAt'>)[] }
   | { type: 'bumpHabit'; id: string; day: string; delta: number }
   | { type: 'deleteHabit'; id: string }
   | { type: 'patchHabit'; id: string; patch: Partial<Habit> }
@@ -129,6 +130,11 @@ function reducer(state: State, a: Action): State {
     case 'addHabit': {
       const h: Habit = { id: uid(), name: a.name.trim(), target: Math.max(1, a.target), unit: a.unit, log: {}, createdAt: Date.now() };
       return { ...state, habits: [...state.habits, h] };
+    }
+    case 'addHabits': {
+      const now = Date.now();
+      const added: Habit[] = a.habits.map((h) => ({ ...h, name: h.name.trim(), target: Math.max(1, h.target), id: uid(), log: {}, createdAt: now }));
+      return { ...state, habits: [...state.habits, ...added] };
     }
     case 'bumpHabit':
       return {
