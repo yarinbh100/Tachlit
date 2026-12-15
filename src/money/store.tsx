@@ -2,6 +2,7 @@ import AsyncStorage from '../platform/secure';
 import React, { createContext, useContext, useEffect, useReducer, useRef } from 'react';
 import { uid } from '../store/logic';
 import { defaultMoney } from './logic';
+import { guessCategory, merchantKey, type SmsTx } from './sms';
 import type { Challenge, Fixed, GiftEvent, Holding, Machine, MoneyState, Tx } from './types';
 
 const KEY = 'tachlit/money/v1';
@@ -10,6 +11,9 @@ type A =
   | { type: 'load'; s: MoneyState }
   | { type: 'addTx'; tx: Omit<Tx, 'id' | 'createdAt'> }
   | { type: 'delTx'; id: string }
+  | { type: 'smsTx'; tx: SmsTx }
+  | { type: 'fixTx'; id: string; patch: Partial<Omit<Tx, 'id'>> }
+  | { type: 'categorize'; id: string; category: string; wallet?: Tx['wallet'] }
   | { type: 'upsertFixed'; f: Omit<Fixed, 'id'> & { id?: string } }
   | { type: 'delFixed'; id: string }
   | { type: 'upsertHolding'; h: Omit<Holding, 'id'> & { id?: string } }
@@ -19,7 +23,7 @@ type A =
   | { type: 'upsertMachine'; m: Omit<Machine, 'id'> & { id?: string } }
   | { type: 'delMachine'; id: string }
   | { type: 'setChallenge'; c?: Challenge }
-  | { type: 'set'; patch: Partial<Pick<MoneyState, 'balance' | 'billingDay' | 'cushion' | 'cushionMonths'>> }
+  | { type: 'set'; patch: Partial<Pick<MoneyState, 'balance' | 'billingDay' | 'cushion' | 'cushionMonths' | 'salary' | 'weekCap' | 'saveMonthly'>> }
   | { type: 'dismiss'; id: string };
 
 function upsert<T extends { id: string }>(list: T[], item: Omit<T, 'id'> & { id?: string }, map?: (old: T | undefined, n: T) => T): T[] {
@@ -35,6 +39,35 @@ function reducer(s: MoneyState, a: A): MoneyState {
       return { ...s, txs: [...s.txs, tx] };
     }
     case 'delTx': return { ...s, txs: s.txs.filter((t) => t.id !== a.id) };
+    case 'smsTx': {
+      const p = a.tx;
+      // Already typed by hand that day, or the same message forwarded twice: skip.
+      const dup = s.txs.some((t) => t.kind === p.kind && Math.abs(t.amount - p.amount) < 0.01 && t.date === p.date && (t.source !== 'sms' ? true : merchantKey(t.merchant) === merchantKey(p.merchant) && Math.abs(t.createdAt - p.at) < 120_000));
+      if (dup) return s;
+      const key = merchantKey(p.merchant);
+      const known = key ? s.learned?.[key] : undefined;
+      const guess = known ?? guessCategory(p.merchant, p.kind);
+      const foreign = p.currency !== 'ILS';
+      const tx: Tx = {
+        id: uid(), createdAt: p.at, source: 'sms', kind: p.kind, amount: p.amount, date: p.date, hour: p.hour,
+        merchant: p.merchant, card: p.card, installments: p.installments && p.installments > 1 ? p.installments : undefined,
+        category: guess.category, wallet: guess.wallet,
+        note: foreign ? `${p.amount} ${p.currency}, הסכום בשקלים יתעדכן בחיוב` : undefined,
+        review: !known || foreign,
+      };
+      return { ...s, txs: [...s.txs, tx] };
+    }
+    case 'fixTx': return { ...s, txs: s.txs.map((t) => (t.id === a.id ? { ...t, ...a.patch } : t)) };
+    case 'categorize': {
+      const t0 = s.txs.find((t) => t.id === a.id);
+      if (!t0) return s;
+      const key = merchantKey(t0.merchant);
+      const wallet = a.wallet ?? t0.wallet;
+      const learned = key ? { ...s.learned, [key]: { category: a.category, wallet } } : s.learned;
+      // One answer covers every waiting charge from the same place.
+      const txs = s.txs.map((t) => (t.id === a.id || (key && t.review && merchantKey(t.merchant) === key && !t.note) ? { ...t, category: a.category, wallet, review: false } : t));
+      return { ...s, txs, learned };
+    }
     case 'upsertFixed':
       // remember the old amount so a price rise can be flagged
       return { ...s, fixed: upsert(s.fixed, a.f, (old, n) => (old && old.amount !== n.amount ? { ...n, prevAmount: old.amount } : n)) };

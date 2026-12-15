@@ -7,6 +7,7 @@ import { useStore } from '../store/store';
 import { addMonths, avgMonthlySpend, byCategory, freeForReal, ils, inMonth, investSuggestion, monthKey, safetyMonths } from './logic';
 import { useMoney } from './store';
 import type { GiftEvent, Machine } from './types';
+import { PlanSettings, SmsSetup } from './Auto';
 import { Bar, Card, Field, GRN, Line, M, RED, st, YEL } from './ui';
 
 export function Gifts() {
@@ -203,6 +204,10 @@ function MachineEditor({ mc, onClose }: { mc: Partial<Machine> | null; onClose: 
 
 export function MoneySettings() {
   const { m, md } = useMoney();
+  const [sms, setSms] = useState(false);
+  const [plan, setPlan] = useState(false);
+  const n = m.txs.filter((t) => t.source === 'sms').length;
+  const learned = Object.keys(m.learned ?? {}).length;
   return (
     <View style={{ gap: 10 }}>
       <T style={st.h1}>הגדרות כסף</T>
@@ -212,9 +217,17 @@ export function MoneySettings() {
         <T style={st.muted}>"פנוי באמת" מחושב לפי מחזור החיוב, לא לפי החודש הקלנדרי.</T>
       </Card>
       <Card>
-        <T style={st.h2}>מקורות נתונים</T>
-        <T style={st.muted}>בינתיים רושמים ידנית, ברישום המהיר. זה לוקח שנייה.</T>
+        <T style={st.h2}>עסקאות מה-SMS של האשראי</T>
+        <T style={st.muted}>{n ? `${n} עסקאות נכנסו לבד. ${learned} בתי עסק כבר מזוהים.` : 'כל הודעה מחברת האשראי הופכת לעסקה, בלי להקליד.'}</T>
+        <Btn dark={!n} label={n ? 'איך זה מחובר' : 'לחבר'} onPress={() => setSms(true)} />
       </Card>
+      <Card>
+        <T style={st.h2}>תקרה שבועית ותחזית</T>
+        <T style={st.muted}>משכורת, יום המשכורת, כמה לשים בצד, ותקרה קבועה אם רוצים.</T>
+        <Btn dark={false} label="לעדכן" onPress={() => setPlan(true)} />
+      </Card>
+      <SmsSetup visible={sms} onClose={() => setSms(false)} />
+      <PlanSettings visible={plan} onClose={() => setPlan(false)} />
     </View>
   );
 }
