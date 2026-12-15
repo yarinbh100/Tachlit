@@ -5,7 +5,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { useMoney } from '../money/store';
 import { useStore } from '../store/store';
 import type { State } from '../store/types';
-import { decrypt, deriveKey, encrypt, hasCrypto } from '../platform/crypto';
+import { decrypt, deriveKey, encrypt, hasCrypto, weakPassword } from '../platform/crypto';
 
 const CFG = 'tachlit/cloud/config';
 const META = 'tachlit/cloud/meta';
@@ -211,6 +211,8 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
       return r?.error?.message;
     },
     signUp: async (email, password) => {
+      const weak = weakPassword(password);
+      if (weak) return weak;
       const r = await client.current?.auth.signUp({ email, password });
       if (r?.error) return r.error.message;
       await saveKey(password, email);
@@ -234,7 +236,9 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
     setPassphrase: async (passphrase) => {
       const email = session?.user.email;
       if (!email) return 'צריך להתחבר';
-      if (passphrase.length < 8) return 'לפחות 8 תווים';
+      // A new encryption password must be strong; an existing one is accepted as it was chosen.
+      const weak = hasBackup === false ? weakPassword(passphrase) : passphrase.length < 8 ? 'לפחות 8 תווים' : undefined;
+      if (weak) return weak;
       setError(undefined);
       await saveKey(passphrase, email);
     },

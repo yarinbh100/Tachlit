@@ -12,6 +12,11 @@ export async function deriveKey(password: string, email: string): Promise<string
   const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(`tachlit:v1:${email.trim().toLowerCase()}`), iterations: 310_000 }, base, 256);
   return toB64(new Uint8Array(bits));
 }
+/** A new password (account or encryption) must be 10+ characters with letters and digits: it is also the backup's key. */
+export function weakPassword(pw: string): string | undefined {
+  if (pw.length < 10) return 'לפחות 10 תווים';
+  if (!/[A-Za-z\u0590-\u05FF]/.test(pw) || !/\d/.test(pw)) return 'צריך אותיות וגם מספרים';
+}
 export const randomKey = () => toB64(crypto.getRandomValues(new Uint8Array(32)));
 
 const imported = new Map<string, Promise<CryptoKey>>();

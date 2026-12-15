@@ -50,7 +50,7 @@ export function CloudSettings() {
           </T>
           {cloud.needsKey ? (
             <>
-              <T style={{ fontSize: 13, fontWeight: '700' }}>{cloud.oauth ? (cloud.hasBackup ? 'הזן את סיסמת ההצפנה כדי לפתוח את הגיבוי' : 'בחר סיסמת הצפנה לגיבוי (8 תווים לפחות)') : 'צריך את הסיסמה פעם אחת כדי לפתוח את הגיבוי במכשיר הזה'}</T>
+              <T style={{ fontSize: 13, fontWeight: '700' }}>{cloud.oauth ? (cloud.hasBackup ? 'הזן את סיסמת ההצפנה כדי לפתוח את הגיבוי' : 'בחר סיסמת הצפנה לגיבוי (10 תווים לפחות, אותיות ומספרים)') : 'צריך את הסיסמה פעם אחת כדי לפתוח את הגיבוי במכשיר הזה'}</T>
               <TextInput value={pw} onChangeText={setPw} placeholder="סיסמה" secureTextEntry style={input} placeholderTextColor={colors.muted} />
               <Btn label="פתח" onPress={async () => { setMsg(await (cloud.oauth ? cloud.setPassphrase(pw) : cloud.unlock(pw))); setPw(''); }} />
             </>
