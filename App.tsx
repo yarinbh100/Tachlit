@@ -72,13 +72,15 @@ function Shell() {
   useEffect(() => { AsyncStorage.getItem(WELCOME_KEY).then((v) => setWelcome(v ? 'done' : 'show')).catch(() => setWelcome('show')); }, []);
   const [authWaitOver, setAuthWaitOver] = useState(false);
   useEffect(() => { const t = setTimeout(() => setAuthWaitOver(true), 2500); return () => clearTimeout(t); }, []);
+  const [keyLater, setKeyLater] = useState(false);
   const finishWelcome = () => { AsyncStorage.setItem(WELCOME_KEY, '1').catch(() => {}); setWelcome('done'); };
   const captured = useLinkCapture();
   const [planSignal, setPlanSignal] = useState(0);
   if (intro) return <Splash onDone={() => setIntro(false)} />;
   if (!ready) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   if (welcome === 'wait' || (welcome === 'show' && !cloud.authReady && !authWaitOver)) return <View style={{ flex: 1, backgroundColor: '#fff' }} />;
-  if (welcome === 'show' && !cloud.session) return <Welcome onDone={finishWelcome} />;
+  const needPass = !!cloud.session && cloud.needsKey && cloud.oauth && !keyLater;
+  if ((welcome === 'show' && !cloud.session) || needPass) return <Welcome onDone={() => { if (needPass) setKeyLater(true); finishWelcome(); }} />;
   if (!state.onboarded && state.tasks.length === 0) return <View style={{ flex: 1 }}><KeepWarning /><Onboarding /></View>;
   const f = state.settings.features;
   const tabs = TABS.filter((t) => (t.key !== 'money' || f.money) && (t.key !== 'projects' || f.projects) && (t.key !== 'people' || f.people) && (t.key !== 'habits' || f.habits) && (t.key !== 'study' || f.study) && (t.key !== 'health' || f.health !== false));
