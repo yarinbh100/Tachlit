@@ -32,11 +32,26 @@ export async function readFileText(file: File): Promise<FileText> {
 
 // ---------- PDF ----------
 const HEB = /[֐-׿]/;
-const dynImport = new Function('u', 'return import(u)') as (u: string) => Promise<any>;
+/** pdf.js is loaded by a small module script from /pdfjs (no eval, so the site's strict CSP holds). */
+let pdfjsLoad: Promise<any> | null = null;
+function loadPdfjs(base: string): Promise<any> {
+  const w = window as any;
+  if (w.__pdfjs) return Promise.resolve(w.__pdfjs);
+  pdfjsLoad ??= new Promise((resolve, reject) => {
+    const done = () => resolve(w.__pdfjs);
+    window.addEventListener('pdfjs-ready', done, { once: true });
+    const el = document.createElement('script');
+    el.type = 'module';
+    el.src = base + 'load.mjs';
+    el.onerror = () => { pdfjsLoad = null; window.removeEventListener('pdfjs-ready', done); reject(new Error('pdfjs')); };
+    document.head.appendChild(el);
+  });
+  return pdfjsLoad;
+}
 
 async function pdfText(data: Uint8Array): Promise<string> {
   const base = new URL('/pdfjs/', window.location.href).href;
-  const pdfjs = await dynImport(base + 'pdf.min.mjs');
+  const pdfjs = await loadPdfjs(base);
   pdfjs.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
   const doc = await pdfjs.getDocument({ data, cMapUrl: base + 'cmaps/', cMapPacked: true, isEvalSupported: false }).promise;
   const out: string[] = [];

@@ -55,9 +55,26 @@ function idbPut(key: string) {
     };
   });
 }
-async function seal(items: Item[], key?: string): Promise<Item[]> {
-  if (!key) return items;
-  return Promise.all(items.map(async (i) => ({ ...i, title: 'enc:' + (await encrypt(key, i.title.slice(0, 100))), body: 'enc:' + (await encrypt(key, i.body.slice(0, 200))) })));
+/** Tags like "med-2026-12-16-08:00" would tell the server what a reminder is about: send a keyed hash instead. */
+async function hideTag(key: string, tag: string) {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${key}:${tag}`)));
+  return 't' + Array.from(h.subarray(0, 12), (x) => x.toString(16).padStart(2, '0')).join('');
+}
+async function seal(items: Item[], key: string): Promise<Item[]> {
+  return Promise.all(items.map(async (i) => ({
+    at: i.at,
+    title: 'enc:' + (await encrypt(key, i.title.slice(0, 100))),
+    body: 'enc:' + (await encrypt(key, i.body.slice(0, 200))),
+    tag: await hideTag(key, i.tag),
+  })));
+}
+/** Devices registered before encryption have no key: make one, so nothing is ever sent in the clear. */
+async function ensureKey(saved: Saved): Promise<Saved> {
+  if (saved.key) return saved;
+  const next = { ...saved, key: randomKey() };
+  await idbPut(next.key!);
+  await AsyncStorage.setItem(KEY, JSON.stringify(next));
+  return next;
 }
 
 async function loadSaved(): Promise<Saved | undefined> {
@@ -182,11 +199,13 @@ export function PushScheduler() {
       let saved = await loadSaved();
       if (!saved || Notification.permission !== 'granted') return;
       saved = await refreshSubscription(saved).catch(() => saved!);
+      saved = await ensureKey(saved).catch(() => saved!);
+      if (!saved.key) return;
       const items = buildSchedule(state, medTimes);
       const next = JSON.stringify(items);
       if (next === sig.current) return;
       try {
-        await call({ action: 'schedule', endpoint: saved.endpoint, token: saved.token, items: await seal(items, saved.key) });
+        await call({ action: 'schedule', endpoint: saved.endpoint, token: saved.token, items: await seal(items, saved.key!) });
         sig.current = next;
       } catch {}
     }, 2500);
