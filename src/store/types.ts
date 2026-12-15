@@ -1,5 +1,7 @@
 import type { Priority, World } from '../theme';
 
+export type Renewal = { id: string; name: string; due: string; kind: string; note?: string; remindDays: number; createdAt: number };
+
 export type Task = {
   id: string;
   title: string;
@@ -23,6 +25,27 @@ export type Task = {
   courseId?: string;
   /** Placed by the study planner; replaced when the plan is rebuilt. */
   auto?: boolean;
+  /** Hard deadline: cannot slide quietly; flagged when missed. Soft (default) rolls over. */
+  hard?: boolean;
+  /** Checklist steps (routines, or a task split by hand). */
+  steps?: { t: string; done: boolean }[];
+  /** Created by this routine. */
+  routineId?: string;
+  createdAt: number;
+};
+
+export type Routine = {
+  id: string;
+  name: string;
+  world: World;
+  steps: string[];
+  /** Weekdays 0=Sunday..6=Saturday. */
+  days: number[];
+  /** 1 = every week, 2 = every other week (counted from `anchor`). */
+  every: 1 | 2;
+  anchor: string;
+  hour?: number;
+  minutes: number;
   createdAt: number;
 };
 
@@ -34,6 +57,12 @@ export type Habit = {
   unit?: string;
   /** Progress per day key. */
   log: Record<string, number>;
+  /** Flexible frequency: days per week (unset = every day). */
+  perWeek?: number;
+  /** In-app reminder hour. */
+  remindAt?: number;
+  /** Days covered by a streak freeze (max 2 a month). */
+  freezes?: string[];
   createdAt: number;
 };
 
@@ -46,6 +75,8 @@ export type CalEvent = {
   minute: number;
   minutes: number;
   place?: string;
+  /** A work shift (shift mode). */
+  kind?: 'shift';
   createdAt: number;
 };
 
@@ -83,6 +114,14 @@ export type Settings = {
   /** Hour at which unfinished tasks roll to the next day. */
   rolloverHour: number;
   features: Record<string, boolean>;
+  /** Holiday calendars to show: jewish, muslim, christian, druze. */
+  holidays?: string[];
+  /** Shift presets (start-end hours). */
+  shiftPresets?: { name: string; start: number; end: number }[];
+  /** Saved work location for store/home mode. */
+  workPlace?: { lat: number; lon: number };
+  /** Role for tips: manager, founder, student. */
+  roles?: string[];
 };
 
 export type State = {
@@ -92,6 +131,9 @@ export type State = {
   events: CalEvent[];
   people: Person[];
   projects: Project[];
+  routines?: Routine[];
+  /** Renewals center: licenses, insurance, vehicle test... */
+  renewals?: Renewal[];
   summaries: DaySummary[];
   settings: Settings;
   onboarded?: boolean;

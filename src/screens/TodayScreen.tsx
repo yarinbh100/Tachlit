@@ -5,12 +5,13 @@ import { Ring } from '../components/Ring';
 import { Sheet } from '../components/Sheet';
 import { DatePicker, TaskEditor } from '../components/TaskSheets';
 import { RoundMenu } from '../components/RoundMenu';
+import { holidaysOn } from '../store/holidays';
 import { MicIcon, QuickAdd } from '../components/QuickAdd';
 import { DayHeader, rainSoon, useWeather } from '../components/DayHeader';
 import { TaskRow } from '../components/TaskRow';
 import { Btn, Row, T } from '../components/ui';
 import { dayKey, fromKey, hebrewDayLetters, weekOf } from '../store/dates';
-import { dayLoad, freeWindows, heatByHour, minutesUntilNext, nextTask, sortTasks } from '../store/logic';
+import { habitWeek, dayLoad, freeWindows, heatByHour, minutesUntilNext, nextTask, sortTasks } from '../store/logic';
 import { useStore } from '../store/store';
 import type { Task } from '../store/types';
 import { colors, habitColor, shadow, World, worlds } from '../theme';
@@ -32,6 +33,18 @@ export function TodayScreen({ onOpenHabits, onSummary }: { onOpenHabits: () => v
   const { st: study } = useStudy();
   const [showAll, setShowAll] = useState(false);
   const weather = useWeather();
+  // Store / home mode: near the saved work place, work leads; elsewhere, personal leads.
+  const [atWork, setAtWork] = useState<boolean>();
+  React.useEffect(() => {
+    const wp = state.settings.workPlace;
+    const geo = typeof navigator !== 'undefined' ? navigator.geolocation : undefined;
+    if (!wp || !geo) return;
+    geo.getCurrentPosition((p) => {
+      const dx = (p.coords.latitude - wp.lat) * 111e3;
+      const dy = (p.coords.longitude - wp.lon) * 111e3 * Math.cos((wp.lat * Math.PI) / 180);
+      setAtWork(Math.hypot(dx, dy) < 400);
+    }, () => {}, { maximumAge: 600e3, timeout: 5000 });
+  }, [state.settings.workPlace]);
 
   const now = new Date();
   const isToday = selected === today;
@@ -55,6 +68,12 @@ export function TodayScreen({ onOpenHabits, onSummary }: { onOpenHabits: () => v
   const outdoor = rain !== undefined && day.some((t) => !t.done && /(לצאת|לנסוע|לקנות|סופר|ריצה|הליכה|לרוץ|דואר|בנק|חנות)/.test(t.title));
   const freeMin = minutesUntilNext(dayEvents, now);
   const fits = state.tasks.filter((t) => !t.done && t.date <= today && t.minutes <= freeMin).sort(sortTasks).slice(0, 6);
+
+  const holidays = holidaysOn(selected, state.settings.holidays ?? ['jewish']);
+  const stuck = isToday ? day.filter((t) => !t.done && t.postponed >= 3).sort((a, b) => b.postponed - a.postponed) : [];
+  const remind = isToday ? state.habits.filter((h) => h.remindAt !== undefined && now.getHours() >= h.remindAt && (h.log[today] ?? 0) < h.target && !(h.perWeek && habitWeek(h, today) >= h.perWeek)) : [];
+  const daysTo = (k: string) => Math.round((fromKey(k).getTime() - fromKey(today).getTime()) / 864e5);
+  const renewSoon = isToday ? (state.renewals ?? []).filter((r) => daysTo(r.due) <= r.remindDays).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 2) : [];
 
   const rowProps = (t: Task) => ({
     task: t,
@@ -154,6 +173,28 @@ export function TodayScreen({ onOpenHabits, onSummary }: { onOpenHabits: () => v
           </View>
         )}
 
+        {(holidays.length > 0 || stuck.length > 0 || remind.length > 0 || renewSoon.length > 0) && (
+          <View style={{ gap: 6 }}>
+            {holidays.map((h) => (
+              <View key={h.name} style={[s.note, { backgroundColor: '#FFF1D0' }]}><T style={{ fontWeight: '700', color: '#8A5A00', fontSize: 13 }}>✡ {h.name}{h.off ? ' · יום חג' : ''}</T></View>
+            ))}
+            {remind.map((h) => (
+              <Pressable key={h.id} onPress={() => dispatch({ type: 'bumpHabit', id: h.id, day: today, delta: 1 })} style={[s.note, { backgroundColor: '#E9F8EF' }]}>
+                <T style={{ fontWeight: '700', color: '#1F8A53', fontSize: 13 }}>⏰ {h.name}: עוד לא היום. הקש לסמן</T>
+              </Pressable>
+            ))}
+            {renewSoon.map((r) => (
+              <View key={r.id} style={[s.note, { backgroundColor: '#FDECEA' }]}><T style={{ fontWeight: '700', color: '#B42318', fontSize: 13 }}>📄 {r.name}: {daysTo(r.due) < 0 ? 'פג תוקף!' : `פג בעוד ${daysTo(r.due)} ימים`}</T></View>
+            ))}
+            {stuck.length > 0 && (
+              <Pressable onPress={() => setMenuTask(stuck[0])} style={[s.note, { backgroundColor: '#FFF1E6' }]}>
+                <T style={{ fontWeight: '800', color: '#C2410C', fontSize: 13 }}>רדאר דחיינות: "{stuck[0].title}" נדחתה {stuck[0].postponed} פעמים</T>
+                <T style={{ fontSize: 12, color: '#55525a' }}>אולי לפרק, להעביר למישהו או לוותר? הקש לאפשרויות</T>
+              </Pressable>
+            )}
+          </View>
+        )}
+
         {f.heatStrip && (
           <View style={s.card}>
             <Row style={{ justifyContent: 'space-between', marginBottom: 8 }}>
@@ -176,8 +217,7 @@ export function TodayScreen({ onOpenHabits, onSummary }: { onOpenHabits: () => v
         {/* Grid: right column big (work, then personal); left column 3 small */}
         <View style={s.grid}>
           <View style={{ flex: 1.45, gap: 10 }}>
-            <Big w="work" />
-            <Big w="personal" />
+            {atWork === false ? <><Big w="personal" /><Big w="work" /></> : <><Big w="work" /><Big w="personal" /></>}
           </View>
           <View style={{ flex: 1, gap: 10 }}>
             {f.habits && (
@@ -293,6 +333,7 @@ const s = StyleSheet.create({
   add: { fontSize: 13, fontWeight: '700', color: '#55525a', paddingVertical: 6 },
   examBar: { backgroundColor: '#fdecea', borderRadius: 14, padding: 10, gap: 2 },
   rain: { backgroundColor: '#E8F0FD', borderRadius: 14, padding: 10, gap: 2 },
+  note: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 9, gap: 2 },
   action: { backgroundColor: '#fff', borderRadius: 16, padding: 12, gap: 2, ...shadow },
   evChip: { backgroundColor: '#41315c', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
   nextBar: { position: 'absolute', bottom: 10, left: 12, right: 12, marginHorizontal: 'auto', width: 'auto', backgroundColor: colors.ink, borderRadius: 20, padding: 10, paddingHorizontal: 16, flexDirection: 'row-reverse', alignItems: 'center', gap: 10, maxWidth: 536, ...shadow },

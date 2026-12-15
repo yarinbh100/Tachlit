@@ -1,13 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { addDays } from './dates';
-import { defaultState, planningDay, PRESETS, rollover, uid } from './logic';
-import type { CalEvent, DaySummary, Habit, Person, Project, State, Task } from './types';
+import { defaultState, generateRoutines, planningDay, PRESETS, rollover, uid } from './logic';
+import type { CalEvent, DaySummary, Habit, Person, Project, Renewal, Routine, Settings, State, Task } from './types';
 import type { Priority, World } from '../theme';
 
 const KEY = 'tachlit/state/v1';
 
-export type NewTask = { title: string; world: World; priority: Priority; date: string; hour?: number; minutes?: number; personName?: string; projectId?: string; loop?: Task['loop']; courseId?: string; auto?: boolean };
+export type NewTask = { hard?: boolean; steps?: Task['steps']; title: string; world: World; priority: Priority; date: string; hour?: number; minutes?: number; personName?: string; projectId?: string; loop?: Task['loop']; courseId?: string; auto?: boolean };
 
 type Action =
   | { type: 'load'; state: State }
@@ -21,6 +21,14 @@ type Action =
   | { type: 'addHabit'; name: string; target: number; unit?: string }
   | { type: 'bumpHabit'; id: string; day: string; delta: number }
   | { type: 'deleteHabit'; id: string }
+  | { type: 'patchHabit'; id: string; patch: Partial<Habit> }
+  | { type: 'toggleStep'; id: string; i: number }
+  | { type: 'upsertRoutine'; r: Omit<Routine, 'id' | 'createdAt'> & { id?: string }; today: string }
+  | { type: 'deleteRoutine'; id: string }
+  | { type: 'upsertRenewal'; r: Omit<Renewal, 'id' | 'createdAt'> & { id?: string } }
+  | { type: 'deleteRenewal'; id: string }
+  | { type: 'patchSettings'; patch: Partial<Settings> }
+  | { type: 'setShifts'; dates: string[]; shift?: { name: string; start: number; end: number } }
   | { type: 'toggleFeature'; key: string }
   | { type: 'upsertEvent'; e: Omit<CalEvent, 'id' | 'createdAt'> & { id?: string } }
   | { type: 'deleteEvent'; id: string }
@@ -67,6 +75,8 @@ function reducer(state: State, a: Action): State {
         loop: a.task.loop,
         courseId: a.task.courseId,
         auto: a.task.auto,
+        hard: a.task.hard,
+        steps: a.task.steps,
         createdAt: Date.now(),
       };
       return { ...state, tasks: [...state.tasks, t], people };
@@ -127,6 +137,41 @@ function reducer(state: State, a: Action): State {
       };
     case 'deleteHabit':
       return { ...state, habits: state.habits.filter((h) => h.id !== a.id) };
+    case 'patchHabit':
+      return { ...state, habits: state.habits.map((h) => (h.id === a.id ? { ...h, ...a.patch } : h)) };
+    case 'toggleStep':
+      return {
+        ...state,
+        tasks: state.tasks.map((t) => {
+          if (t.id !== a.id || !t.steps) return t;
+          const steps = t.steps.map((x, i) => (i === a.i ? { ...x, done: !x.done } : x));
+          const all = steps.every((x) => x.done);
+          return { ...t, steps, done: all, doneAt: all ? Date.now() : undefined };
+        }),
+      };
+    case 'upsertRoutine': {
+      const { id, ...rest } = a.r;
+      const routines = state.routines ?? [];
+      const next = id ? routines.map((r) => (r.id === id ? { ...r, ...rest } : r)) : [...routines, { ...rest, id: uid(), createdAt: Date.now() }];
+      return generateRoutines({ ...state, routines: next }, a.today);
+    }
+    case 'deleteRoutine':
+      return { ...state, routines: (state.routines ?? []).filter((r) => r.id !== a.id), tasks: state.tasks.filter((t) => t.routineId !== a.id || t.done) };
+    case 'upsertRenewal': {
+      const { id, ...rest } = a.r;
+      const list = state.renewals ?? [];
+      return { ...state, renewals: id ? list.map((r) => (r.id === id ? { ...r, ...rest } : r)) : [...list, { ...rest, id: uid(), createdAt: Date.now() }] };
+    }
+    case 'deleteRenewal':
+      return { ...state, renewals: (state.renewals ?? []).filter((r) => r.id !== a.id) };
+    case 'patchSettings':
+      return { ...state, settings: { ...state.settings, ...a.patch } };
+    case 'setShifts': {
+      const events = state.events.filter((e) => !(e.kind === 'shift' && a.dates.includes(e.date)));
+      if (!a.shift) return { ...state, events };
+      const sh = a.shift;
+      return { ...state, events: [...events, ...a.dates.map((date) => ({ id: uid(), title: `משמרת ${sh.name}`, date, hour: sh.start, minute: 0, minutes: (sh.end - sh.start) * 60, kind: 'shift' as const, createdAt: Date.now() }))] };
+    }
     case 'upsertEvent': {
       const { id, ...rest } = a.e;
       if (id) return { ...state, events: state.events.map((e) => (e.id === id ? { ...e, ...rest } : e)) };

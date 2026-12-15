@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { loadByDay } from '../store/logic';
 import { addDays, formatDM, fromKey, hebrewDayLetters } from '../store/dates';
 import { useStore } from '../store/store';
 import type { Task } from '../store/types';
@@ -22,6 +23,7 @@ export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProjec
   const [person, setPerson] = useState('');
   const [projectId, setProjectId] = useState<string>();
   const [loop, setLoop] = useState<Task['loop']>();
+  const [hard, setHard] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
@@ -34,17 +36,22 @@ export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProjec
     setPerson(task?.personId ? state.people.find((p) => p.id === task.personId)?.name ?? '' : defaultPerson ?? '');
     setProjectId(task?.projectId ?? defaultProject);
     setLoop(task?.loop);
+    setHard(!!task?.hard);
   }, [visible]);
 
   const save = () => {
     if (!title.trim()) return;
     if (task) {
-      dispatch({ type: 'updateTask', id: task.id, patch: { title: title.trim(), world, priority, date, hour, minutes, projectId, loop: person.trim() ? loop : undefined }, personName: person });
+      dispatch({ type: 'updateTask', id: task.id, patch: { title: title.trim(), world, priority, date, hour, minutes, projectId, hard, loop: person.trim() ? loop : undefined }, personName: person });
     } else {
-      dispatch({ type: 'addTask', task: { title, world, priority, date, hour, minutes, personName: person, projectId, loop: person.trim() ? loop : undefined } });
+      dispatch({ type: 'addTask', task: { title, world, priority, date, hour, minutes, personName: person, projectId, hard, loop: person.trim() ? loop : undefined } });
     }
     onClose();
   };
+
+  const loads = loadByDay(state, Array.from({ length: 7 }, (_, i) => addDays(today, i))).map((d) => (task && d.key === task.date ? { ...d, count: d.count - 1 } : d));
+  const busy = loads.find((d) => d.key === date && d.count >= 6);
+  const lighter = busy ? [...loads].filter((d) => d.key !== date).sort((a, b) => a.min - b.min)[0] : undefined;
 
   const enabledWorlds = (Object.keys(worlds) as World[]).filter(
     (w) => (w !== 'study' || state.settings.features.study) && (w !== 'dev' || state.settings.features.dev),
@@ -73,15 +80,37 @@ export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProjec
           <Chip key={p.value} label={p.label} active={priority === p.value} onPress={() => setPriority(p.value)} />
         ))}
       </Row>
-      <T style={s.label}>מתי</T>
+      <T style={s.label}>מתי · המספר הקטן = כמה משימות כבר יש באותו יום</T>
       <Row style={s.wrap}>
-        <Chip label="היום" active={date === today} onPress={() => setDate(today)} />
-        <Chip label="מחר" active={date === tomorrow} onPress={() => setDate(tomorrow)} />
-        {[2, 3, 4, 5, 6].map((n) => {
-          const k = addDays(today, n);
-          return <Chip key={k} label={`${hebrewDayLetters[fromKey(k).getDay()]}׳ ${formatDM(k)}`} active={date === k} onPress={() => setDate(k)} />;
-        })}
+        {loads.map((d, i) => (
+          <Pressable key={d.key} onPress={() => setDate(d.key)} style={[s.dchip, date === d.key && { backgroundColor: colors.ink, borderColor: colors.ink }]}>
+            <T style={[{ fontSize: 12, fontWeight: '700', textAlign: 'center' }, date === d.key && { color: '#fff' }]}>{i === 0 ? 'היום' : i === 1 ? 'מחר' : `${hebrewDayLetters[fromKey(d.key).getDay()]}׳ ${formatDM(d.key)}`}</T>
+            <View style={[s.load, { backgroundColor: d.pct > 70 ? '#E5484D' : d.pct > 40 ? '#E8A33B' : '#34C77B' }]}><T style={{ fontSize: 10, color: '#fff', fontWeight: '800', textAlign: 'center' }}>{d.count}</T></View>
+          </Pressable>
+        ))}
       </Row>
+      {busy && lighter && (
+        <Pressable onPress={() => setDate(lighter.key)} style={s.warn}>
+          <T style={{ fontSize: 12 }}>⚠️ היום הזה כבר עמוס ({busy.count} משימות). יום {hebrewDayLetters[fromKey(lighter.key).getDay()]}׳ פנוי יותר. <T style={{ fontWeight: '800', fontSize: 12 }}>להעביר?</T></T>
+        </Pressable>
+      )}
+      <Row style={s.wrap}>
+        <Chip label="דדליין רך (מתגלגל)" active={!hard} onPress={() => setHard(false)} />
+        <Chip label="דדליין קשיח" active={hard} color="#E5484D" onPress={() => setHard(true)} />
+      </Row>
+      {task?.steps && (
+        <View style={{ gap: 6 }}>
+          <T style={s.label}>שלבים</T>
+          {task.steps.map((st, i) => {
+            const cur = state.tasks.find((x) => x.id === task.id)?.steps?.[i] ?? st;
+            return (
+              <Pressable key={i} onPress={() => dispatch({ type: 'toggleStep', id: task.id, i })} style={s.step}>
+                <T style={[{ fontSize: 14 }, cur.done && { textDecorationLine: 'line-through', color: colors.muted }]}>{cur.done ? '☑' : '☐'}  {cur.t}</T>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
       <T style={s.label}>שעה (לא חובה)</T>
       <Row style={s.wrap}>
         <Chip label="בלי" active={hour === undefined} onPress={() => setHour(undefined)} />
@@ -177,4 +206,8 @@ const s = StyleSheet.create({
   input: { backgroundColor: '#fff', borderRadius: 12, padding: 12, fontSize: 16, textAlign: 'right', writingDirection: 'rtl', borderWidth: 1, borderColor: colors.line },
   label: { fontSize: 12, fontWeight: '700', color: '#55525a', marginTop: 4 },
   wrap: { flexWrap: 'wrap', gap: 6 },
+  dchip: { borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: '#fff', paddingHorizontal: 10, paddingVertical: 6, alignItems: 'center', gap: 3 },
+  load: { minWidth: 18, borderRadius: 9, paddingHorizontal: 4 },
+  warn: { backgroundColor: '#FFF4E0', borderRadius: 12, padding: 10 },
+  step: { backgroundColor: '#fff', borderRadius: 10, padding: 10 },
 });

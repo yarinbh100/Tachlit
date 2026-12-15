@@ -11,7 +11,7 @@ export const defaultState = (): State => ({
   summaries: [],
   settings: {
     rolloverHour: 22,
-    features: { rollover: true, heatStrip: true, habits: true, study: true, dev: true, projects: true, people: true, money: true, summary: true, health: true, ai: false },
+    features: { rollover: true, heatStrip: true, habits: true, study: true, dev: true, projects: true, people: true, money: true, summary: true, health: true, ai: false, tips: true, renewals: true },
   },
 });
 
@@ -28,17 +28,19 @@ export function planningDay(now: Date, rolloverHour: number): string {
 
 /** Moves every unfinished task dated before `today` to `today`, counting each move as a postponement. */
 export function rollover(state: State, today: string): State {
-  if (!state.settings.features.rollover) return state;
+  if (!state.settings.features.rollover) return generateRoutines(state, today);
   let changed = false;
   const tasks = state.tasks.map((t) => {
     if (!t.done && t.date < today) {
       changed = true;
-      return { ...t, date: today, postponed: t.postponed + 1, hour: undefined };
+      // Routine tasks don't pile up: tomorrow brings its own copy.
+      if (t.routineId) return { ...t, date: '', postponed: -1 };
+      return { ...t, date: today, postponed: t.postponed + 1, hour: undefined, priority: t.hard ? 2 : t.priority };
     }
     return t;
   });
-  if (!changed && state.lastRollover === today) return state;
-  return { ...state, tasks, lastRollover: today };
+  if (!changed && state.lastRollover === today) return generateRoutines(state, today);
+  return generateRoutines({ ...state, tasks: tasks.filter((t) => t.postponed !== -1), lastRollover: today }, today);
 }
 
 /** Sort for lists: open before done, higher priority first, then fewer postponements last, then oldest. */
@@ -95,9 +97,9 @@ export function nextTask(tasks: Task[]): Task | undefined {
 }
 
 export const PRESETS: Record<'simple' | 'balanced' | 'all', Record<string, boolean>> = {
-  simple: { rollover: true, heatStrip: false, habits: true, study: false, dev: false, projects: false, people: false, money: false, summary: false, health: false },
-  balanced: { rollover: true, heatStrip: true, habits: true, study: true, dev: true, projects: true, people: true, money: true, summary: true, health: true },
-  all: { rollover: true, heatStrip: true, habits: true, study: true, dev: true, projects: true, people: true, money: true, summary: true, health: true },
+  simple: { rollover: true, heatStrip: false, habits: true, study: false, dev: false, projects: false, people: false, money: false, summary: false, health: false, tips: false, renewals: false },
+  balanced: { rollover: true, heatStrip: true, habits: true, study: true, dev: true, projects: true, people: true, money: true, summary: true, health: true, tips: true, renewals: true },
+  all: { rollover: true, heatStrip: true, habits: true, study: true, dev: true, projects: true, people: true, money: true, summary: true, health: true, tips: true, renewals: true },
 };
 
 /** Project health light: red = stuck (no activity 7+ days with open tasks, or past deadline);
@@ -146,4 +148,53 @@ export function minutesUntilNext(events: CalEvent[], now: Date): number {
   const n = now.getHours() * 60 + now.getMinutes();
   const next = events.map((e) => e.hour * 60 + e.minute).filter((m) => m > n).sort((a, b) => a - b)[0];
   return Math.min(120, next !== undefined ? next - n : 120);
+}
+
+/** Does the routine run on this day? */
+export function routineOn(r: import('./types').Routine, key: string): boolean {
+  const d = new Date(key + 'T12:00:00');
+  if (!r.days.includes(d.getDay())) return false;
+  if (r.every === 1) return true;
+  const weeks = Math.floor((d.getTime() - new Date(r.anchor + 'T12:00:00').getTime()) / (7 * 864e5));
+  return ((weeks % 2) + 2) % 2 === 0;
+}
+
+/** Creates today's task for every routine due today, once. */
+export function generateRoutines(state: State, today: string): State {
+  const rs = state.routines ?? [];
+  const add: Task[] = [];
+  for (const r of rs) {
+    if (!routineOn(r, today)) continue;
+    if (state.tasks.some((t) => t.routineId === r.id && t.date === today)) continue;
+    add.push({
+      id: uid(), title: r.name, world: r.world, priority: 0, date: today, hour: r.hour, minutes: r.minutes,
+      done: false, postponed: 0, routineId: r.id, steps: r.steps.map((t) => ({ t, done: false })), createdAt: Date.now(),
+    });
+  }
+  return add.length ? { ...state, tasks: [...state.tasks, ...add] } : state;
+}
+
+/** Open tasks and planned minutes per day, for the weekly load map and the load check. */
+export function loadByDay(state: State, days: string[]) {
+  return days.map((k) => {
+    const tasks = state.tasks.filter((t) => t.date === k && !t.done);
+    const evMin = state.events.filter((e) => e.date === k).reduce((s, e) => s + e.minutes, 0);
+    const min = tasks.reduce((s, t) => s + t.minutes, 0) + evMin;
+    return { key: k, count: tasks.length, min, pct: Math.min(100, Math.round((min / (14 * 60)) * 100)) };
+  });
+}
+
+/** Weekly streak-aware habit progress: for perWeek habits, days done this week (Sunday-first). */
+export function habitWeek(h: import('./types').Habit, today: string) {
+  const d = new Date(today + 'T12:00:00');
+  const sunday = new Date(d);
+  sunday.setDate(d.getDate() - d.getDay());
+  let done = 0;
+  for (let i = 0; i < 7; i++) {
+    const x = new Date(sunday);
+    x.setDate(sunday.getDate() + i);
+    const k = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+    if ((h.log[k] ?? 0) >= h.target) done++;
+  }
+  return done;
 }
