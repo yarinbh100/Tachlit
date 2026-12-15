@@ -9,6 +9,11 @@ const CFG = 'tachlit/cloud/config';
 const META = 'tachlit/cloud/meta';
 
 type Config = { url: string; anonKey: string };
+/** Tachlit's own Supabase project. The publishable key is safe in the app: RLS guards every row. */
+const DEFAULT_CONFIG: Config = {
+  url: 'https://ysdnfthbmqysppusvxhi.supabase.co',
+  anonKey: 'sb_publishable_0Gp2mhU54RYtv43VXKZ4kw_m8LMbVaM',
+};
 type Meta = { syncedAt?: string; dirty?: boolean };
 export type SyncStatus = 'off' | 'signed-out' | 'syncing' | 'synced' | 'error';
 
@@ -61,7 +66,7 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
     Promise.all([AsyncStorage.getItem(CFG), AsyncStorage.getItem(META)]).then(([c, mt]) => {
       if (mt) meta.current = JSON.parse(mt);
       setLastSync(meta.current.syncedAt);
-      if (c) setCfg(JSON.parse(c));
+      setCfg(c ? JSON.parse(c) : DEFAULT_CONFIG);
     });
   }, []);
 
