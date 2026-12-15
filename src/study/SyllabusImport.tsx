@@ -8,6 +8,7 @@ import { pickFile, readFileText } from './fileText';
 import { CLAUDE_PROMPT, Imported, parseImport } from './logic';
 import { useStudy } from './store';
 import { parseSyllabus } from './syllabus';
+import { Academic, AcadDay, academicNow, looksAcademic, parseAcademic, Track } from './academic';
 
 const G = '#17876A';
 type ICourse = Imported['courses'][number];
@@ -34,11 +35,17 @@ export function SyllabusImport({ done }: { done: () => void }) {
   const [paste, setPaste] = useState('');
   const [advanced, setAdvanced] = useState(false);
   const [json, setJson] = useState('');
+  const [acad, setAcad] = useState<Academic>();
 
   const load = (text: string, name?: string) => {
     if (text.replace(/\s/g, '').length < 20) {
       setErr('לא מצאתי טקסט בקובץ. כנראה זה סריקה או תמונה. נסה את קובץ ה-PDF המקורי או קובץ Word.');
       return;
+    }
+    if (typeof window !== 'undefined') (window as any).__tachlitLastImport = text;
+    if (looksAcademic(text)) {
+      const a = parseAcademic(text);
+      if (a.semesters.length) { setAcad(a); setCourses(undefined); setFile(name); setErr(undefined); return; }
     }
     const r = parseSyllabus(text, today);
     setCourses(r.data.courses.map((c) => ({ ...c, exams: c.exams?.length ? c.exams : [{ date: '', moed: 'a' }] })));
@@ -97,10 +104,16 @@ export function SyllabusImport({ done }: { done: () => void }) {
   return (
     <>
       <T style={st.h1}>ייבוא סילבוס</T>
-      {!courses && (
+      {acad && <AcademicReview a={acad} file={file} onChange={setAcad} onCancel={() => setAcad(undefined)} onSave={() => {
+        sd({ type: 'set', patch: { academic: acad } });
+        setMsg(`נשמר לוח הזמנים האקדמי: ${acad.semesters.length} סמסטרים. הימים בלי לימודים וההשלמות מופיעים עכשיו ביומן.`);
+        setAcad(undefined);
+        setTimeout(done, 1400);
+      }} />}
+      {!courses && !acad && (
         <Card>
-          <T style={st.h2}>העלה את הסילבוס</T>
-          <T style={st.muted}>PDF, Word או טקסט. גם לוח מבחנים עובד. הקובץ נקרא בטלפון ולא נשלח לשום מקום.</T>
+          <T style={st.h2}>העלה סילבוס או לוח זמנים</T>
+          <T style={st.muted}>PDF, Word או טקסט: סילבוס של קורס, לוח מבחנים, או לוח הזמנים האקדמי של השנה. הקובץ נקרא בטלפון ולא נשלח לשום מקום.</T>
           {busy ? <Row style={{ gap: 8, paddingVertical: 10 }}><ActivityIndicator color={G} /><T>קורא את הקובץ…</T></Row>
             : <Btn label="📄 בחר קובץ" onPress={choose} />}
           <T style={[st.label, { marginTop: 10 }]}>או הדבק כאן את הטקסט (למשל מהאתר של המכללה)</T>
@@ -127,12 +140,12 @@ export function SyllabusImport({ done }: { done: () => void }) {
         </>
       )}
 
-      {!courses && (
+      {!courses && !acad && (
         <Pressable onPress={() => setAdvanced(!advanced)} style={{ paddingVertical: 6 }}>
           <T style={{ fontSize: 13, color: '#55525a', fontWeight: '700' }}>{advanced ? '▾' : '◂'} סילבוס סרוק או מסובך? דרך Claude</T>
         </Pressable>
       )}
-      {!courses && advanced && (
+      {!courses && !acad && advanced && (
         <Card>
           <T style={st.muted}>מעתיקים הנחיה ל-Claude, מצרפים את הקובץ, ומדביקים כאן את התשובה.</T>
           <Btn label="העתק הנחיה" dark={false} onPress={copyPrompt} />
@@ -194,5 +207,77 @@ function CourseReview({ c, onChange, onRemove }: { c: ICourse; onChange: (p: Par
         </Row>
       ))}
     </Card>
+  );
+}
+
+const KIND: Record<AcadDay['kind'], { l: string; bg: string; fg: string }> = {
+  off: { l: 'אין לימודים', bg: '#FDECEA', fg: '#9B1C1C' },
+  short: { l: 'יום מקוצר', bg: '#FFF4D6', fg: '#7A5200' },
+  makeup: { l: 'השלמה', bg: '#E8EEFB', fg: '#1D4F9E' },
+  exams: { l: 'בחינות', bg: '#E3F3EC', fg: '#0F5E48' },
+};
+const dm = (k: string) => `${k.slice(8, 10)}/${k.slice(5, 7)}`;
+const range = (d: { date: string; to?: string }) => `\u2066${dm(d.date)}${d.to && d.to !== d.date ? `–${dm(d.to)}` : ''}\u2069`;
+
+function AcademicReview({ a, file, onChange, onCancel, onSave }: { a: Academic; file?: string; onChange: (a: Academic) => void; onCancel: () => void; onSave: () => void }) {
+  const { today } = useStore();
+  const mine = a.days.filter((d) => d.track === 'all' || d.track === a.track);
+  const count = (k: AcadDay['kind']) => mine.filter((d) => d.kind === k).length;
+  const now = academicNow(a, today);
+  const [all, setAll] = useState(false);
+  const upcoming = mine.filter((d) => (d.to ?? d.date) >= today);
+  const shown = all ? upcoming : upcoming.slice(0, 10);
+  const setTrack = (t: Track) => onChange({ ...a, track: t });
+  return (
+    <>
+      <Card>
+        <T style={st.h2}>{file ? `זיהיתי לוח זמנים אקדמי${a.year ? ` ${a.year}` : ''}` : 'לוח זמנים אקדמי'}</T>
+        <T style={st.muted}>זה לא סילבוס של קורס, אלא הלו״ז של כל השנה. מה מצאתי:</T>
+        <Row style={{ gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+          <View style={pill('#E3F3EC')}><T style={{ fontSize: 12, color: '#0F5E48', fontWeight: '700' }}>✓ {a.semesters.length} סמסטרים</T></View>
+          {(['off', 'short', 'makeup'] as const).map((k) => count(k) ? <View key={k} style={pill(KIND[k].bg)}><T style={{ fontSize: 12, color: KIND[k].fg, fontWeight: '700' }}>{count(k)} × {KIND[k].l}</T></View> : null)}
+        </Row>
+        {a.special && (
+          <>
+            <T style={[st.label, { marginTop: 10 }]}>באיזה מסלול אתה? (יש תאריכים שונים)</T>
+            <Row style={{ gap: 6, flexWrap: 'wrap' }}>
+              <Chip label="שאר החוגים" active={a.track === 'rest'} color={G} onPress={() => setTrack('rest')} />
+              <Chip label={a.special.length > 34 ? a.special.slice(0, 34) + '…' : a.special} active={a.track === 'special'} color={G} onPress={() => setTrack('special')} />
+            </Row>
+          </>
+        )}
+        {now && 'week' in now && <T style={{ marginTop: 8, fontWeight: '700', color: G }}>היום: סמסטר {now.semester}׳, שבוע {now.week ?? '–'} מתוך {now.teachWeeks}. הבחינות מתחילות בעוד {now.daysToExams} ימים.</T>}
+      </Card>
+      {a.semesters.map((s) => {
+        const end = s.end[a.track] ?? s.end.rest;
+        const ex = s.examsStart[a.track] ?? s.examsStart.rest;
+        const teach = s.weeks.filter((w) => w.n > 0 && (!end || w.start <= end)).length;
+        const lastWeek = s.weeks[s.weeks.length - 1];
+        return (
+          <Card key={s.name}>
+            <T style={st.h2}>סמסטר {s.name}׳</T>
+            <Row style={{ justifyContent: 'space-between', marginTop: 4 }}><T style={st.muted}>פתיחה</T><T style={{ fontWeight: '700' }}>{toDM(s.start)}</T></Row>
+            {end && <Row style={{ justifyContent: 'space-between' }}><T style={st.muted}>סיום לימודים (כולל השלמות)</T><T style={{ fontWeight: '700' }}>{toDM(end)}</T></Row>}
+            {ex && <Row style={{ justifyContent: 'space-between' }}><T style={st.muted}>תחילת בחינות</T><T style={{ fontWeight: '700' }}>{toDM(ex)}</T></Row>}
+            {lastWeek && <Row style={{ justifyContent: 'space-between' }}><T style={st.muted}>סוף תקופת הבחינות</T><T style={{ fontWeight: '700' }}>{toDM(lastWeek.end)}</T></Row>}
+            <T style={[st.muted, { marginTop: 4 }]}>{teach} שבועות לימוד{s.weeks.some((w) => w.n === 0) ? ', כולל שבועות מיוחדים סביב החגים' : ''}.</T>
+          </Card>
+        );
+      })}
+      <Card>
+        <T style={st.h2}>ימים מיוחדים קרובים</T>
+        {shown.map((d, i) => (
+          <Row key={d.date + d.kind + i} style={{ gap: 8, paddingVertical: 6, borderTopWidth: i ? 1 : 0, borderTopColor: colors.soft, alignItems: 'center' }}>
+            <T style={{ fontSize: 12, fontWeight: '700', minWidth: 74 }}>{range(d)}</T>
+            <View style={pill(KIND[d.kind].bg)}><T style={{ fontSize: 11, color: KIND[d.kind].fg, fontWeight: '700' }}>{d.kind === 'short' && d.until ? `עד ${d.until}` : KIND[d.kind].l}</T></View>
+            <T style={{ flex: 1, fontSize: 13 }} numberOfLines={2}>{d.label}</T>
+            <Pressable hitSlop={8} accessibilityLabel="הסר" onPress={() => onChange({ ...a, days: a.days.filter((x) => x !== d) })}><T style={{ color: colors.muted }}>✕</T></Pressable>
+          </Row>
+        ))}
+        {upcoming.length > 10 && <Pressable onPress={() => setAll(!all)}><T style={{ color: G, fontWeight: '700', marginTop: 4 }}>{all ? 'הצג פחות' : `הצג את כל ה-${upcoming.length}`}</T></Pressable>}
+      </Card>
+      <Btn label="שמור לתכלית" onPress={onSave} />
+      <Btn label="ביטול" dark={false} onPress={onCancel} />
+    </>
   );
 }

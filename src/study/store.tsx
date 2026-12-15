@@ -16,7 +16,7 @@ type A =
   | { type: 'delTopic'; id: string }
   | { type: 'rate'; id: string; mastery: number }
   | { type: 'session'; x: Omit<Session, 'id'> }
-  | { type: 'set'; patch: Partial<Pick<StudyState, 'examMode' | 'capWork' | 'capFree'>> }
+  | { type: 'set'; patch: Partial<Pick<StudyState, 'examMode' | 'capWork' | 'capFree' | 'academic'>> }
   | { type: 'import'; data: Imported };
 
 function reducer(s: StudyState, a: A): StudyState {

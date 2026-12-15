@@ -1,3 +1,4 @@
+import { academicNow } from './academic';
 import { addDays, fromKey } from '../store/dates';
 import type { CalEvent, State as Main, Task } from '../store/types';
 import type { Course, Exam, Session, StudyState, Topic } from './types';
@@ -69,6 +70,8 @@ export function blockMinutes(sessions: Session[]) {
 export function examModeOn(s: StudyState, today: string) {
   if (s.examMode !== 'auto') return s.examMode === 'on';
   const next = upcoming(s, today)[0];
+  const ac = academicNow(s.academic, today);
+  if (ac && 'inExams' in ac && ac.daysToExams !== undefined && ac.daysToExams <= 7) return true;
   return !!next && daysBetween(today, next.date) <= 7;
 }
 

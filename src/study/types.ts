@@ -27,6 +27,8 @@ export type StudyState = {
   sessions: Session[];
   /** Exam-week mode: auto = on when an exam is within 7 days. */
   examMode: 'auto' | 'on' | 'off';
+  /** Academic year calendar (semesters, days off, make-up days), from an uploaded file. */
+  academic?: import('./academic').Academic;
   /** Daily study cap in minutes on a working day and on a free day. */
   capWork: number;
   capFree: number;

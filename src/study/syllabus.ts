@@ -113,7 +113,7 @@ function examTable(lines: string[], today: string): ICourse[] | undefined {
   for (const l of rows) {
     const date = datesIn(l, today)[0];
     const name = clean(l.replace(/מועד\s*[אב]['׳]?|מועד\s*(ראשון|שני)|בחינ\S*|מבחן|סופי|אולם\s*\S+|חדר\s*\S+|exam|final/gi, '')).replace(/\s*\d{3,}[-\d]*/g, '').trim();
-    if (name.length < 2 || name.length > 60) continue;
+    if (name.length < 2 || name.length > 60 || /סמסטר|שבוע|השלמ|החוגים|לימודים|הקמפוס|יום\s+(ראשון|שני|שלישי|רביעי|חמישי|שישי)|^MBA/.test(name)) continue;
     const c = by.get(name) ?? { name, exams: [] };
     c.exams!.push({ date, moed: MOED_B.test(l) || c.exams!.length ? 'b' : 'a' });
     by.set(name, c);

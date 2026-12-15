@@ -6,6 +6,7 @@ import { Ring } from '../components/Ring';
 import { TaskEditor } from '../components/TaskSheets';
 import { upcoming } from '../study/logic';
 import { useStudy } from '../study/store';
+import { academicOn } from '../study/academic';
 import { Sheet } from '../components/Sheet';
 import { Btn, Chip, Row, T } from '../components/ui';
 import { addDays, formatDM, fromKey, hebrewDayLetters, weekOf } from '../store/dates';
@@ -104,6 +105,7 @@ export function CalendarScreen() {
                   <Row style={{ gap: 6 }}>
                     <T style={{ fontWeight: '800' }}>{k === today ? 'היום' : `${hebrewDayLetters[d.getDay()]}׳`} · {formatDM(k)}</T>
                     {hol.map((h) => <View key={h.name} style={s.hol}><T style={{ fontSize: 11, fontWeight: '700', color: '#8A5A00' }}>{h.name}</T></View>)}
+                    <AcadChips k={k} />
                   </Row>
                   <T style={{ fontSize: 12, color: colors.muted }}>תצוגת יום ›</T>
                 </Row>
@@ -142,6 +144,24 @@ export function CalendarScreen() {
 const VIEWS: { k: 'sections' | 'agenda' | 'day' | '3day' | 'week' | 'month'; l: string }[] = [
   { k: 'sections', l: 'סקשנים' }, { k: 'agenda', l: 'רשימה' }, { k: 'day', l: 'יום' }, { k: '3day', l: '3 ימים' }, { k: 'week', l: 'שבוע' }, { k: 'month', l: 'חודש' },
 ];
+
+/** College calendar marks for a day: no classes, short day, make-up day. */
+function AcadChips({ k }: { k: string }) {
+  const { st } = useStudy();
+  const items = academicOn(st.academic, k);
+  if (!items.length) return null;
+  return (
+    <>
+      {items.slice(0, 2).map((d, i) => (
+        <View key={i} style={[s.hol, { backgroundColor: d.kind === 'off' ? '#FDECEA' : d.kind === 'makeup' ? '#E8EEFB' : '#FFF4D6' }]}>
+          <T style={{ fontSize: 11, fontWeight: '700', color: d.kind === 'off' ? '#9B1C1C' : d.kind === 'makeup' ? '#1D4F9E' : '#7A5200' }} numberOfLines={1}>
+            {d.kind === 'off' ? `אין לימודים · ${d.label}` : d.kind === 'short' ? `לימודים עד ${d.until ?? ''}` : d.label.length > 22 ? d.label.slice(0, 22) + '…' : d.label}
+          </T>
+        </View>
+      ))}
+    </>
+  );
+}
 
 const HEAT = ['#EFECE5', '#F8D9C4', '#F3B48C', '#EE9160', '#E8743B', '#C9561F'];
 const SECTION_BUDGET = 6 * 60;
@@ -226,6 +246,7 @@ function SectionsView({ anchor, setAnchor, onEditEvent, onAddEvent }: { anchor: 
         <Row style={{ gap: 6 }}>
           <T style={{ fontWeight: '800' }}>{anchor === today ? 'היום' : `יום ${hebrewDayLetters[d.getDay()]}׳`} · {'⁦'}{formatDM(anchor)}{'⁩'}</T>
           {hol.map((h) => <View key={h.name} style={s.hol}><T style={{ fontSize: 11, fontWeight: '700', color: '#8A5A00' }}>{h.name}</T></View>)}
+          <AcadChips k={anchor} />
           {anchor !== today && <Pressable onPress={() => setAnchor(today)}><T style={{ fontSize: 12, color: '#B8501C', fontWeight: '700' }}>להיום</T></Pressable>}
         </Row>
         <Pressable onPress={() => setAnchor(addDays(anchor, 7))} style={s.pill} accessibilityLabel="שבוע הבא"><T style={s.pillT}>‹</T></Pressable>

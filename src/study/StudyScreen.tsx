@@ -13,6 +13,7 @@ import {
 } from './logic';
 import { useStudy } from './store';
 import { SyllabusImport } from './SyllabusImport';
+import { AcademicStrip } from './AcademicStrip';
 import type { Course } from './types';
 
 const G = '#1E9C7A';
@@ -64,9 +65,10 @@ function Home({ go }: { go: (t: string) => void }) {
     return (
       <>
         <T style={st.h1}>לימודים</T>
+        <AcademicStrip s={s} today={today} />
         <Card>
           <T style={st.h2}>בוא נבנה את הסמסטר</T>
-          <T style={st.muted}>שלח לסוכן סילבוס או לוח מבחנים (גם צילום מסך מהאפליקציה של פרס), והוא יסדר קורסים, מבחנים ונושאים.</T>
+          <T style={st.muted}>העלה סילבוס, לוח מבחנים או את לוח הזמנים האקדמי, והאפליקציה תסדר קורסים, מבחנים, נושאים וימים בלי לימודים.</T>
           <View style={{ height: 6 }} />
           <Btn label="ייבוא סילבוס מקובץ" onPress={() => go('import')} />
           <View style={{ height: 6 }} />
@@ -86,6 +88,7 @@ function Home({ go }: { go: (t: string) => void }) {
         {mode && <View style={{ backgroundColor: '#fdecea', borderRadius: 99, paddingHorizontal: 10, paddingVertical: 4 }}><T style={{ fontSize: 12, fontWeight: '700', color: '#D9485F' }}>שבוע מבחנים</T></View>}
       </Row>
 
+      <AcademicStrip s={s} today={today} />
       {/* Top: nearest exam with readiness + countdown strip of all exams */}
       <Card>
         {fc ? (
