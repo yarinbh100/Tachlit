@@ -25,9 +25,18 @@ async function sha256(t: string) {
   return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 }
 
+// Device tokens are kept only as a hash ("h:" + sha256), so a copy of the table can't act for a phone.
+const hashed = async (token: string) => 'h:' + (await sha256(token));
+async function tokenMatches(stored: string | null, token: string) {
+  if (typeof token !== 'string' || !stored) return false;
+  return stored === (await hashed(token)) || stored === token; // plain = registered before hashing
+}
+
 async function device(endpoint: string, token: string) {
   const { data } = await db.from('push_devices').select('*').eq('endpoint', endpoint).maybeSingle();
-  return data && data.token === token ? data : null;
+  if (!data || !(await tokenMatches(data.token, token))) return null;
+  if (!data.token.startsWith('h:')) await db.from('push_devices').update({ token: await hashed(token) }).eq('id', data.id);
+  return data;
 }
 
 type SendResult = { ok: boolean; status?: number; reason?: string };
@@ -82,8 +91,8 @@ Deno.serve(async (req) => {
     const sub = body.subscription;
     if (!sub?.endpoint || !sub?.keys?.p256dh || !sub?.keys?.auth || typeof body.token !== 'string' || body.token.length < 20) return json({ error: 'bad request' }, 400);
     const existing = await db.from('push_devices').select('id, token').eq('endpoint', sub.endpoint).maybeSingle();
-    if (existing.data && existing.data.token !== body.token) return json({ error: 'forbidden' }, 403);
-    const { error } = await db.from('push_devices').upsert({ endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth, token: body.token, last_seen: new Date().toISOString() }, { onConflict: 'endpoint' });
+    if (existing.data && !(await tokenMatches(existing.data.token, body.token))) return json({ error: 'forbidden' }, 403);
+    const { error } = await db.from('push_devices').upsert({ endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth, token: await hashed(body.token), last_seen: new Date().toISOString() }, { onConflict: 'endpoint' });
     return error ? json({ error: error.message }, 500) : json({ ok: true });
   }
 

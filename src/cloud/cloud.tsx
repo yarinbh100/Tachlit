@@ -153,6 +153,9 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
       } else setError('הסיסמה לא פותחת את ההצפנה. התנתק והתחבר מחדש עם הסיסמה הנכונה');
       return;
     }
+    // A backup saved before end-to-end encryption is still readable on the server: re-upload it sealed.
+    const legacy = !row.app?.enc || !row.money?.enc;
+    if (legacy) setTimeout(() => { push(); }, 1500);
     const remoteNewer = !meta.current.syncedAt || data.updated_at > meta.current.syncedAt;
     if (remoteNewer && !meta.current.dirty && data.app?.version) {
       applyingRemote.current = true;
