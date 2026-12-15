@@ -371,7 +371,7 @@ function Exams({ go }: { go: (t: string) => void }) {
   const backups = s.exams.filter((e) => e.moed === 'b' && e.date >= today);
   const courseIds = [...new Set(exams.map((e) => e.courseId))];
   const sem = currentSemester(s.academic, today);
-  const missing = s.courses.filter((c) => c.grade == null && !s.exams.some((e) => e.courseId === c.id && e.moed === 'a' && e.date >= today));
+  const missing = s.courses.filter((c) => c.grade == null && !c.noExam && !s.exams.some((e) => e.courseId === c.id && e.moed === 'a' && e.date >= today));
   const outside = (k?: string) => !!k && !!sem?.examsStart && !!sem.examsEnd && (k < sem.examsStart || k > sem.examsEnd);
   const saveRow = (cid: string) => {
     const d = draft[cid]; if (!d) return;
@@ -433,7 +433,8 @@ function Exams({ go }: { go: (t: string) => void }) {
               <Gauge p={r / 100} color={readyColor(r)} size={52}><T style={{ fontWeight: '800', fontSize: 12, textAlign: 'center' }}>{r}%</T></Gauge>
               <View style={{ flex: 1 }}>
                 <T style={st.h2}>{c.name}</T>
-                <T style={st.muted}>{formatDM(e.date)} · עוד {daysBetween(today, e.date)} יום · {e.weight}% מהציון{b ? ` · מועד ב׳ ${formatDM(b.date)}` : ''}</T>
+                <T style={st.muted}>{formatDM(e.date)}{e.hour !== undefined ? ` בשעה ${String(e.hour).padStart(2, '0')}:${String(e.minute ?? 0).padStart(2, '0')}` : ''} · עוד {daysBetween(today, e.date)} ימים{b ? ` · מועד ב׳ ${formatDM(b.date)}` : ''}</T>
+                {e.format ? <T style={st.muted}>{e.format}{e.room ? ` · חדר ${e.room}` : ''}</T> : null}
                 <T style={st.muted}>כדי להגיע ל-{c.target} צריך {requiredExam(c, e.weight)} במבחן</T>
               </View>
             </Row>

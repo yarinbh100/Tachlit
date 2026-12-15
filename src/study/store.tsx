@@ -41,7 +41,7 @@ function reducer(s: StudyState, a: A): StudyState {
         if (!ic?.name) continue;
         let c = next.courses.find((x) => x.name.trim() === ic.name.trim());
         if (!c) {
-          c = { id: uid(), name: ic.name.trim(), semester: (ic as any).semester, credits: ic.credits ?? 3, target: 85, difficulty: 3, color: COURSE_COLORS[next.courses.length % COURSE_COLORS.length] };
+          c = { id: uid(), name: ic.name.trim(), semester: ic.semester, code: ic.code, lecturer: ic.lecturer, noExam: ic.noExam, credits: ic.credits ?? 3, target: 85, difficulty: 3, color: COURSE_COLORS[next.courses.length % COURSE_COLORS.length] };
           next = { ...next, courses: [...next.courses, c] };
         } else if (ic.credits) {
           const id = c.id;
@@ -51,10 +51,12 @@ function reducer(s: StudyState, a: A): StudyState {
         for (const e of ic.exams ?? []) {
           if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date)) continue;
           const moed = e.moed === 'b' ? 'b' : 'a';
+          const extra = { hour: e.hour, minute: e.minute, minutes: e.minutes, format: e.format, room: e.room };
+          Object.keys(extra).forEach((k) => (extra as any)[k] === undefined && delete (extra as any)[k]);
           const same = next.exams.find((x) => x.courseId === cid && x.moed === moed);
           next = same
-            ? { ...next, exams: next.exams.map((x) => (x.id === same.id ? { ...x, date: e.date, weight: e.weight ?? x.weight } : x)) }
-            : { ...next, exams: [...next.exams, { id: uid(), courseId: cid, date: e.date, moed, weight: e.weight ?? 60 }] };
+            ? { ...next, exams: next.exams.map((x) => (x.id === same.id ? { ...x, ...extra, date: e.date, weight: e.weight ?? x.weight } : x)) }
+            : { ...next, exams: [...next.exams, { id: uid(), courseId: cid, date: e.date, moed, weight: e.weight ?? 60, ...extra }] };
         }
         for (const t of ic.topics ?? []) {
           if (!t?.name || next.topics.some((x) => x.courseId === cid && x.name === t.name)) continue;

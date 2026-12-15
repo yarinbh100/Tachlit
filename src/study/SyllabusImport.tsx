@@ -8,6 +8,7 @@ import { pickFile, readFileText } from './fileText';
 import { CLAUDE_PROMPT, Imported, parseImport } from './logic';
 import { useStudy } from './store';
 import { parseSyllabus } from './syllabus';
+import { parseExamRows, readSheetRows, SheetExam, shortType } from './examSheet';
 import { Academic, AcadDay, academicNow, currentSemester, looksAcademic, parseAcademic, Track } from './academic';
 
 const G = '#17876A';
@@ -24,7 +25,7 @@ function fromDM(s: string): string {
 /** Syllabus import: pick a file (or paste text), the app reads it on the device, you check and save. */
 export function SyllabusImport({ done }: { done: () => void }) {
   const { sd, st: study } = useStudy();
-  const { dispatch, today } = useStore();
+  const { dispatch, today, state } = useStore();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string>();
   const [msg, setMsg] = useState<string>();
@@ -36,6 +37,7 @@ export function SyllabusImport({ done }: { done: () => void }) {
   const [advanced, setAdvanced] = useState(false);
   const [json, setJson] = useState('');
   const [acad, setAcad] = useState<Academic>();
+  const [sheet, setSheet] = useState<(SheetExam & { on: boolean })[]>();
 
   const load = (text: string, name?: string) => {
     if (text.replace(/\s/g, '').length < 20) {
@@ -54,10 +56,17 @@ export function SyllabusImport({ done }: { done: () => void }) {
   const choose = async () => {
     setErr(undefined); setMsg(undefined);
     if (Platform.OS !== 'web') { setErr('העלאת קובץ זמינה באפליקציה מהמסך הבית (tachlit.pages.dev).'); return; }
-    const f = await pickFile();
+    const f = await pickFile('.pdf,.docx,.txt,.xlsx,.xls,.csv,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv,text/plain');
     if (!f) return;
     setBusy(true);
     try {
+      if (/\.(xlsx|xls|csv)$/i.test(f.name)) {
+        const rows = readSheetRows(new Uint8Array(await f.arrayBuffer()));
+        const ex = parseExamRows(rows);
+        if (!ex) { setErr('לא מצאתי בגיליון עמודות של קורס ותאריך. זה לוח בחינות?'); return; }
+        setSheet(ex.map((e) => ({ ...e, on: true }))); setFile(f.name); setCourses(undefined); setAcad(undefined);
+        return;
+      }
       const r = await readFileText(f);
       load(r.text, f.name);
     } catch (e: any) {
@@ -105,16 +114,42 @@ export function SyllabusImport({ done }: { done: () => void }) {
   return (
     <>
       <T style={st.h1}>ייבוא סילבוס</T>
+      {sheet && <ExamPlanReview rows={sheet} onChange={setSheet} onCancel={() => setSheet(undefined)} onSave={() => {
+        const on = sheet.filter((r) => r.on);
+        const byCourse = new Map<string, Imported['courses'][number]>();
+        for (const r of on) {
+          if (r.kind !== 'exam') continue;
+          const c = byCourse.get(r.course) ?? { name: r.course, code: r.code, lecturer: r.lecturer, semester: r.semester && r.semester.length <= 4 ? r.semester : currentSemester(study.academic, today)?.name, exams: [] };
+          c.exams!.push({ date: r.date, moed: r.moed, hour: r.hour, minute: r.minute, minutes: r.minutes, format: shortType(r.type), room: r.room });
+          byCourse.set(r.course, c);
+        }
+        for (const r of on) if (r.kind === 'paper' && !byCourse.has(r.course)) byCourse.set(r.course, { name: r.course, code: r.code, lecturer: r.lecturer, semester: r.semester && r.semester.length <= 4 ? r.semester : undefined, noExam: true, exams: [] });
+        sd({ type: 'import', data: { courses: [...byCourse.values()] } });
+        const evs = new Set(state.events.map((e) => `${e.title}|${e.date}`));
+        let n = 0;
+        for (const r of on) {
+          if (r.kind === 'exam') {
+            const title = `מבחן ב${r.course}${r.moedN > 1 ? ` (מועד ${r.moedN === 2 ? 'ב׳' : 'ג׳'})` : ''}`;
+            if (!evs.has(`${title}|${r.date}`)) { dispatch({ type: 'upsertEvent', e: { title, date: r.date, hour: r.hour ?? 9, minute: r.minute ?? 0, minutes: r.minutes ?? 120, place: r.room } }); n++; }
+          } else if (r.date >= today && !state.tasks.some((t) => t.title === `להגיש עבודה ב${r.course}` && t.date === r.date)) {
+            dispatch({ type: 'addTask', task: { title: `להגיש עבודה ב${r.course}`, world: 'study', priority: 3, date: r.date, minutes: 30, hard: true } as any });
+          }
+        }
+        const exams = on.filter((r) => r.kind === 'exam').length, papers = on.length - exams;
+        setMsg(`נכנסו ${exams} מבחנים${papers ? ` ו-${papers === 1 ? 'עבודה אחת' : `${papers} עבודות`}` : ''}. הם מופיעים ביומן, בלשונית מבחנים ובמסך היום.`);
+        setSheet(undefined);
+        setTimeout(done, 1600);
+      }} />}
       {acad && <AcademicReview a={acad} file={file} onChange={setAcad} onCancel={() => setAcad(undefined)} onSave={() => {
         sd({ type: 'set', patch: { academic: acad } });
         setMsg(`נשמר לוח הזמנים האקדמי: ${acad.semesters.length} סמסטרים. הימים בלי לימודים וההשלמות מופיעים עכשיו ביומן.`);
         setAcad(undefined);
         setTimeout(done, 1400);
       }} />}
-      {!courses && !acad && (
+      {!courses && !acad && !sheet && (
         <Card>
           <T style={st.h2}>העלה סילבוס או לוח זמנים</T>
-          <T style={st.muted}>PDF, Word או טקסט: סילבוס של קורס, לוח מבחנים, או לוח הזמנים האקדמי של השנה. הקובץ נקרא בטלפון ולא נשלח לשום מקום.</T>
+          <T style={st.muted}>סילבוס של קורס, לוח הבחינות מהידיעון (אקסל), או הלו״ז האקדמי של השנה. PDF, Word, אקסל או טקסט. הקובץ נשאר בטלפון.</T>
           {busy ? <Row style={{ gap: 8, paddingVertical: 10 }}><ActivityIndicator color={G} /><T>קורא את הקובץ…</T></Row>
             : <Btn label="📄 בחר קובץ" onPress={choose} />}
           <T style={[st.label, { marginTop: 10 }]}>או הדבק כאן את הטקסט (למשל מהאתר של המכללה)</T>
@@ -141,12 +176,12 @@ export function SyllabusImport({ done }: { done: () => void }) {
         </>
       )}
 
-      {!courses && !acad && (
+      {!courses && !acad && !sheet && (
         <Pressable onPress={() => setAdvanced(!advanced)} style={{ paddingVertical: 6 }}>
           <T style={{ fontSize: 13, color: '#55525a', fontWeight: '700' }}>{advanced ? '▾' : '◂'} סילבוס סרוק או מסובך? דרך Claude</T>
         </Pressable>
       )}
-      {!courses && !acad && advanced && (
+      {!courses && !acad && !sheet && advanced && (
         <Card>
           <T style={st.muted}>מעתיקים הנחיה ל-Claude, מצרפים את הקובץ, ומדביקים כאן את התשובה.</T>
           <Btn label="העתק הנחיה" dark={false} onPress={copyPrompt} />
@@ -279,6 +314,48 @@ function AcademicReview({ a, file, onChange, onCancel, onSave }: { a: Academic; 
         {upcoming.length > 10 && <Pressable onPress={() => setAll(!all)}><T style={{ color: G, fontWeight: '700', marginTop: 4 }}>{all ? 'הצג פחות' : `הצג את כל ה-${upcoming.length}`}</T></Pressable>}
       </Card>
       <Btn label="שמור לתכלית" onPress={onSave} />
+      <Btn label="ביטול" dark={false} onPress={onCancel} />
+    </>
+  );
+}
+
+const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+const hhmm = (h?: number, m?: number) => (h === undefined ? '' : `${String(h).padStart(2, '0')}:${String(m ?? 0).padStart(2, '0')}`);
+const howLong = (m?: number) => {
+  if (!m) return '';
+  const h = Math.floor(m / 60), r = m % 60;
+  const hs = h === 1 ? 'שעה' : h === 2 ? 'שעתיים' : h ? `${h} שעות` : '';
+  const rs = r === 15 ? 'רבע' : r === 30 ? 'חצי' : r === 45 ? '45 דק׳' : r ? `${r} דק׳` : '';
+  return h && rs ? `${hs} ו${rs}` : hs || rs;
+};
+
+function ExamPlanReview({ rows, onChange, onCancel, onSave }: { rows: (SheetExam & { on: boolean })[]; onChange: (r: (SheetExam & { on: boolean })[]) => void; onCancel: () => void; onSave: () => void }) {
+  const sorted = [...rows].sort((a, b) => a.date.localeCompare(b.date));
+  const exams = rows.filter((r) => r.kind === 'exam').length;
+  return (
+    <>
+      <Card>
+        <T style={st.h2}>לוח הבחינות שלך</T>
+        <T style={st.muted}>{exams} מבחנים{rows.length > exams ? ` ו-${rows.length - exams === 1 ? 'עבודה להגשה' : `${rows.length - exams} עבודות להגשה`}` : ''}. מה שלא צריך, אפשר להוריד את הסימון.</T>
+      </Card>
+      {sorted.map((r) => {
+        const d = new Date(r.date + 'T12:00:00');
+        return (
+          <Pressable key={r.course + r.date + r.moedN} onPress={() => onChange(rows.map((x) => (x === r ? { ...x, on: !x.on } : x)))} accessibilityRole="checkbox" accessibilityState={{ checked: r.on }}>
+            <Card style={{ opacity: r.on ? 1 : 0.45 }}>
+              <Row style={{ justifyContent: 'space-between', gap: 8 }}>
+                <T style={[st.h2, { flex: 1 }]} numberOfLines={2}>{r.course}</T>
+                <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: G, backgroundColor: r.on ? G : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{r.on && <T style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>✓</T>}</View>
+              </Row>
+              <T style={{ fontWeight: '700', marginTop: 2 }}>
+                {r.kind === 'paper' ? 'הגשת עבודה' : r.moedN > 1 ? `מועד ${r.moedN === 2 ? 'ב׳' : 'ג׳'}` : 'מועד א׳'} · יום {DAYS[d.getDay()]} {toDM(r.date).slice(0, 5)}{r.kind === 'exam' && r.hour !== undefined ? ` · ${hhmm(r.hour, r.minute)}` : ''}
+              </T>
+              {r.kind === 'exam' && <T style={st.muted}>{[howLong(r.minutes), shortType(r.type), r.room].filter(Boolean).join(' · ')}</T>}
+            </Card>
+          </Pressable>
+        );
+      })}
+      <Btn label="הכנס ללוח שלי" onPress={onSave} />
       <Btn label="ביטול" dark={false} onPress={onCancel} />
     </>
   );

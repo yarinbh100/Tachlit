@@ -13,9 +13,13 @@ export type Course = {
   grade?: number;
   /** Semester name from the academic calendar (א, ב, קיץ). */
   semester?: string;
+  code?: string;
+  lecturer?: string;
+  /** Graded by a paper, no exam. */
+  noExam?: boolean;
 };
 
-export type Exam = { id: string; courseId: string; date: string; moed: 'a' | 'b'; /** Share of the final grade, %. */ weight: number };
+export type Exam = { id: string; courseId: string; date: string; moed: 'a' | 'b'; /** Share of the final grade, %. */ weight: number; hour?: number; minute?: number; minutes?: number; /** Exam format, short ("אמריקאית, בקמפוס"). */ format?: string; room?: string };
 
 export type Topic = { id: string; courseId: string; name: string; /** Approximate share of the exam, %. */ weight: number; /** Self rating 1-5. */ mastery: number };
 

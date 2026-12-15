@@ -196,7 +196,7 @@ export const CLAUDE_PROMPT = `קרא את הקובץ המצורף (סילבוס,
 {"courses":[{"name":"שם הקורס","credits":3,"exams":[{"date":"YYYY-MM-DD","moed":"a","weight":60}],"topics":[{"name":"נושא","weight":20}],"assignments":[{"title":"מטלה 1","date":"YYYY-MM-DD","weight":10}]}]}
 weight של מבחן = אחוז מהציון הסופי. weight של נושא = הערכה כמה מהמבחן הוא שווה (לפי שעות בסילבוס). moed: "a" או "b". אם חסר מידע, השמט את השדה.`;
 
-export type Imported = { courses: { name: string; credits?: number; exams?: { date: string; moed?: 'a' | 'b'; weight?: number }[]; topics?: { name: string; weight?: number }[]; assignments?: { title: string; date: string; weight?: number }[] }[] };
+export type Imported = { courses: { name: string; credits?: number; exams?: { date: string; moed?: 'a' | 'b'; weight?: number; hour?: number; minute?: number; minutes?: number; format?: string; room?: string }[]; semester?: string; code?: string; lecturer?: string; noExam?: boolean; topics?: { name: string; weight?: number }[]; assignments?: { title: string; date: string; weight?: number }[] }[] };
 
 export function parseImport(text: string): Imported | undefined {
   const m = text.match(/\{[\s\S]*\}/);
