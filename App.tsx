@@ -20,6 +20,7 @@ import { HealthProvider } from './src/health/store';
 import { HealthScreen } from './src/health/HealthScreen';
 import { StudyScreen } from './src/study/StudyScreen';
 import { CloudProvider } from './src/cloud/cloud';
+import { PushScheduler, registerSW } from './src/notify/push';
 import { StoreProvider, useStore } from './src/store/store';
 import { colors, shadow } from './src/theme';
 
@@ -102,6 +103,8 @@ function Shell() {
   );
 }
 
+registerSW();
+
 export default function App() {
   return (
     <StoreProvider>
@@ -112,6 +115,7 @@ export default function App() {
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
         <StatusBar style="dark" />
         <Shell />
+        <PushScheduler />
       </SafeAreaView>
         </CloudProvider>
         </HealthProvider>

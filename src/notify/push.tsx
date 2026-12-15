@@ -1,0 +1,204 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import React, { useEffect, useRef, useState } from 'react';
+import { Platform, Pressable, View } from 'react-native';
+import { useHealth } from '../health/store';
+import { addDays, dayKey } from '../store/dates';
+import { useStore } from '../store/store';
+import type { State } from '../store/types';
+import { colors } from '../theme';
+import { Row, T } from '../components/ui';
+
+/** Push server: Supabase edge function "push" (VAPID keys live in its Vault). */
+const ENDPOINT = 'https://ysdnfthbmqysppusvxhi.supabase.co/functions/v1/push';
+const VAPID = 'BCT5pfN95DQD0J5NtqDkS4cXmeUxs87nF2KCQDsI38Cmz9BhBfiNrrn50K2aAfzsX7E3z2PqWitTdOSp6BAhtQ0';
+const KEY = 'tachlit/push/v1';
+
+type Saved = { token: string; endpoint: string };
+type Item = { at: string; title: string; body: string; tag: string };
+
+const web = Platform.OS === 'web' && typeof window !== 'undefined';
+export const pushSupported = () => web && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+export const isStandalone = () =>
+  web && (window.matchMedia?.('(display-mode: standalone)').matches || (navigator as any).standalone === true);
+export const isIOS = () => web && /iPhone|iPad|iPod/.test(navigator.userAgent);
+
+/** Registers the service worker once (web only). Safe to call on every launch. */
+export function registerSW() {
+  if (!web || !('serviceWorker' in navigator)) return;
+  if (location.protocol !== 'https:' && location.hostname !== 'localhost') return;
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+async function call(body: object) {
+  const r = await fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(`push ${r.status}`);
+  return r.json();
+}
+const b64ToBytes = (b: string) => {
+  const s = atob((b + '='.repeat((4 - (b.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(s, (c) => c.charCodeAt(0));
+};
+const randomToken = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), (x) => x.toString(16).padStart(2, '0')).join('');
+
+async function loadSaved(): Promise<Saved | undefined> {
+  const raw = await AsyncStorage.getItem(KEY);
+  return raw ? JSON.parse(raw) : undefined;
+}
+
+/** Must run from a tap: asks permission, subscribes, registers this device. */
+export async function enablePush(): Promise<string | undefined> {
+  if (!pushSupported()) return isIOS() && !isStandalone() ? 'באייפון: קודם הוסף למסך הבית ופתח משם' : 'הדפדפן הזה לא תומך בהתראות';
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') return 'ההרשאה נדחתה. אפשר לאשר בהגדרות הטלפון';
+  const reg = await navigator.serviceWorker.register('./sw.js');
+  await navigator.serviceWorker.ready;
+  const fresh = () => reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(VAPID) });
+  let sub = (await reg.pushManager.getSubscription()) ?? (await fresh());
+  const saved = (await loadSaved()) ?? { token: randomToken(), endpoint: '' };
+  try {
+    await call({ action: 'register', subscription: sub.toJSON(), token: saved.token });
+  } catch {
+    // An old subscription from a lost token: start over with a new one.
+    await sub.unsubscribe();
+    sub = await fresh();
+    await call({ action: 'register', subscription: sub.toJSON(), token: saved.token });
+  }
+  await AsyncStorage.setItem(KEY, JSON.stringify({ token: saved.token, endpoint: sub.endpoint }));
+  return undefined;
+}
+export async function disablePush() {
+  if (!web || !('serviceWorker' in navigator)) return;
+  const reg = await navigator.serviceWorker.getRegistration();
+  const sub = await reg?.pushManager.getSubscription();
+  const saved = await loadSaved();
+  if (saved) await call({ action: 'schedule', endpoint: saved.endpoint, token: saved.token, items: [] }).catch(() => {});
+  await sub?.unsubscribe();
+  await AsyncStorage.removeItem(KEY);
+}
+export async function testPush() {
+  const saved = await loadSaved();
+  if (!saved) return 'ההתראות עוד לא הופעלו';
+  await call({ action: 'test', endpoint: saved.endpoint, token: saved.token });
+  return undefined;
+}
+
+const at = (date: string, h: number, m = 0, minusMin = 0) => {
+  const [y, mo, d] = date.split('-').map(Number);
+  return new Date(y, mo - 1, d, h, m - minusMin);
+};
+const hm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+
+/** Next 7 days of reminders, built on the device. Health items stay generic: no medicine names leave the phone. */
+export function buildSchedule(s: State, medTimes: string[], now = new Date()): Item[] {
+  const today = dayKey(now);
+  const days = Array.from({ length: 7 }, (_, i) => addDays(today, i));
+  const inRange = (d: Date) => d > now && d.getTime() < now.getTime() + 7 * 864e5;
+  const out: Item[] = [];
+  const push = (d: Date, title: string, body: string, tag: string) => inRange(d) && out.push({ at: d.toISOString(), title, body, tag });
+  const f = s.settings.features;
+
+  for (const t of s.tasks) {
+    if (t.done || t.hour == null || !days.includes(t.date)) continue;
+    const d = at(t.date, t.hour, 0, 10);
+    push(d, t.title, `מתחיל ב-${t.hour}:00`, `task-${t.id}`);
+  }
+  for (const e of s.events) {
+    if (!days.includes(e.date)) continue;
+    const d = at(e.date, e.hour, e.minute, 15);
+    push(d, e.title, `בעוד 15 דק׳${e.place ? ` · ${e.place}` : ''}`, `ev-${e.id}`);
+  }
+  if (f.habits !== false)
+    for (const h of s.habits) {
+      if (h.remindAt == null) continue;
+      for (const day of days) if ((h.log[day] ?? 0) < h.target) push(at(day, h.remindAt), h.name, 'תזכורת הרגל', `habit-${h.id}-${day}`);
+    }
+  for (const r of s.renewals ?? []) {
+    const remind = addDays(r.due, -r.remindDays);
+    if (days.includes(remind)) push(at(remind, 9), `חידוש: ${r.name}`, `פג ב-${r.due.split('-').reverse().slice(0, 2).join('/')}`, `ren-${r.id}`);
+    if (days.includes(r.due)) push(at(r.due, 9), `היום פג: ${r.name}`, 'לא לשכוח לחדש', `ren-${r.id}-due`);
+  }
+  if (f.health !== false) for (const day of days)
+    for (const tm of medTimes) {
+      const [h, m] = tm.split(':').map(Number);
+      if (!isNaN(h)) push(at(day, h, m || 0), 'תזכורת', 'הגיע הזמן לתרופה', `med-${day}-${tm}`);
+    }
+  for (const day of days) {
+    const open = s.tasks.filter((t) => t.date === day && !t.done).length;
+    push(at(day, 8), 'בוקר טוב', open ? `${open} משימות להיום. מה הדבר האחד?` : 'יום פנוי. מה חשוב היום?', `morning-${day}`);
+    if (f.summary !== false) push(at(day, 21), 'סיכום ערב', 'דקה לסגור את היום', `eve-${day}`);
+  }
+  return out.sort((a, b) => a.at.localeCompare(b.at)).slice(0, 300);
+}
+
+/** Keeps the server queue in step with the app (debounced). Mount once inside the providers. */
+export function PushScheduler() {
+  const { state, ready } = useStore();
+  const { h } = useHealth();
+  const medTimes = Array.from(new Set(h.meds.flatMap((m) => m.times))).sort();
+  const sig = useRef('');
+  useEffect(() => {
+    if (!ready || !pushSupported()) return;
+    const id = setTimeout(async () => {
+      const saved = await loadSaved();
+      if (!saved || Notification.permission !== 'granted') return;
+      const items = buildSchedule(state, medTimes);
+      const next = JSON.stringify(items);
+      if (next === sig.current) return;
+      try {
+        await call({ action: 'schedule', endpoint: saved.endpoint, token: saved.token, items });
+        sig.current = next;
+      } catch {}
+    }, 2500);
+    return () => clearTimeout(id);
+  }, [state, ready, medTimes.join(',')]);
+  // Refresh the 7-day window once an hour while open.
+  const [, tick] = useState(0);
+  useEffect(() => { const i = setInterval(() => tick((x) => x + 1), 3600e3); return () => clearInterval(i); }, []);
+  return null;
+}
+
+/** Settings card: install hint + enable / test / disable. */
+export function NotifySettings() {
+  const [on, setOn] = useState(false);
+  const [msg, setMsg] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { loadSaved().then((s) => setOn(!!s && web && Notification?.permission === 'granted')); }, []);
+  const run = async (fn: () => Promise<string | undefined>, ok: string) => {
+    setBusy(true); setMsg(undefined);
+    try { const err = await fn(); setMsg(err ?? ok); return !err; } catch { setMsg('משהו נכשל. נסה שוב בעוד רגע'); return false; } finally { setBusy(false); }
+  };
+  const Btn = ({ label, onPress, dark }: { label: string; onPress: () => void; dark?: boolean }) => (
+    <Pressable disabled={busy} onPress={onPress} accessibilityRole="button" style={{ paddingVertical: 10, paddingHorizontal: 14, borderRadius: 999, backgroundColor: dark ? colors.ink : '#fff', borderWidth: 1, borderColor: colors.ink, opacity: busy ? 0.5 : 1 }}>
+      <T style={{ fontWeight: '800', color: dark ? '#fff' : colors.ink }}>{label}</T>
+    </Pressable>
+  );
+  const needInstall = isIOS() && !isStandalone();
+  return (
+    <View style={{ backgroundColor: '#fff', borderRadius: 18, padding: 14, marginTop: 12 }}>
+      <T style={{ fontWeight: '800', marginBottom: 6 }}>🔔 התראות בטלפון</T>
+      {!web ? (
+        <T style={{ fontSize: 12, color: colors.muted }}>זמין בגרסה שמותקנת מהדפדפן.</T>
+      ) : needInstall ? (
+        <T style={{ fontSize: 13, lineHeight: 20 }}>כדי לקבל התראות באייפון: בספארי לחץ על כפתור השיתוף ⬆️, בחר "הוסף למסך הבית", ופתח את Tachlit מהאייקון. אז חזור לכאן.</T>
+      ) : (
+        <>
+          <T style={{ fontSize: 12, color: colors.muted, marginBottom: 8 }}>
+            משימות עם שעה (10 דק׳ לפני), אירועים (15 דק׳ לפני), הרגלים, חידושים, תרופות, בוקר 08:00 וסיכום 21:00. מגיעות גם כשהאפליקציה סגורה.
+          </T>
+          <Row style={{ gap: 8, flexWrap: 'wrap' }}>
+            {on ? (
+              <>
+                <Btn dark label="שלח התראת בדיקה" onPress={() => run(testPush, 'נשלחה. אמורה להגיע תוך כמה שניות')} />
+                <Btn label="כבה" onPress={() => run(async () => { await disablePush(); setOn(false); return undefined; }, 'ההתראות כבויות')} />
+              </>
+            ) : (
+              <Btn dark label="הפעל התראות" onPress={async () => { if (await run(enablePush, 'מעולה, ההתראות פעילות ✓')) setOn(true); }} />
+            )}
+          </Row>
+          <T style={{ fontSize: 11, color: colors.muted, marginTop: 8 }}>לשרת עולים רק כותרת ושעה של 7 הימים הקרובים. בתרופות נשלח טקסט כללי בלי שם התרופה.</T>
+        </>
+      )}
+      {msg && <T style={{ fontSize: 13, marginTop: 8, fontWeight: '700' }}>{msg}</T>}
+    </View>
+  );
+}
