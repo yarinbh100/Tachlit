@@ -23,7 +23,8 @@ import { CloudProvider } from './src/cloud/cloud';
 import { PushScheduler, registerSW } from './src/notify/push';
 import { LockGate } from './src/platform/Lock';
 import { InboxScreen } from './src/screens/Planner';
-import { ShareInstallCard } from './src/platform/Install';
+import { APP_URL, ShareInstallCard } from './src/platform/Install';
+import { inArtifact, mirrorStatus } from './src/platform/mirror';
 import { useLinkCapture } from './src/notify/siri';
 import { StoreProvider, useStore } from './src/store/store';
 import { colors, shadow } from './src/theme';
@@ -65,13 +66,14 @@ function Shell() {
   const [planSignal, setPlanSignal] = useState(0);
   if (intro) return <Splash onDone={() => setIntro(false)} />;
   if (!ready) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
-  if (!state.onboarded && state.tasks.length === 0) return <Onboarding />;
+  if (!state.onboarded && state.tasks.length === 0) return <View style={{ flex: 1 }}><KeepWarning /><Onboarding /></View>;
   const f = state.settings.features;
   const tabs = TABS.filter((t) => (t.key !== 'money' || f.money) && (t.key !== 'projects' || f.projects) && (t.key !== 'people' || f.people) && (t.key !== 'habits' || f.habits) && (t.key !== 'study' || f.study) && (t.key !== 'health' || f.health !== false));
   const more = MORE.filter((t) => (t.key !== 'projects' || f.projects) && (t.key !== 'people' || f.people) && (t.key !== 'renewals' || f.renewals !== false));
   const inMore = more.some((m) => m.key === tab) || tab === 'more';
   return (
     <View style={{ flex: 1 }}>
+      <KeepWarning />
       <View style={{ flex: 1 }}>
         {tab === 'today' && <TodayScreen planSignal={planSignal} onOpenInbox={() => setTab('inbox')} onOpenHabits={() => setTab('habits')} onSummary={f.summary ? () => setSummary(true) : undefined} />}
         {tab === 'habits' && <HabitsScreen />}
@@ -117,6 +119,17 @@ function Shell() {
 }
 
 registerSW();
+
+/** Inside Claude, when the viewer can't keep data, say so and point to the real address. */
+function KeepWarning() {
+  if (!inArtifact() || mirrorStatus === 'ok') return null;
+  return (
+    <Pressable onPress={() => { try { window.open(APP_URL, '_blank'); } catch {} }} style={{ backgroundColor: '#FDECEA', padding: 10 }} accessibilityRole="link">
+      <T style={{ color: '#B42318', fontWeight: '800', fontSize: 13 }}>⚠️ בתצוגה הזו של Claude הנתונים לא נשמרים</T>
+      <T style={{ color: '#55525a', fontSize: 12 }}>פתח את tachlit.pages.dev בספארי והוסף למסך הבית. שם הכול נשמר.</T>
+    </Pressable>
+  );
+}
 
 export default function App() {
   return (
