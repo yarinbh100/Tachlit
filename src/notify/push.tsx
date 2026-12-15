@@ -6,6 +6,7 @@ import { addDays, dayKey } from '../store/dates';
 import { useStore } from '../store/store';
 import type { State } from '../store/types';
 import { colors } from '../theme';
+import { encrypt, randomKey } from '../platform/crypto';
 import { Row, T } from '../components/ui';
 
 /** Push server: Supabase edge function "push" (VAPID keys live in its Vault). */
@@ -13,7 +14,7 @@ const ENDPOINT = 'https://ysdnfthbmqysppusvxhi.supabase.co/functions/v1/push';
 const VAPID = 'BCT5pfN95DQD0J5NtqDkS4cXmeUxs87nF2KCQDsI38Cmz9BhBfiNrrn50K2aAfzsX7E3z2PqWitTdOSp6BAhtQ0';
 const KEY = 'tachlit/push/v1';
 
-type Saved = { token: string; endpoint: string };
+type Saved = { token: string; endpoint: string; key?: string };
 type Item = { at: string; title: string; body: string; tag: string };
 
 const web = Platform.OS === 'web' && typeof window !== 'undefined';
@@ -40,6 +41,25 @@ const b64ToBytes = (b: string) => {
 };
 const randomToken = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), (x) => x.toString(16).padStart(2, '0')).join('');
 
+/** The notification key lives in IndexedDB so the service worker can read it; the server never sees it. */
+function idbPut(key: string) {
+  return new Promise<void>((resolve, reject) => {
+    const r = indexedDB.open('tachlit', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onerror = () => reject(r.error);
+    r.onsuccess = () => {
+      const tx = r.result.transaction('kv', 'readwrite');
+      tx.objectStore('kv').put(key, 'pushKey');
+      tx.oncomplete = () => { r.result.close(); resolve(); };
+      tx.onerror = () => reject(tx.error);
+    };
+  });
+}
+async function seal(items: Item[], key?: string): Promise<Item[]> {
+  if (!key) return items;
+  return Promise.all(items.map(async (i) => ({ ...i, title: 'enc:' + (await encrypt(key, i.title.slice(0, 100))), body: 'enc:' + (await encrypt(key, i.body.slice(0, 200))) })));
+}
+
 async function loadSaved(): Promise<Saved | undefined> {
   const raw = await AsyncStorage.getItem(KEY);
   return raw ? JSON.parse(raw) : undefined;
@@ -63,7 +83,9 @@ export async function enablePush(): Promise<string | undefined> {
     sub = await fresh();
     await call({ action: 'register', subscription: sub.toJSON(), token: saved.token });
   }
-  await AsyncStorage.setItem(KEY, JSON.stringify({ token: saved.token, endpoint: sub.endpoint }));
+  const key = saved.key ?? randomKey();
+  await idbPut(key);
+  await AsyncStorage.setItem(KEY, JSON.stringify({ token: saved.token, endpoint: sub.endpoint, key }));
   return undefined;
 }
 export async function disablePush() {
@@ -145,7 +167,7 @@ export function PushScheduler() {
       const next = JSON.stringify(items);
       if (next === sig.current) return;
       try {
-        await call({ action: 'schedule', endpoint: saved.endpoint, token: saved.token, items });
+        await call({ action: 'schedule', endpoint: saved.endpoint, token: saved.token, items: await seal(items, saved.key) });
         sig.current = next;
       } catch {}
     }, 2500);
@@ -195,7 +217,7 @@ export function NotifySettings() {
               <Btn dark label="הפעל התראות" onPress={async () => { if (await run(enablePush, 'מעולה, ההתראות פעילות ✓')) setOn(true); }} />
             )}
           </Row>
-          <T style={{ fontSize: 11, color: colors.muted, marginTop: 8 }}>לשרת עולים רק כותרת ושעה של 7 הימים הקרובים. בתרופות נשלח טקסט כללי בלי שם התרופה.</T>
+          <T style={{ fontSize: 11, color: colors.muted, marginTop: 8 }}>🔒 התוכן מוצפן בטלפון לפני שהוא עולה לשרת, ונפתח רק בטלפון שלך. השרת יודע רק מתי לשלוח.</T>
         </>
       )}
       {msg && <T style={{ fontSize: 13, marginTop: 8, fontWeight: '700' }}>{msg}</T>}

@@ -4,9 +4,12 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { useMoney } from '../money/store';
 import { useStore } from '../store/store';
 import type { State } from '../store/types';
+import { decrypt, deriveKey, encrypt, hasCrypto } from '../platform/crypto';
 
 const CFG = 'tachlit/cloud/config';
 const META = 'tachlit/cloud/meta';
+/** End-to-end key, derived from the password on this device. The server stores only ciphertext. */
+const EK = 'tachlit/cloud/ek';
 
 type Config = { url: string; anonKey: string };
 /** Tachlit's own Supabase project. The publishable key is safe in the app: RLS guards every row. */
@@ -28,6 +31,9 @@ type Ctx = {
   signUp: (email: string, password: string) => Promise<string | undefined>;
   signOut: () => Promise<void>;
   syncNow: () => Promise<void>;
+  /** True when signed in but this device has no encryption key yet (asks for the password once). */
+  needsKey: boolean;
+  unlock: (password: string) => Promise<string | undefined>;
   ai: <T = any>(action: string, input: unknown, categories?: string[]) => Promise<T>;
 };
 
@@ -51,6 +57,17 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string>();
   const [lastSync, setLastSync] = useState<string>();
   const client = useRef<SupabaseClient | null>(null);
+  const ek = useRef<string | null>(null);
+  const [hasKey, setHasKey] = useState(false);
+  useEffect(() => { AsyncStorage.getItem(EK).then((k) => { ek.current = k; setHasKey(!!k); }); }, []);
+  const saveKey = async (password: string, email: string) => {
+    if (!hasCrypto()) return;
+    const k = await deriveKey(password, email);
+    ek.current = k; setHasKey(true);
+    await AsyncStorage.setItem(EK, k);
+  };
+  const seal = async (v: unknown) => ({ enc: 1, d: await encrypt(ek.current!, JSON.stringify(v)) });
+  const open = async (v: any) => (v?.enc ? JSON.parse(await decrypt(ek.current!, v.d)) : v);
   const meta = useRef<Meta>({});
   const applyingRemote = useRef(false);
   const latest = useRef({ state, m });
@@ -83,10 +100,10 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
   const push = useCallback(async () => {
     const c = client.current;
     const uid = session?.user.id;
-    if (!c || !uid) return;
+    if (!c || !uid || !ek.current) return;
     setStatus('syncing');
     const { data, error: e } = await c.from('user_state')
-      .upsert({ user_id: uid, app: stripPrivate(latest.current.state), money: latest.current.m, updated_at: new Date().toISOString() })
+      .upsert({ user_id: uid, app: await seal(stripPrivate(latest.current.state)), money: await seal(latest.current.m), updated_at: new Date().toISOString() })
       .select('updated_at').single();
     if (e) { setStatus('error'); setError(e.message); return; }
     saveMeta({ syncedAt: data.updated_at, dirty: false });
@@ -98,11 +115,14 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
   const pull = useCallback(async () => {
     const c = client.current;
     const uid = session?.user.id;
-    if (!c || !uid) return;
+    if (!c || !uid || !ek.current) return;
     setStatus('syncing');
-    const { data, error: e } = await c.from('user_state').select('app, money, updated_at').eq('user_id', uid).maybeSingle();
+    const { data: row, error: e } = await c.from('user_state').select('app, money, updated_at').eq('user_id', uid).maybeSingle();
     if (e) { setStatus('error'); setError(e.message); return; }
-    if (!data) return push(); // first device: upload
+    if (!row) return push(); // first device: upload
+    let data: { app: any; money: any; updated_at: string };
+    try { data = { ...row, app: await open(row.app), money: await open(row.money) }; }
+    catch { setStatus('error'); setError('הסיסמה לא פותחת את ההצפנה. התנתק והתחבר מחדש עם הסיסמה הנכונה'); return; }
     const remoteNewer = !meta.current.syncedAt || data.updated_at > meta.current.syncedAt;
     if (remoteNewer && !meta.current.dirty && data.app?.version) {
       applyingRemote.current = true;
@@ -120,11 +140,11 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
 
   // pull on sign-in and every 2 minutes
   useEffect(() => {
-    if (!session || !ready) return;
+    if (!session || !ready || !hasKey) return;
     pull();
     const t = setInterval(() => { if (!meta.current.dirty) pull(); }, 120_000);
     return () => clearInterval(t);
-  }, [session, ready]);
+  }, [session, ready, hasKey]);
 
   // mark dirty + debounced push on any local change
   const first = useRef(true);
@@ -146,14 +166,24 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
     session, status, error, lastSync,
     signIn: async (email, password) => {
       const r = await client.current?.auth.signInWithPassword({ email, password });
+      if (!r?.error) await saveKey(password, email);
       return r?.error?.message;
     },
     signUp: async (email, password) => {
       const r = await client.current?.auth.signUp({ email, password });
       if (r?.error) return r.error.message;
+      await saveKey(password, email);
       if (!r?.data.session) return 'נשלח מייל אישור. אחרי האישור, התחבר.';
     },
-    signOut: async () => { await client.current?.auth.signOut(); },
+    signOut: async () => { await client.current?.auth.signOut(); ek.current = null; setHasKey(false); await AsyncStorage.removeItem(EK); },
+    needsKey: !!session && !hasKey,
+    unlock: async (password) => {
+      const email = session?.user.email;
+      if (!email) return 'צריך להתחבר';
+      const r = await client.current?.auth.signInWithPassword({ email, password });
+      if (r?.error) return 'סיסמה שגויה';
+      await saveKey(password, email);
+    },
     syncNow: pull,
     ai: async (action, input, categories) => {
       const c = client.current;
@@ -162,7 +192,7 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
       if (e) throw new Error(e.message);
       return data;
     },
-  }), [config, session, status, error, lastSync, pull]);
+  }), [config, session, status, error, lastSync, pull, hasKey]);
 
   return <CloudCtx.Provider value={value}>{children}</CloudCtx.Provider>;
 }

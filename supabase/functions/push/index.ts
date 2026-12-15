@@ -62,7 +62,7 @@ Deno.serve(async (req) => {
     }
     const items = (Array.isArray(body.items) ? body.items : []).slice(0, 300)
       .filter((x: any) => x && typeof x.at === 'string' && typeof x.title === 'string')
-      .map((x: any) => ({ device_id: d.id, at: x.at, title: String(x.title).slice(0, 120), body: String(x.body ?? '').slice(0, 300), tag: x.tag ? String(x.tag).slice(0, 80) : null }));
+      .map((x: any) => ({ device_id: d.id, at: x.at, title: String(x.title).slice(0, 1200), body: String(x.body ?? '').slice(0, 1600), tag: x.tag ? String(x.tag).slice(0, 80) : null }));
     await db.from('push_queue').delete().eq('device_id', d.id).is('sent_at', null);
     if (items.length) await db.from('push_queue').insert(items);
     await db.from('push_devices').update({ last_seen: new Date().toISOString() }).eq('id', d.id);

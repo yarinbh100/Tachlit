@@ -48,7 +48,15 @@ export function CloudSettings() {
           <T style={{ fontSize: 12, color: colors.muted }}>
             {cloud.lastSync ? `סנכרון אחרון ${new Date(cloud.lastSync).toLocaleString('he-IL', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}` : ''}
           </T>
-          <T style={{ fontSize: 12, color: colors.muted }}>הערות אישיות על אנשים לא עולות לענן.</T>
+          {cloud.needsKey ? (
+            <>
+              <T style={{ fontSize: 13, fontWeight: '700' }}>🔒 הזן את הסיסמה פעם אחת כדי לפתוח את ההצפנה במכשיר הזה</T>
+              <TextInput value={pw} onChangeText={setPw} placeholder="סיסמה" secureTextEntry style={input} placeholderTextColor={colors.muted} />
+              <Btn label="פתח" onPress={async () => { setMsg(await cloud.unlock(pw)); setPw(''); }} />
+            </>
+          ) : (
+            <T style={{ fontSize: 12, color: colors.muted }}>🔒 מוצפן מקצה לקצה: השרת שומר רק טקסט מוצפן, והמפתח נגזר מהסיסמה שלך ונשאר במכשיר. הערות אישיות על אנשים ובריאות לא עולות לענן בכלל.</T>
+          )}
           <Row style={{ gap: 8 }}>
             <Btn label="סנכרן עכשיו" style={{ flex: 1 }} onPress={cloud.syncNow} />
             <Btn dark={false} label="התנתק" style={{ flex: 1 }} onPress={cloud.signOut} />

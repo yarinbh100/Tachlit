@@ -1,5 +1,5 @@
 // Tachlit service worker: offline shell, push notifications, and tap-to-open.
-const CACHE = 'tachlit-v1';
+const CACHE = 'tachlit-v2';
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
@@ -25,10 +25,38 @@ self.addEventListener('fetch', (e) => {
   );
 });
 
+// Reminder text arrives encrypted ("enc:" + base64(iv|ciphertext)); the key was put in IndexedDB by the app.
+function pushKey() {
+  return new Promise((resolve) => {
+    const r = indexedDB.open('tachlit', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onerror = () => resolve(null);
+    r.onsuccess = () => {
+      const q = r.result.transaction('kv').objectStore('kv').get('pushKey');
+      q.onsuccess = () => resolve(q.result || null);
+      q.onerror = () => resolve(null);
+    };
+  });
+}
+const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function open(text, key) {
+  if (typeof text !== 'string' || !text.startsWith('enc:')) return text;
+  if (!key) return '';
+  try {
+    const all = b64(text.slice(4));
+    const k = await crypto.subtle.importKey('raw', b64(key), 'AES-GCM', false, ['decrypt']);
+    return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: all.subarray(0, 12) }, k, all.subarray(12)));
+  } catch { return ''; }
+}
+
 self.addEventListener('push', (e) => {
   let data = {};
   try { data = e.data ? e.data.json() : {}; } catch { data = { title: 'Tachlit', body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(data.title || 'Tachlit', {
+  e.waitUntil((async () => {
+    const key = await pushKey();
+    data.title = (await open(data.title, key)) || 'תזכורת';
+    data.body = await open(data.body, key);
+  })().then(() => self.registration.showNotification(data.title || 'Tachlit', {
     body: data.body || '',
     icon: 'icons/icon-192.png',
     badge: 'icons/icon-192.png',
@@ -36,7 +64,7 @@ self.addEventListener('push', (e) => {
     lang: 'he',
     tag: data.tag,
     data: { url: data.url || './' },
-  }));
+  })));
 });
 
 self.addEventListener('notificationclick', (e) => {
