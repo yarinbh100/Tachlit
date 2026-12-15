@@ -24,7 +24,7 @@ export function StudyScreen() {
   const [tab, setTab] = useState('home');
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, transform: [{ scaleX: -1 }] }} contentContainerStyle={{ gap: 6, padding: 10, paddingBottom: 0 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0, transform: [{ scaleX: -1 }] }} contentContainerStyle={{ gap: 6, paddingHorizontal: 10, paddingVertical: 8, alignItems: 'center' }}>
         {TABS.map((t) => <View key={t.k} style={{ transform: [{ scaleX: -1 }] }}><Chip label={t.l} active={tab === t.k} color={G} onPress={() => setTab(t.k)} /></View>)}
       </ScrollView>
       <ScrollView contentContainerStyle={st.page} keyboardShouldPersistTaps="handled">

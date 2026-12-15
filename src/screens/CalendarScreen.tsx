@@ -52,7 +52,7 @@ export function CalendarScreen() {
         <View style={s.seg} accessibilityRole="tablist">
           {VIEWS.map((v) => (
             <Pressable key={v.k} onPress={() => setView(v.k)} style={[s.segI, view === v.k && { backgroundColor: '#fff', ...shadow }]} accessibilityRole="tab" accessibilityState={{ selected: view === v.k }}>
-              <T style={{ fontSize: 13, fontWeight: view === v.k ? '800' : '600', color: view === v.k ? colors.ink : colors.muted, textAlign: 'center' }}>{v.l}</T>
+              <T style={{ fontSize: 13, fontWeight: view === v.k ? '800' : '600', color: view === v.k ? colors.ink : colors.muted, textAlign: 'center' }} numberOfLines={1}>{v.l}</T>
             </Pressable>
           ))}
         </View>
@@ -604,7 +604,7 @@ const s = StyleSheet.create({
   pill: { borderRadius: 999, borderWidth: 1, borderColor: colors.line, backgroundColor: '#fff', paddingHorizontal: 12, paddingVertical: 6 },
   pillT: { fontSize: 13, fontWeight: '700' },
   seg: { flexDirection: 'row-reverse', backgroundColor: colors.soft, borderRadius: 12, padding: 3, gap: 2 },
-  segI: { flex: 1, borderRadius: 10, paddingVertical: 7 },
+  segI: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', borderRadius: 10, paddingVertical: 7, paddingHorizontal: 4 },
   gblock: { position: 'absolute', left: 3, right: 3, borderRadius: 6, padding: 3, overflow: 'hidden' },
   mcell: { flex: 1, alignItems: 'center', paddingVertical: 4, gap: 2 },
   dot: { width: 5, height: 5, borderRadius: 3 },
