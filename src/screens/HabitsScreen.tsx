@@ -1,24 +1,59 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { Ring } from '../components/Ring';
 import { Sheet } from '../components/Sheet';
 import { Btn, Chip, Row, T } from '../components/ui';
-import { addDays, weekOf } from '../store/dates';
+import { addDays, dayKey, formatDM, fromKey, weekOf } from '../store/dates';
 import { habitWeek } from '../store/logic';
 import { useStore } from '../store/store';
-import type { Habit } from '../store/types';
+import type { Habit, HabitPart } from '../store/types';
 import { colors, habitColor, shadow } from '../theme';
+
+const GREEN = '#1E8A4C';
+const GREEN_SOFT = '#D7EEDF';
+const FLAME = '#C4561F';
+const MUTED = '#5F5C66';
+
+const parts: { key: HabitPart; label: string }[] = [
+  { key: 'morning', label: 'בוקר' },
+  { key: 'noon', label: 'צהריים' },
+  { key: 'evening', label: 'ערב' },
+  { key: 'any', label: 'במהלך היום' },
+];
+
+/** Where a habit sits in the day: its own choice, else its reminder hour. */
+export function partOf(h: Habit): HabitPart {
+  if (h.part) return h.part;
+  if (h.remindAt === undefined) return 'any';
+  if (h.remindAt < 12) return 'morning';
+  if (h.remindAt < 17) return 'noon';
+  return 'evening';
+}
+
+const weekday = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+
+function Flame({ color = FLAME, size = 14 }: { color?: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M12 22c4 0 7-2.7 7-6.6 0-3.6-2.6-5.7-4-8.4-.6 2-1.6 3-3 3.6C12 7 11 4.5 8.5 2 8.6 6 5 8.6 5 13.4 5 18.8 8 22 12 22z" />
+    </Svg>
+  );
+}
 
 export function HabitsScreen() {
   const { state, today, dispatch } = useStore();
   const [adding, setAdding] = useState(false);
   const [menu, setMenu] = useState<Habit>();
+  const [open, setOpen] = useState<string>();
   const [name, setName] = useState('');
   const [target, setTarget] = useState(1);
   const [unit, setUnit] = useState('');
   const [perWeek, setPerWeek] = useState<number | undefined>();
   const [remindAt, setRemindAt] = useState<number | undefined>();
-  // 12 weeks, Sunday-first, for the year-style grid
+  const [part, setPart] = useState<HabitPart | undefined>();
+  const [anchor, setAnchor] = useState('');
+  // 12 weeks, Sunday-first, for the history grid
   const start = addDays(weekOf(today)[0], -77);
   const grid = Array.from({ length: 84 }, (_, i) => addDays(start, i));
 
@@ -39,14 +74,31 @@ export function HabitsScreen() {
   };
   const freezesThisMonth = (h: Habit) => (h.freezes ?? []).filter((k) => k.slice(0, 7) === today.slice(0, 7)).length;
 
+  // What counts for a day: daily habits always; a few-times-a-week habit only once it was done
+  // that day, or (today) while the week's goal is still open.
+  const existed = (h: Habit, k: string) => !h.createdAt || dayKey(new Date(h.createdAt)) <= k;
+  const dueOn = (k: string) => state.habits.filter((h) => existed(h, k) && (!h.perWeek || ok(h, k) || (k === today && habitWeek(h, today) < h.perWeek)));
+  const dayStats = (k: string) => {
+    const due = dueOn(k);
+    return { due: due.length, done: due.filter((h) => ok(h, k)).length };
+  };
+  const todayStats = dayStats(today);
+  const left = todayStats.due - todayStats.done;
+  const yest = dayStats(addDays(today, -1));
+  const week = weekOf(today);
+  const sofar = week.filter((k) => k <= today).map(dayStats);
+  const weekDue = sofar.reduce((a, d) => a + d.due, 0);
+  const weekPct = weekDue ? Math.round((sofar.reduce((a, d) => a + d.done, 0) / weekDue) * 100) : 0;
+  const yestLine = yest.due === 0 ? '' : yest.done >= yest.due ? 'אתמול סגרת הכול.' : `אתמול ${yest.done} מתוך ${yest.due}.`;
+
   const add = () => {
     if (!name.trim()) return;
     dispatch({ type: 'addHabit', name, target, unit: unit.trim() || undefined });
-    // flexible frequency and reminder are set right after creation
-    pending.current = { perWeek, remindAt };
-    setName(''); setTarget(1); setUnit(''); setPerWeek(undefined); setRemindAt(undefined); setAdding(false);
+    // the rest is set right after creation
+    pending.current = { perWeek, remindAt, part, anchor: anchor.trim() || undefined };
+    setName(''); setTarget(1); setUnit(''); setPerWeek(undefined); setRemindAt(undefined); setPart(undefined); setAnchor(''); setAdding(false);
   };
-  const pending = React.useRef<{ perWeek?: number; remindAt?: number } | null>(null);
+  const pending = React.useRef<Partial<Habit> | null>(null);
   React.useEffect(() => {
     if (!pending.current) return;
     const h = state.habits[state.habits.length - 1];
@@ -54,47 +106,103 @@ export function HabitsScreen() {
     pending.current = null;
   }, [state.habits.length]);
 
+  const meta = (h: Habit) => [
+    h.anchor ?? '',
+    h.perWeek ? `${habitWeek(h, today)}/${h.perWeek} השבוע` : '',
+    h.target > 1 ? `${h.log[today] ?? 0} מתוך ${h.target}${h.unit ? ` ${h.unit}` : ''}` : '',
+    h.remindAt !== undefined && !h.anchor ? `תזכורת ${String(h.remindAt).padStart(2, '0')}:00` : '',
+  ].filter(Boolean).join(' · ');
+
+  const groups = parts
+    .map((p) => ({ ...p, habits: state.habits.filter((h) => partOf(h) === p.key) }))
+    .filter((g) => g.habits.length);
+
   return (
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={s.page}>
-        <T style={s.h1}>הרגלים</T>
-        <T style={{ color: colors.muted, fontSize: 12 }}>נוגעים בטבעת כשעשית. לחיצה ארוכה לשאר האפשרויות.</T>
-        {state.habits.length === 0 && <T style={{ marginTop: 20 }}>עוד אין הרגלים. מתחילים באחד קטן.</T>}
-        {state.habits.map((h) => (
-          <View key={h.id} style={s.card}>
-            <Row style={{ gap: 12 }}>
-              <Ring value={h.log[today] ?? 0} target={h.target} color={habitColor} size={58}
-                onPress={() => dispatch({ type: 'bumpHabit', id: h.id, day: today, delta: 1 })} onLongPress={() => setMenu(h)} />
-              <View style={{ flex: 1, gap: 2 }}>
-                <T style={{ fontSize: 16, fontWeight: '800' }}>{h.name}</T>
-                <T style={{ fontSize: 12, color: colors.muted }}>
-                  {[h.perWeek ? `${habitWeek(h, today)}/${h.perWeek} השבוע` : '', h.target > 1 ? `יעד ${h.target}${h.unit ? ` ${h.unit}` : ''} ביום` : '', h.remindAt !== undefined ? `תזכורת ${String(h.remindAt).padStart(2, '0')}:00` : ''].filter(Boolean).join(' · ')}
-                </T>
+        <View>
+          <T style={{ color: MUTED, fontSize: 13, fontWeight: '500' }}>{weekday[fromKey(today).getDay()]}, {formatDM(today)}</T>
+          <T style={s.h1}>הרגלים</T>
+        </View>
+
+        {state.habits.length === 0 ? (
+          <T style={{ marginTop: 20 }}>עוד אין הרגלים. מתחילים באחד קטן.</T>
+        ) : (
+          <View style={[s.card, s.top]}>
+            <Ring value={todayStats.done} target={Math.max(1, todayStats.due)} color={GREEN} size={96} text={`${todayStats.done}/${todayStats.due}`} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <T style={{ fontSize: 18, fontWeight: '800' }}>{todayStats.due === 0 ? 'אין הרגלים להיום' : left > 0 ? `עוד ${left} להיום` : 'סגרת הכול להיום'}</T>
+              <T style={{ fontSize: 13, color: MUTED }}>{[yestLine, `השבוע \u200E${weekPct}%\u200E.`].filter(Boolean).join(' ')}</T>
+              <View style={{ flexDirection: 'row-reverse', gap: 4, marginTop: 10 }} accessibilityLabel="ימי השבוע">
+                {week.map((k) => {
+                  const d = k <= today ? dayStats(k) : undefined;
+                  const bg = !d || d.due === 0 ? colors.line : d.done >= d.due ? GREEN : d.done > 0 ? GREEN_SOFT : '#F3DCD3';
+                  return <View key={k} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: k === today && d && d.done < d.due ? GREEN_SOFT : bg, borderWidth: k === today ? 1 : 0, borderColor: colors.ink }} />;
+                })}
               </View>
-              <View style={{ alignItems: 'center' }}>
-                <T style={{ fontSize: 22, fontWeight: '800', color: streak(h) ? '#E8743B' : colors.muted }}>{streak(h)}</T>
-                <T style={{ fontSize: 10, color: colors.muted }}>{h.perWeek ? 'שבועות' : 'ימים'} 🔥</T>
-              </View>
-            </Row>
-            <View style={{ flexDirection: 'row-reverse', gap: 3, marginTop: 12 }} accessibilityLabel="12 שבועות אחרונים">
-              {Array.from({ length: 12 }, (_, w) => (
-                <View key={w} style={{ flex: 1, gap: 3 }}>
-                  {grid.slice(w * 7, w * 7 + 7).map((k) => {
-                    const v = h.log[k] ?? 0;
-                    const frozen = (h.freezes ?? []).includes(k);
-                    return <View key={k} style={{ aspectRatio: 1, borderRadius: 3, backgroundColor: frozen ? '#8EC5FC' : k > today ? 'transparent' : habitColor, opacity: frozen ? 1 : k > today ? 1 : 0.1 + 0.9 * Math.min(1, v / h.target), borderWidth: k === today ? 1.5 : 0, borderColor: colors.ink }} />;
-                  })}
-                </View>
-              ))}
             </View>
           </View>
-        ))}
+        )}
+
+        {groups.map((g) => {
+          const due = g.habits.filter((h) => dueOn(today).includes(h));
+          const done = due.filter((h) => ok(h, today)).length;
+          return (
+            <View key={g.key} style={s.card}>
+              <Row style={{ justifyContent: 'space-between', marginBottom: 2 }}>
+                <T style={{ fontSize: 13, fontWeight: '800' }}>{g.label}</T>
+                <T style={{ fontSize: 12, color: MUTED }}>{due.length ? `${done}/${due.length}${done >= due.length ? ' · סגור' : ''}` : ''}</T>
+              </Row>
+              {g.habits.map((h) => {
+                const isDone = ok(h, today);
+                const st = streak(h);
+                return (
+                  <View key={h.id}>
+                    <Row style={{ gap: 12, paddingVertical: 7 }}>
+                      <Ring value={h.log[today] ?? 0} target={h.target} color={GREEN} size={44}
+                        text={isDone ? '✓' : h.target > 1 && (h.log[today] ?? 0) > 0 ? `${Math.round(((h.log[today] ?? 0) / h.target) * 100)}%` : ''}
+                        onPress={() => dispatch({ type: 'bumpHabit', id: h.id, day: today, delta: 1 })} onLongPress={() => setMenu(h)} />
+                      <Pressable style={{ flex: 1, gap: 1 }} onPress={() => setOpen(open === h.id ? undefined : h.id)} onLongPress={() => setMenu(h)}>
+                        <T style={[{ fontSize: 15, fontWeight: '700' }, isDone && { color: MUTED, textDecorationLine: 'line-through' }]}>{h.name}</T>
+                        {meta(h) ? <T style={{ fontSize: 12, color: MUTED }}>{meta(h)}</T> : null}
+                      </Pressable>
+                      <Row style={{ gap: 3 }}>
+                        <Flame color={st ? FLAME : colors.muted} />
+                        <T style={{ fontSize: 13, fontWeight: '800', color: st ? FLAME : MUTED }}>{st}</T>
+                        <T style={{ fontSize: 11, color: MUTED }}>{h.perWeek ? (st === 1 ? 'שבוע' : 'שבועות') : st === 1 ? 'יום' : 'ימים'}</T>
+                      </Row>
+                    </Row>
+                    {open === h.id && (
+                      <View style={{ flexDirection: 'row-reverse', gap: 3, marginBottom: 8 }} accessibilityLabel="12 שבועות אחרונים">
+                        {Array.from({ length: 12 }, (_, w) => (
+                          <View key={w} style={{ flex: 1, gap: 3 }}>
+                            {grid.slice(w * 7, w * 7 + 7).map((k) => {
+                              const v = h.log[k] ?? 0;
+                              const frozen = (h.freezes ?? []).includes(k);
+                              return <View key={k} style={{ aspectRatio: 1, borderRadius: 3, backgroundColor: frozen ? '#8EC5FC' : k > today ? 'transparent' : habitColor, opacity: frozen ? 1 : k > today ? 1 : 0.1 + 0.9 * Math.min(1, v / h.target), borderWidth: k === today ? 1.5 : 0, borderColor: colors.ink }} />;
+                            })}
+                          </View>
+                        ))}
+                      </View>
+                    )}
+                  </View>
+                );
+              })}
+            </View>
+          );
+        })}
+        {state.habits.length > 0 && <T style={{ color: MUTED, fontSize: 12 }}>נוגעים בטבעת כשעשית. נגיעה בשם פותחת 12 שבועות אחורה, לחיצה ארוכה לשאר האפשרויות.</T>}
         <Btn label="+ הרגל חדש" onPress={() => setAdding(true)} style={{ marginTop: 8 }} />
         <View style={{ height: 40 }} />
       </ScrollView>
 
       <Sheet visible={adding} onClose={() => setAdding(false)} title="הרגל חדש">
         <TextInput value={name} onChangeText={setName} placeholder="למשל: מים, קריאה, הליכה" placeholderTextColor={colors.muted} style={s.input} autoFocus />
+        <T style={s.label}>מתי ביום</T>
+        <Row style={{ flexWrap: 'wrap', gap: 6 }}>
+          {parts.map((p) => <Chip key={p.key} label={p.label} active={(part ?? 'any') === p.key} onPress={() => setPart(p.key)} />)}
+        </Row>
+        <TextInput value={anchor} onChangeText={setAnchor} placeholder="אחרי מה? (אחרי הקפה, לפני השינה)" placeholderTextColor={colors.muted} style={s.input} />
         <T style={s.label}>כמה פעמים ביום</T>
         <Row style={{ flexWrap: 'wrap', gap: 6 }}>
           {[1, 2, 3, 5, 8, 10].map((n) => <Chip key={n} label={n === 1 ? 'פעם אחת' : String(n)} active={target === n} onPress={() => setTarget(n)} />)}
@@ -108,12 +216,20 @@ export function HabitsScreen() {
         <T style={s.label}>תזכורת</T>
         <Row style={{ flexWrap: 'wrap', gap: 6 }}>
           <Chip label="בלי" active={remindAt === undefined} onPress={() => setRemindAt(undefined)} />
-          {[7, 9, 13, 18, 21].map((n) => <Chip key={n} label={`${String(n).padStart(2, '0')}:00`} active={remindAt === n} onPress={() => setRemindAt(n)} />)}
+          {[7, 9, 13, 18, 21].map((n) => <Chip key={n} label={`${String(n).padStart(2, '0')}:00`} active={remindAt === n} onPress={() => { setRemindAt(n); if (!part) setPart(n < 12 ? 'morning' : n < 17 ? 'noon' : 'evening'); }} />)}
         </Row>
         <Btn label="הוספה" onPress={add} />
       </Sheet>
 
       <Sheet visible={!!menu} onClose={() => setMenu(undefined)} title={menu?.name}>
+        {menu && (
+          <>
+            <T style={s.label}>מתי ביום</T>
+            <Row style={{ flexWrap: 'wrap', gap: 6 }}>
+              {parts.map((p) => <Chip key={p.key} label={p.label} active={partOf(menu) === p.key} onPress={() => { dispatch({ type: 'patchHabit', id: menu.id, patch: { part: p.key } }); setMenu({ ...menu, part: p.key }); }} />)}
+            </Row>
+          </>
+        )}
         {menu && <Btn dark={false} label="להוריד אחד" onPress={() => { dispatch({ type: 'bumpHabit', id: menu.id, day: today, delta: -1 }); setMenu(undefined); }} />}
         {menu && !menu.perWeek && (freezesThisMonth(menu) < 2 ? (
           <Btn dark={false} label={`להקפיא את הרצף היום (נשארו ${2 - freezesThisMonth(menu)} החודש)`} onPress={() => { dispatch({ type: 'patchHabit', id: menu.id, patch: { freezes: [...(menu.freezes ?? []), today] } }); setMenu(undefined); }} />
@@ -126,8 +242,9 @@ export function HabitsScreen() {
 
 const s = StyleSheet.create({
   page: { padding: 16, gap: 10, maxWidth: 560, width: '100%', alignSelf: 'center' },
-  h1: { fontSize: 26, fontWeight: '800' },
+  h1: { fontSize: 28, fontWeight: '800' },
   card: { backgroundColor: '#fff', borderRadius: 18, padding: 14, ...shadow },
+  top: { flexDirection: 'row-reverse', alignItems: 'center', gap: 18, padding: 18, borderRadius: 22 },
   input: { backgroundColor: '#fff', borderRadius: 12, padding: 12, fontSize: 16, textAlign: 'right', writingDirection: 'rtl', borderWidth: 1, borderColor: colors.line },
   label: { fontSize: 12, fontWeight: '700', color: '#55525a' },
 });
