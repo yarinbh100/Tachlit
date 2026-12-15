@@ -1,13 +1,18 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { CheckCircle } from '../components/CheckCircle';
 import { HeatStrip } from '../components/HeatStrip';
+import { Ring } from '../components/Ring';
+import { TaskEditor } from '../components/TaskSheets';
+import { upcoming } from '../study/logic';
+import { useStudy } from '../study/store';
 import { Sheet } from '../components/Sheet';
 import { Btn, Chip, Row, T } from '../components/ui';
 import { addDays, formatDM, fromKey, hebrewDayLetters, weekOf } from '../store/dates';
 import { holidaysOn } from '../store/holidays';
 import { heatByHour, loadByDay } from '../store/logic';
 import { useStore } from '../store/store';
-import type { CalEvent } from '../store/types';
+import type { CalEvent, Task } from '../store/types';
 import { colors, shadow, World, worlds } from '../theme';
 
 const EV = '#41315c';
@@ -25,7 +30,7 @@ export function CalendarScreen() {
   const light = open.length ? open.reduce((a, b) => (b.min < a.min ? b : a)) : undefined;
   const heavy = open.length ? open.reduce((a, b) => (b.min > a.min ? b : a)) : undefined;
   const rel = state.settings.holidays ?? ['jewish'];
-  const view = state.settings.calView ?? 'agenda';
+  const view = state.settings.calView ?? 'sections';
   const [anchor, setAnchor] = useState(today);
   const setView = (v: NonNullable<typeof state.settings.calView>) => { dispatch({ type: 'patchSettings', patch: { calView: v } }); setAnchor(today); };
   const span = view === 'day' ? 1 : view === '3day' ? 3 : 7;
@@ -61,6 +66,7 @@ export function CalendarScreen() {
             <TimeGrid days={gridDays} onAdd={(k, h) => setEdit({ date: k, hour: h, minute: 0, minutes: 60 })} onEdit={setEdit} onOpenDay={setDayView} />
           </>
         )}
+        {view === 'sections' && <SectionsView anchor={anchor} setAnchor={setAnchor} onEditEvent={setEdit} onAddEvent={(k) => setEdit({ date: k, hour: 9, minute: 0, minutes: 60 })} />}
         {view === 'month' && <MonthGrid anchor={anchor} setAnchor={setAnchor} onOpenDay={setDayView} />}
 
         {/* Weekly load map */}
@@ -133,9 +139,142 @@ export function CalendarScreen() {
   );
 }
 
-const VIEWS: { k: 'agenda' | 'day' | '3day' | 'week' | 'month'; l: string }[] = [
-  { k: 'agenda', l: 'רשימה' }, { k: 'day', l: 'יום' }, { k: '3day', l: '3 ימים' }, { k: 'week', l: 'שבוע' }, { k: 'month', l: 'חודש' },
+const VIEWS: { k: 'sections' | 'agenda' | 'day' | '3day' | 'week' | 'month'; l: string }[] = [
+  { k: 'sections', l: 'סקשנים' }, { k: 'agenda', l: 'רשימה' }, { k: 'day', l: 'יום' }, { k: '3day', l: '3 ימים' }, { k: 'week', l: 'שבוע' }, { k: 'month', l: 'חודש' },
 ];
+
+const HEAT = ['#EFECE5', '#F8D9C4', '#F3B48C', '#EE9160', '#E8743B', '#C9561F'];
+const SECTION_BUDGET = 6 * 60;
+const dur = (m: number) => (m >= 60 ? `${Math.round((m / 60) * 10) / 10} ש׳` : `${m} דק׳`);
+
+/** Layout 1: the chosen day as stacked sections (events, work, personal, dev), then habits and study side by side. */
+function SectionsView({ anchor, setAnchor, onEditEvent, onAddEvent }: { anchor: string; setAnchor: (k: string) => void; onEditEvent: (e: CalEvent) => void; onAddEvent: (k: string) => void }) {
+  const { state, today, dispatch } = useStore();
+  const [task, setTask] = useState<{ t?: Task; world?: World } | null>(null);
+  const week = weekOf(anchor);
+  const loads = loadByDay(state, week);
+  const evs = state.events.filter((e) => e.date === anchor).sort((a, b) => a.hour * 60 + a.minute - (b.hour * 60 + b.minute));
+  const dayTasks = state.tasks.filter((t) => t.date === anchor && !t.inbox).sort((a, b) => (a.hour ?? 99) - (b.hour ?? 99) || Number(a.done) - Number(b.done));
+  const byWorld = (w: World) => dayTasks.filter((t) => t.world === w);
+  const openMin = (ts: Task[]) => ts.filter((t) => !t.done).reduce((n, t) => n + t.minutes, 0);
+  const d = fromKey(anchor);
+  const hol = holidaysOn(anchor, state.settings.holidays ?? ['jewish']);
+
+  const head = (color: string, name: string, min: number, count: number, onAdd?: () => void) => {
+    const pct = Math.min(100, Math.round((min / SECTION_BUDGET) * 100));
+    return (
+      <Row style={{ justifyContent: 'space-between', marginBottom: 4, gap: 8 }}>
+        <Row style={{ gap: 6 }}>
+          <View style={[s.dot, { width: 9, height: 9, borderRadius: 5, backgroundColor: color }]} />
+          <T style={{ fontWeight: '800', fontSize: 14 }}>{name}</T>
+          <T style={{ fontSize: 12, color: colors.muted }}>{count || ''}</T>
+        </Row>
+        <Row style={{ gap: 8 }}>
+          <View style={{ width: 70, height: 6, borderRadius: 3, backgroundColor: colors.soft, overflow: 'hidden' }}>
+            <View style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: `${pct}%`, backgroundColor: color }} />
+          </View>
+          <T style={{ fontSize: 12, color: '#55525a', minWidth: 42, textAlign: 'left' }}>{min ? dur(min) : '—'}</T>
+          {onAdd && <Pressable onPress={onAdd} hitSlop={10} accessibilityLabel={`הוסף ל${name}`}><T style={{ fontSize: 18, fontWeight: '700', color }}>+</T></Pressable>}
+        </Row>
+      </Row>
+    );
+  };
+  const taskRow = (t: Task) => (
+    <Row key={t.id} style={s.sRow}>
+      <CheckCircle done={t.done} priority={t.priority} size={20} onPress={() => dispatch({ type: 'toggleTask', id: t.id })} />
+      <Pressable style={{ flex: 1 }} onPress={() => setTask({ t })} accessibilityRole="button">
+        <T style={[{ fontSize: 14 }, t.done && { color: colors.muted, textDecorationLine: 'line-through' }]} numberOfLines={1}>{t.title}</T>
+      </Pressable>
+      {t.hour !== undefined && <T style={s.sTime}>{hm(t.hour, 0)}</T>}
+    </Row>
+  );
+  const empty = (txt: string) => <T style={{ fontSize: 12.5, color: colors.muted, paddingVertical: 4 }}>{txt}</T>;
+  const worldCard = (w: World) => {
+    const ts = byWorld(w);
+    if (w === 'dev' && !ts.length) return null;
+    return (
+      <View key={w} style={s.sCard}>
+        {head(worlds[w].color, worlds[w].label, openMin(ts), ts.filter((t) => !t.done).length, () => setTask({ world: w }))}
+        {ts.length ? ts.map(taskRow) : empty('אין כלום. יום רגוע בתחום הזה.')}
+      </View>
+    );
+  };
+  const study = byWorld('study');
+  const { st } = useStudy();
+  const nextExam = upcoming(st, anchor)[0];
+  const examName = nextExam ? st.courses.find((c) => c.id === nextExam.courseId)?.name ?? 'מבחן' : '';
+  const daysTo = nextExam ? Math.round((fromKey(nextExam.date).getTime() - d.getTime()) / 864e5) : undefined;
+
+  return (
+    <View style={{ gap: 10 }}>
+      <Row style={{ gap: 5 }}>
+        {week.map((k, i) => {
+          const on = k === anchor;
+          const l = loads[i];
+          const lvl = l.min === 0 ? 0 : Math.min(5, 1 + Math.floor(l.pct / 20));
+          return (
+            <Pressable key={k} onPress={() => setAnchor(k)} style={[s.sDay, on && { backgroundColor: colors.ink }]} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`יום ${hebrewDayLetters[fromKey(k).getDay()]} ${formatDM(k)}`}>
+              <T style={{ fontSize: 11, color: on ? '#ddd' : colors.muted, textAlign: 'center' }}>{hebrewDayLetters[fromKey(k).getDay()]}</T>
+              <T style={{ fontSize: 16, fontWeight: '800', color: on ? '#fff' : k === today ? '#B8501C' : colors.ink, textAlign: 'center' }}>{fromKey(k).getDate()}</T>
+              <View style={{ height: 4, marginHorizontal: 7, marginTop: 3, borderRadius: 2, backgroundColor: HEAT[lvl] }} />
+            </Pressable>
+          );
+        })}
+      </Row>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Pressable onPress={() => setAnchor(addDays(anchor, -7))} style={s.pill} accessibilityLabel="שבוע קודם"><T style={s.pillT}>›</T></Pressable>
+        <Row style={{ gap: 6 }}>
+          <T style={{ fontWeight: '800' }}>{anchor === today ? 'היום' : `יום ${hebrewDayLetters[d.getDay()]}׳`} · {'⁦'}{formatDM(anchor)}{'⁩'}</T>
+          {hol.map((h) => <View key={h.name} style={s.hol}><T style={{ fontSize: 11, fontWeight: '700', color: '#8A5A00' }}>{h.name}</T></View>)}
+          {anchor !== today && <Pressable onPress={() => setAnchor(today)}><T style={{ fontSize: 12, color: '#B8501C', fontWeight: '700' }}>להיום</T></Pressable>}
+        </Row>
+        <Pressable onPress={() => setAnchor(addDays(anchor, 7))} style={s.pill} accessibilityLabel="שבוע הבא"><T style={s.pillT}>‹</T></Pressable>
+      </Row>
+
+      <View style={s.sCard}>
+        {head(EV, 'אירועים', evs.reduce((n, e) => n + e.minutes, 0), evs.length, () => onAddEvent(anchor))}
+        {evs.length ? evs.map((e) => (
+          <Pressable key={e.id} onPress={() => onEditEvent(e)} style={s.sRow} accessibilityRole="button">
+            <View style={[s.dot, { width: 8, height: 8, borderRadius: 4, backgroundColor: e.kind === 'shift' ? '#2F6FDB' : EV }]} />
+            <T style={{ flex: 1, fontSize: 14 }} numberOfLines={1}>{e.title}{e.place ? ` · ${e.place}` : ''}</T>
+            <T style={s.sTime}>{hm(e.hour, e.minute)}</T>
+          </Pressable>
+        )) : empty('אין אירועים ביום הזה.')}
+      </View>
+      {(['work', 'personal', 'dev'] as World[]).map(worldCard)}
+
+      <Row style={{ gap: 10, alignItems: 'stretch' }}>
+        <View style={[s.sCard, { flex: 1 }]}>
+          <Row style={{ gap: 6, marginBottom: 6 }}>
+            <View style={[s.dot, { width: 9, height: 9, borderRadius: 5, backgroundColor: '#1F8A4C' }]} />
+            <T style={{ fontWeight: '800', fontSize: 14 }}>הרגלים</T>
+          </Row>
+          {state.habits.length ? (
+            <Row style={{ gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+              {state.habits.slice(0, 6).map((h) => (
+                <Ring key={h.id} value={h.log[anchor] ?? 0} target={h.target} color="#1F8A4C" size={40} label={h.name}
+                  onPress={anchor <= today ? () => dispatch({ type: 'bumpHabit', id: h.id, day: anchor, delta: 1 }) : undefined}
+                  onLongPress={anchor <= today ? () => dispatch({ type: 'bumpHabit', id: h.id, day: anchor, delta: -1 }) : undefined} />
+              ))}
+            </Row>
+          ) : empty('עוד אין הרגלים.')}
+        </View>
+        <View style={[s.sCard, { flex: 1 }]}>
+          <Row style={{ justifyContent: 'space-between', marginBottom: 4 }}>
+            <Row style={{ gap: 6 }}>
+              <View style={[s.dot, { width: 9, height: 9, borderRadius: 5, backgroundColor: worlds.study.color }]} />
+              <T style={{ fontWeight: '800', fontSize: 14 }}>לימודים</T>
+            </Row>
+            <Pressable onPress={() => setTask({ world: 'study' })} hitSlop={10} accessibilityLabel="הוסף ללימודים"><T style={{ fontSize: 18, fontWeight: '700', color: worlds.study.color }}>+</T></Pressable>
+          </Row>
+          {study.length ? study.slice(0, 4).map(taskRow) : empty('אין משימות לימוד.')}
+          {daysTo !== undefined && <T style={{ fontSize: 12, color: '#55525a', marginTop: 4 }}>מבחן ב{examName} {daysTo === 0 ? 'היום' : `בעוד ${daysTo} ימים`}</T>}
+        </View>
+      </Row>
+      <TaskEditor visible={!!task} onClose={() => setTask(null)} task={task?.t} defaultWorld={task?.world} defaultDate={anchor} />
+    </View>
+  );
+}
 
 /** Hour grid for 1, 3 or 7 day columns (right to left), events and timed tasks as blocks. */
 function TimeGrid({ days, onAdd, onEdit, onOpenDay }: { days: string[]; onAdd: (k: string, h: number) => void; onEdit: (e: CalEvent) => void; onOpenDay: (k: string) => void }) {
@@ -454,5 +593,9 @@ const s = StyleSheet.create({
   ev: { backgroundColor: EV, borderRadius: 10, paddingVertical: 7, paddingHorizontal: 10 },
   task: { borderRightWidth: 3, backgroundColor: '#f4f1ea', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, maxWidth: 160 },
   input: { backgroundColor: '#fff', borderRadius: 12, padding: 12, fontSize: 16, textAlign: 'right', writingDirection: 'rtl', borderWidth: 1, borderColor: colors.line },
+  sCard: { backgroundColor: '#fff', borderRadius: 16, paddingHorizontal: 12, paddingVertical: 10, ...shadow },
+  sRow: { gap: 8, paddingVertical: 6, borderTopWidth: 1, borderTopColor: colors.soft },
+  sTime: { fontSize: 12, color: '#55525a', fontVariant: ['tabular-nums'] },
+  sDay: { flex: 1, backgroundColor: '#fff', borderRadius: 12, paddingTop: 6, paddingBottom: 5 },
   label: { fontSize: 12, fontWeight: '700', color: '#55525a', marginTop: 4 },
 });

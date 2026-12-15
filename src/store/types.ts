@@ -127,7 +127,7 @@ export type Settings = {
   /** Saved work location for store/home mode. */
   workPlace?: { lat: number; lon: number };
   /** Calendar layout the user picked. */
-  calView?: 'agenda' | 'day' | '3day' | 'week' | 'month';
+  calView?: 'sections' | 'agenda' | 'day' | '3day' | 'week' | 'month';
   /** Role for tips: manager, founder, student. */
   roles?: string[];
 };
