@@ -12,6 +12,7 @@ import {
   readiness, readyColor, requiredExam, upcoming, weakTopics, weightedAverage,
 } from './logic';
 import { useStudy } from './store';
+import { SyllabusImport } from './SyllabusImport';
 import type { Course } from './types';
 
 const G = '#1E9C7A';
@@ -29,7 +30,7 @@ export function StudyScreen() {
         {tab === 'courses' && <Courses />}
         {tab === 'exams' && <Exams />}
         {tab === 'grades' && <Grades />}
-        {tab === 'import' && <Import done={() => setTab('home')} />}
+        {tab === 'import' && <SyllabusImport done={() => setTab('home')} />}
         {tab === 'settings' && <StudySettings />}
         <View style={{ height: 40 }} />
       </ScrollView>
@@ -67,7 +68,7 @@ function Home({ go }: { go: (t: string) => void }) {
           <T style={st.h2}>בוא נבנה את הסמסטר</T>
           <T style={st.muted}>שלח לסוכן סילבוס או לוח מבחנים (גם צילום מסך מהאפליקציה של פרס), והוא יסדר קורסים, מבחנים ונושאים.</T>
           <View style={{ height: 6 }} />
-          <Btn label="ייבוא סילבוס דרך Claude" onPress={() => go('import')} />
+          <Btn label="ייבוא סילבוס מקובץ" onPress={() => go('import')} />
           <View style={{ height: 6 }} />
           <Btn dark={false} label="הוספת קורס ידנית" onPress={() => go('courses')} />
         </Card>
@@ -407,52 +408,6 @@ function Grades() {
         );
       })}
       <T style={st.muted}>ציון סופי וממוצע מטלות מעדכנים בעמוד הקורס.</T>
-    </>
-  );
-}
-
-function Import({ done }: { done: () => void }) {
-  const { sd } = useStudy();
-  const { dispatch, today } = useStore();
-  const [text, setText] = useState('');
-  const [msg, setMsg] = useState<string>();
-  const copy = async () => {
-    try {
-      if (Platform.OS === 'web' && (navigator as any).clipboard) { await (navigator as any).clipboard.writeText(CLAUDE_PROMPT); setMsg('ההנחיה הועתקה. פתח את Claude, הדבק אותה וצרף את הקובץ.'); }
-      else await Share.share({ message: CLAUDE_PROMPT });
-    } catch { setMsg('לא הצלחתי להעתיק. אפשר לסמן את ההנחיה למטה ולהעתיק ידנית.'); }
-  };
-  const run = () => {
-    const data = parseImport(text);
-    if (!data) { setMsg('לא מצאתי JSON תקין. הדבק את כל התשובה של Claude.'); return; }
-    sd({ type: 'import', data });
-    let n = 0;
-    for (const c of data.courses) for (const a of c.assignments ?? []) {
-      if (/^\d{4}-\d{2}-\d{2}$/.test(a.date) && a.date >= today) { dispatch({ type: 'addTask', task: { title: `${c.name}: ${a.title}`, world: 'study', priority: 2, date: a.date, minutes: 60 } }); n++; }
-    }
-    setMsg(`יובאו ${data.courses.length} קורסים${n ? ` ו-${n} מטלות למשימות` : ''}.`);
-    setText('');
-    setTimeout(done, 900);
-  };
-  return (
-    <>
-      <T style={st.h1}>ייבוא סילבוס</T>
-      <Card>
-        <T style={st.h2}>1. העתק את ההנחיה</T>
-        <T style={st.muted}>בלי מפתח בתשלום: הסוכן קורא דרך אפליקציית Claude שכבר יש לך.</T>
-        <Btn label="העתק הנחיה ל-Claude" onPress={copy} />
-      </Card>
-      <Card>
-        <T style={st.h2}>2. ב-Claude</T>
-        <T style={st.muted}>הדבק את ההנחיה וצרף סילבוס, לוח מבחנים או צילום מסך מהאפליקציה של פרס.</T>
-      </Card>
-      <Card>
-        <T style={st.h2}>3. הדבק כאן את התשובה</T>
-        <Field multiline placeholder='{"courses": ...}' value={text} onChangeText={setText} style={{ minHeight: 120, textAlignVertical: 'top' }} />
-        <Btn label="ייבא" onPress={run} />
-      </Card>
-      {msg && <T style={{ color: G, fontWeight: '700' }}>{msg}</T>}
-      <T selectable style={[st.muted, { fontSize: 11 }]}>{CLAUDE_PROMPT}</T>
     </>
   );
 }
