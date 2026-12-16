@@ -134,9 +134,9 @@ export async function pullEvents(cals: { id: string; world: World }[], today: st
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
-const sigOf = (t: Task) => `${t.title}|${t.date}|${t.hour}|${t.minutes}`;
+const sigOf = (t: Task) => `${t.title}|${t.date}|${t.hour}|${t.minute ?? 0}|${t.minutes}`;
 const bodyOf = (t: Task) => {
-  const start = `${t.date}T${pad(t.hour!)}:00:00`;
+  const start = `${t.date}T${pad(t.hour!)}:${pad(t.minute ?? 0)}:00`;
   const endD = new Date(`${start}`);
   endD.setMinutes(endD.getMinutes() + Math.max(15, t.minutes || 30));
   const end = `${dayKey(endD)}T${pad(endD.getHours())}:${pad(endD.getMinutes())}:00`;

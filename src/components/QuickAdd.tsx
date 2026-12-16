@@ -32,12 +32,12 @@ const WORLD_ORDER: World[] = ['work', 'personal', 'study', 'dev'];
 const nextWorld = (w: World) => WORLD_ORDER[(WORLD_ORDER.indexOf(w) + 1) % WORLD_ORDER.length];
 
 /** Shared by quick add, the Siri link and the voice message: one line becomes a ready task. */
-export function toTask(line: string, today: string, state: State, opts: { inbox?: boolean; hour?: number } = {}): NewTask & { why?: string } {
+export function toTask(line: string, today: string, state: State, opts: { inbox?: boolean; hour?: number; date?: string } = {}): NewTask & { why?: string; saidDate?: string } {
   const p = parseQuick(line, today, state.people.map((x) => x.name), state.learned);
   const inbox = opts.inbox || p.inbox;
   return {
     title: p.title, world: p.world ?? 'personal', priority: p.priority ?? 0,
-    date: inbox && !p.date ? '' : p.date ?? today, hour: p.hour ?? opts.hour, minutes: p.minutes ?? 30,
+    date: inbox && !p.date && !opts.date ? '' : p.date ?? opts.date ?? today, saidDate: p.date, hour: p.hour ?? opts.hour, minute: p.hour !== undefined ? p.minute : undefined, minutes: p.minutes ?? 30,
     personName: p.personName, inbox: inbox && !p.date ? true : undefined, why: p.why,
   };
 }
@@ -88,14 +88,17 @@ export function QuickAdd({ visible, onClose, onMore, defaultHour, voice }: {
 
   const question = isQuestion(text) ? answer(text, state, today) : null;
   const parts = question ? [] : splitMessage(text);
+  // In a long message "מחר ב-9 ... ובשתיים ..." the later items keep the day said before them.
+  let lastDate: string | undefined;
   const items = (parts.length > 1 ? parts : text.trim() ? [text] : []).map((line, i) => {
-    const t = toTask(line, today, state, { inbox: toInbox, hour: parts.length > 1 ? undefined : defaultHour });
+    const { saidDate, ...t } = toTask(line, today, state, { inbox: toInbox, hour: parts.length > 1 ? undefined : defaultHour, date: lastDate });
+    if (saidDate) lastDate = saidDate;
     return { ...t, guess: t.world, world: over[i] ?? t.world };
   });
 
   const chipsFor = (t: (typeof items)[number]) => [
     t.inbox ? 'איסוף' : t.date === today ? 'היום' : `${hebrewDayLetters[fromKey(t.date).getDay()]}׳ ${formatDM(t.date)}`,
-    t.hour !== undefined ? `${String(t.hour).padStart(2, '0')}:00` : '',
+    t.hour !== undefined ? `${String(t.hour).padStart(2, '0')}:${String(t.minute ?? 0).padStart(2, '0')}` : '',
     t.priority ? priorities[t.priority].label : '',
     t.personName ? `עם ${t.personName}` : '',
     t.minutes && t.minutes !== 30 ? `${t.minutes} דק׳` : '',
@@ -171,7 +174,7 @@ export function QuickAdd({ visible, onClose, onMore, defaultHour, voice }: {
       )}
       <Row style={{ gap: 8 }}>
         {question ? <Btn label="סגור" onPress={onClose} style={{ flex: 1 }} /> : <Btn label={items.length > 1 ? `הוסף ${items.length}` : 'הוסף'} onPress={add} style={{ flex: 1 }} />}
-        {!question && items.length <= 1 && <Btn dark={false} label="עוד פרטים" onPress={() => onMore(items[0]?.title ?? '')} style={{ flex: 1 }} />}
+        {!question && items.length <= 1 && <Btn dark={false} label="עוד פרטים" onPress={() => onMore(text.trim())} style={{ flex: 1 }} />}
       </Row>
     </Sheet>
   );

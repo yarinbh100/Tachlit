@@ -208,7 +208,7 @@ function SectionsView({ anchor, setAnchor, onEditEvent, onAddEvent }: { anchor: 
       <Pressable style={{ flex: 1 }} onPress={() => setTask({ t })} accessibilityRole="button">
         <T style={[{ fontSize: 14 }, t.done && { color: colors.muted, textDecorationLine: 'line-through' }]} numberOfLines={1}>{t.title}</T>
       </Pressable>
-      {t.hour !== undefined && <T style={s.sTime}>{hm(t.hour, 0)}</T>}
+      {t.hour !== undefined && <T style={s.sTime}>{hm(t.hour, t.minute ?? 0)}</T>}
     </Row>
   );
   const empty = (txt: string) => <T style={{ fontSize: 12.5, color: colors.muted, paddingVertical: 4 }}>{txt}</T>;

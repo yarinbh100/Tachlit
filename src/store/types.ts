@@ -11,6 +11,8 @@ export type Task = {
   date: string;
   /** Optional start hour 0-23, feeds the hourly heat strip. */
   hour?: number;
+  /** Optional start minute (8:45), with hour. */
+  minute?: number;
   /** Estimated minutes, feeds the load chip. */
   minutes: number;
   done: boolean;

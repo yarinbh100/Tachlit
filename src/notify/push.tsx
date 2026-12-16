@@ -160,14 +160,14 @@ export function buildSchedule(s: State, medTimes: string[], now = new Date()): I
   for (const t of s.tasks) {
     if (t.done || t.hour == null || !days.includes(t.date)) continue;
     if (waitsForSeason(t, s.settings, t.date)) continue;
-    let d = at(t.date, t.hour, 0, 10);
+    let d = at(t.date, t.hour, t.minute ?? 0, 10);
     // Business stays quiet after hours; shift mode holds reminders until the shift ends.
     if (bizOf(t, s) && t.priority < 2 && !t.hard && bizQuietNow(s, d)) continue;
     if (seasonOn(s.settings, t.date)?.kind === 'shifts' && inShift(s, t.date, t.hour)) {
       const sh = s.events.find((e) => e.kind === 'shift' && e.date === t.date && t.hour! >= e.hour);
       if (sh) d = at(t.date, sh.hour + Math.ceil((sh.minute + sh.minutes) / 60), 0);
     }
-    push(d, t.title, `מתחיל ב-${t.hour}:00`, `task-${t.id}`);
+    push(d, t.title, `מתחיל ב-${t.hour}:${String(t.minute ?? 0).padStart(2, '0')}`, `task-${t.id}`);
   }
   for (const e of s.events) {
     if (!days.includes(e.date)) continue;

@@ -1,11 +1,13 @@
 import { addDays, fromKey } from './dates';
 import type { Priority, World } from '../theme';
 import { route } from './router';
+import { cleanTitle, PART_HOUR, takeTime } from './spokenTime';
 
 export type Parsed = {
   title: string;
   date?: string;
   hour?: number;
+  minute?: number;
   minutes?: number;
   world?: World;
   priority?: Priority;
@@ -23,10 +25,6 @@ const WORLD_WORDS: [RegExp, World][] = [
   [/(מבחן|מטלה|הרצאה|תרגיל|סמינר|סילבוס|ציון|מרצה)/, 'study'],
   [/(לקרוא ספר|פודקאסט|קורס אונליין|ללמוד אנגלית|מדיטציה|לכתוב יומן)/, 'dev'],
 ];
-
-/** Hours as they are spoken: "בעשר", "בשלוש". */
-const SPOKEN: Record<string, number> = { 'אחת עשרה': 11, 'שתים עשרה': 12, 'שתיים עשרה': 12, אחת: 1, שתיים: 2, שתים: 2, שלוש: 3, ארבע: 4, חמש: 5, שש: 6, שבע: 7, שמונה: 8, תשע: 9, עשר: 10 };
-const SPOKEN_RE = Object.keys(SPOKEN).sort((a, b) => b.length - a.length).join('|');
 
 /** Hebrew word boundary: start/end or a non-letter. */
 const B = '(?:^|\\s)';
@@ -70,6 +68,12 @@ export function parseQuick(input: string, today: string, people: string[] = [], 
     out.minutes = { שעתיים: 120, 'שעה וחצי': 90, 'חצי שעה': 30, 'רבע שעה': 15 }[m[1]];
   });
 
+  // Time (8:45, בשמונה ארבעים וחמש, רבע לתשע, בערב...)
+  const tm = takeTime(t);
+  t = tm.text;
+  if (tm.hour !== undefined) { out.hour = tm.hour; out.minute = tm.minute ?? 0; }
+  else if (tm.part) { out.hour = PART_HOUR[tm.part]; out.minute = 0; }
+
   // Date
   take(new RegExp(`${B}(?:ל|ב)?מחרתיים${E}`), () => (out.date = addDays(today, 2)));
   if (!out.date) take(new RegExp(`${B}(?:ל|ב)?מחר${E}`), () => (out.date = addDays(today, 1)));
@@ -83,27 +87,12 @@ export function parseQuick(input: string, today: string, people: string[] = [], 
     const cur = fromKey(today).getDay();
     out.date = addDays(today, ((target - cur + 7) % 7) || 7);
   });
-  if (!out.date) take(new RegExp(`${B}(?:ב-?|ל-?)?(\\d{1,2})[/.](\\d{1,2})${E}`), (m) => {
+  if (!out.date) take(new RegExp(`${B}(?:בתאריך\\s+|ב-?|ל-?)?(\\d{1,2})[/.](0?[1-9]|1[0-2])${E}`), (m) => {
     const d = fromKey(today);
     let y = d.getFullYear();
     const month = Number(m[2]);
     if (month < d.getMonth() + 1) y += 1;
     out.date = `${y}-${String(month).padStart(2, '0')}-${String(Number(m[1])).padStart(2, '0')}`;
-  });
-
-  // Hour
-  take(new RegExp(`${B}(?:ב-?|בשעה\\s+)?(\\d{1,2}):(\\d{2})${E}`), (m) => (out.hour = Number(m[1])));
-  if (out.hour === undefined) take(new RegExp(`${B}(?:ב-|בשעה\\s+|ב)(\\d{1,2})${E}`), (m) => {
-    const h = Number(m[1]);
-    if (h <= 23) out.hour = h >= 1 && h <= 6 ? h + 12 : h;
-  });
-  if (out.hour === undefined) take(new RegExp(`${B}(?:בשעה\\s+|ב)(${SPOKEN_RE})(\\s+וחצי)?(?:\\s+(בבוקר|בערב|בלילה|בצהריים))?${E}`), (m) => {
-    let h = SPOKEN[m[1]];
-    if (m[3] ? m[3] !== 'בבוקר' && h < 12 : h >= 1 && h <= 6) h += 12;
-    out.hour = h;
-  });
-  if (out.hour === undefined) take(new RegExp(`${B}(בבוקר|בצהריים|אחה"צ|אחר הצהריים|בערב|בלילה)${E}`), (m) => {
-    out.hour = { בבוקר: 9, בצהריים: 13, 'אחה"צ': 16, 'אחר הצהריים': 16, בערב: 19, בלילה: 21 }[m[1]];
   });
 
   // Known person mentioned with a Hebrew prefix (ל/ עם / את)
@@ -117,7 +106,7 @@ export function parseQuick(input: string, today: string, people: string[] = [], 
     }
   }
 
-  out.title = t.replace(/\s+/g, ' ').replace(/\s+,/g, ',').trim().replace(/[\s,.]+$/, '').replace(/\s+(עד|עד ל|עד יום|ל|ב|של|עם)$/, '').trim();
+  out.title = cleanTitle(t);
   if (!out.world) {
     const r = route(out.title, learned);
     out.world = r?.world ?? WORLD_WORDS.find(([re]) => re.test(out.title))?.[1];

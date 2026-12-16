@@ -62,7 +62,7 @@ export function learnFrom(learned: Learned, title: string, world: string): Learn
 export function splitMessage(text: string): string[] {
   return text
     .replace(/\s+(ואחר כך|ואז|וגם|בנוסף|חוץ מזה|ועוד|דבר נוסף|ודבר אחרון|וצריך|ולא לשכוח)\s+/g, '|')
-    .split(/[|.;\n]+|,\s+(?=ל[֐-׿]{2,})/)
+    .split(/(?:[|;\n]|(?<!\d)\.|\.(?!\d))+|,\s+(?=ל[֐-׿]{2,})/)
     .map((x) => x.replace(/^(אני\s+)?(צריך|צריכה|חייב|חייבת|רוצה|לא לשכוח)\s+/, '').trim())
     .filter((x) => x.length > 2);
 }
