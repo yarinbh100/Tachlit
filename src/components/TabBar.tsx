@@ -19,7 +19,7 @@ const PAD_TOP = 6;
  * an orange ring marks only what is urgent, a long press opens quick actions,
  * and the bar folds to icons only while you scroll down.
  */
-export function TabBar({ tabs, active, onSelect, urgent, compact, quick, onPlus }: {
+export function TabBar({ tabs, active, onSelect, urgent, compact, quick, onPlus, launch = 0, hold = false }: {
   tabs: BarTab[];
   active: string;
   onSelect: (key: string) => void;
@@ -27,6 +27,10 @@ export function TabBar({ tabs, active, onSelect, urgent, compact, quick, onPlus 
   compact: boolean;
   quick: (key: string) => QuickItem[];
   onPlus?: () => void;
+  /** Bump to replay the opening animation (app opened or came back to the front). */
+  launch?: number;
+  /** Something covers the screen (morning, summary): wait with the opening animation. */
+  hold?: boolean;
 }) {
   const [w, setW] = useState(0);
   const idx = Math.max(0, tabs.findIndex((t) => t.key === active));
@@ -104,7 +108,7 @@ export function TabBar({ tabs, active, onSelect, urgent, compact, quick, onPlus 
         </Animated.View>
       )}
       <Animated.View style={[s.bar, { paddingBottom: padB, paddingHorizontal: side }]} onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)}>
-        {onPlus && <PlusBump show={!compact && !menu} onPress={onPlus} />}
+        {onPlus && <PlusBump show={!compact && !menu} onPress={onPlus} launch={launch} hold={hold} />}
         {menu && (
           <Animated.View style={[s.menu, { width: MENU_W, left: menuLeft, opacity: menuIn.interpolate({ inputRange: [0, 0.4], outputRange: [0, 1], extrapolate: 'clamp' }), transform: [{ scale: menuIn.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }], transformOrigin: 'bottom' } as any]}>
             <T style={s.menuHead}>{tabs[menuIdx]?.label}</T>
@@ -166,31 +170,40 @@ const STROKE = 14;
  * Comes up out of the bar and the plus draws itself; on opening the app, the logo's green arc
  * stretches over it once. Sinks into the bar while scrolling down.
  */
-function PlusBump({ show, onPress }: { show: boolean; onPress: () => void }) {
+function PlusBump({ show, onPress, launch, hold }: { show: boolean; onPress: () => void; launch: number; hold: boolean }) {
   const tl = useRef(new Animated.Value(0)).current;
   const sink = useRef(new Animated.Value(BH)).current;
   const [t, setT] = useState(0);
-  const [arc, setArc] = useState(true);
-  const first = useRef(true);
+  const [arc, setArc] = useState(false);
+  const pending = useRef(true);
+  const up = useRef(false);
   useEffect(() => { const id = tl.addListener(({ value }) => setT(value)); return () => tl.removeListener(id); }, []);
+  useEffect(() => { if (launch) pending.current = true; }, [launch]);
   useEffect(() => {
-    if (show) {
-      setArc(first.current);
-      first.current = false;
+    if (show && !hold) {
+      // The logo's arc only when the app opens; a plain rise when it comes back after scrolling.
+      if (!pending.current && up.current) return;
+      setArc(pending.current);
+      pending.current = false;
+      up.current = true;
       sink.setValue(0);
       tl.setValue(0);
-      Animated.timing(tl, { toValue: 1900, duration: 1900, easing: Easing.linear, useNativeDriver: false }).start();
-    } else if (!first.current) {
+      Animated.timing(tl, { toValue: 2400, duration: 2400, easing: Easing.linear, useNativeDriver: false }).start();
+    } else if (!show && up.current) {
+      up.current = false;
       Animated.timing(sink, { toValue: BH, duration: 300, easing: Easing.in(Easing.quad), useNativeDriver: false }).start();
+    } else if (hold && pending.current) {
+      up.current = false;
+      sink.setValue(BH);
     }
-  }, [show]);
+  }, [show, hold, launch]);
   const rise = tl.interpolate({ inputRange: [0, 600], outputRange: [BH, 0], easing: Easing.out(Easing.cubic), extrapolate: 'clamp' });
   const y = Animated.add(rise, sink);
   const seg = (a: number, b: number) => Math.min(1, Math.max(0, (t - a) / (b - a)));
   const ease = (x: number) => 1 - (1 - x) ** 3;
   const p1 = ease(seg(400, 700)), p2 = ease(seg(650, 950));
-  const draw = ease(seg(350, 1250));
-  const arcOpacity = 1 - seg(1250, 1850);
+  const draw = ease(seg(350, 1350));
+  const arcOpacity = 1 - seg(1700, 2400);
   return (
     <View pointerEvents="box-none" style={s.bumpWrap}>
       <Animated.View style={{ transform: [{ translateY: y }] }}>
@@ -202,7 +215,7 @@ function PlusBump({ show, onPress }: { show: boolean; onPress: () => void }) {
         </Pressable>
         {arc && t > 300 && arcOpacity > 0 && (
           <Svg pointerEvents="none" width={78} height={39} viewBox="0 0 78 39" style={{ position: 'absolute', left: -6, top: -6, opacity: arcOpacity }}>
-            <Path d={ARC} stroke={BRAND_GREEN} strokeWidth={3} strokeLinecap="round" fill="none" strokeDasharray={`${ARC_LEN} ${ARC_LEN}`} strokeDashoffset={ARC_LEN * (1 - draw)} />
+            <Path d={ARC} stroke={BRAND_GREEN} strokeWidth={3.5} strokeLinecap="round" fill="none" strokeDasharray={`${ARC_LEN} ${ARC_LEN}`} strokeDashoffset={ARC_LEN * (1 - draw)} />
           </Svg>
         )}
       </Animated.View>
