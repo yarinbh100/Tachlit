@@ -79,10 +79,11 @@ function speech(): any {
   return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 }
 
-/** Name field with a mic inside it. While listening, a dark card shows what was heard;
+/** Name field with a mic inside it (habits, events).  While listening, a dark card shows what was heard;
  *  when speech ends, onHeard gets the full sentence. */
-export function NameWithMic({ value, onChangeText, onHeard, filled }: {
+export function NameWithMic({ value, onChangeText, onHeard, filled, placeholder = 'למשל: מים, קריאה, הליכה', hint = 'אפשר להגיד שם, ימים, שעה ותזכורת', example = 'לנקות את המטבח כל יום שישי בבוקר, תזכיר לי בתשע', label = 'שם ההרגל', autoFocus = true }: {
   value: string; onChangeText: (t: string) => void; onHeard: (t: string) => void; filled?: boolean;
+  placeholder?: string; hint?: string; example?: string; label?: string; autoFocus?: boolean;
 }) {
   const Speech = speech();
   const [listening, setListening] = useState(false);
@@ -116,14 +117,14 @@ export function NameWithMic({ value, onChangeText, onHeard, filled }: {
         <View style={s.listen} accessibilityLiveRegion="polite">
           <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 10 }}>
             <View style={s.dot} />
-            <T style={{ color: '#B8B5BE', fontSize: 12 }}>מקשיב... אפשר להגיד שם, ימים, שעה ותזכורת</T>
+            <T style={{ color: '#B8B5BE', fontSize: 12 }}>מקשיב... {hint}</T>
           </View>
-          <T style={{ color: '#fff', fontSize: 17, fontWeight: '700' }}>{heard ? `"${heard}"` : 'למשל: "לנקות את המטבח כל יום שישי בבוקר, תזכיר לי בתשע"'}</T>
+          <T style={{ color: '#fff', fontSize: 17, fontWeight: '700' }}>{heard ? `"${heard}"` : `למשל: "${example}"`}</T>
         </View>
       )}
       <View>
-        <TextInput value={value} onChangeText={onChangeText} placeholder="למשל: מים, קריאה, הליכה" placeholderTextColor={colors.muted}
-          accessibilityLabel="שם ההרגל" autoFocus={!Speech}
+        <TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={colors.muted}
+          accessibilityLabel={label} autoFocus={autoFocus && !Speech}
           style={[s.input, Speech && { paddingLeft: 58 }, filled && s.filledInput]} />
         {Speech && (
           <Pressable onPress={listen} accessibilityRole="button" accessibilityLabel={listening ? 'לעצור' : 'להגיד בקול'}
