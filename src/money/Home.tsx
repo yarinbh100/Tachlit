@@ -9,6 +9,7 @@ import { parseQuick, addMonths, cycle, freeForReal, ils, insights, monthKey, mon
 import { useMoney } from './store';
 import { categories, incomeCategories } from './types';
 import { AiInsights, MoneyImport } from '../cloud/AiSheets';
+import { StatementImport } from './Import';
 import { ForecastCard, PlanSettings, ReviewCards, SmsSetup, WeekCard } from './Auto';
 import { Bar, Card, Field, Gauge, GRN, Line, M, RED, st, YEL } from './ui';
 
@@ -21,6 +22,7 @@ export function MoneyHome({ go }: { go: (tab: string) => void }) {
   const [aiIns, setAiIns] = useState(false);
   const [plan, setPlan] = useState(false);
   const [sms, setSms] = useState(false);
+  const [file, setFile] = useState(false);
   const hasSms = m.txs.some((t) => t.source === 'sms');
   const [bal, setBal] = useState('');
   const c = cycle(today, m.billingDay);
@@ -82,7 +84,10 @@ export function MoneyHome({ go }: { go: (tab: string) => void }) {
         </Pressable>
       </Row>
 
-      <Btn label="+ רישום מהיר" onPress={() => setQuick(true)} />
+      <Row style={{ gap: 8 }}>
+        <Btn label="+ רישום מהיר" style={{ flex: 1 }} onPress={() => setQuick(true)} />
+        <Btn dark={false} label="ייבוא מהבנק" style={{ flex: 1 }} onPress={() => setFile(true)} />
+      </Row>
       {state.settings.features.ai && <Row style={{ gap: 8 }}>
         <Btn dark={false} label="צילום קבלה" style={{ flex: 1 }} onPress={() => setImp('receipt')} />
         <Btn dark={false} label="קובץ חודשי" style={{ flex: 1 }} onPress={() => setImp('statement')} />
@@ -104,6 +109,7 @@ export function MoneyHome({ go }: { go: (tab: string) => void }) {
       ))}
 
       <QuickEntry visible={quick} onClose={() => setQuick(false)} />
+      <StatementImport visible={file} onClose={() => setFile(false)} />
       <MoneyImport mode={imp} onClose={() => setImp(undefined)} />
       <AiInsights visible={aiIns} onClose={() => setAiIns(false)} />
       <PlanSettings visible={plan} onClose={() => setPlan(false)} />

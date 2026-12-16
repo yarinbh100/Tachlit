@@ -100,4 +100,7 @@ export function weekly(m: MoneyState, today: string, season?: { kind: string; fr
   return { cap, spent, left, perDay: left > 0 ? left / daysLeft : 0, daysLeft, basis, season: basis2, ready: cap > 0 };
 }
 
+/** A card SMS in another currency: the shekel amount is not known until the charge. */
+export const fxPending = (t: { source?: string; note?: string }) => t.source === 'sms' && !!t.note;
+
 export const reviewQueue = (m: MoneyState) => m.txs.filter((t) => t.review).sort((a, b) => b.createdAt - a.createdAt);
