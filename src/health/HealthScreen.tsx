@@ -1,5 +1,6 @@
 import { AppleHealthCard } from './AppleHealth';
 import React, { useState } from 'react';
+import { useQuick } from '../components/quick';
 import { Pressable, ScrollView, View } from 'react-native';
 import { Btn, Chip, Row, T } from '../components/ui';
 import { Bar, Card, Field, Gauge, st } from '../money/ui';
@@ -24,6 +25,9 @@ function parseDate(v: string, today: string) {
 
 export function HealthScreen() {
   const [sec, setSec] = useState<Sec>();
+  useQuick('health:meds', () => setSec('meds'));
+  useQuick('health:work', () => setSec('work'));
+  useQuick('health:appt', () => setSec('appt'));
   return (
     <ScrollView contentContainerStyle={st.page} keyboardShouldPersistTaps="handled">
       {!sec ? <Dashboard open={setSec} /> : (

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useQuick } from '../components/quick';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Ring } from '../components/Ring';
@@ -94,6 +95,7 @@ function Packs({ onAdd, have = [] }: { onAdd: (h: PackHabit[]) => void; have?: s
 export function HabitsScreen() {
   const { state, today, dispatch } = useStore();
   const [adding, setAdding] = useState(false);
+  useQuick('habits:add', () => setAdding(true));
   const [menu, setMenu] = useState<Habit>();
   const [open, setOpen] = useState<string>();
   const [showPacks, setShowPacks] = useState(false);

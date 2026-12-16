@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { askQuick, useQuick } from '../components/quick';
 import { Platform, Pressable, ScrollView, Share, View } from 'react-native';
 import { CheckCircle } from '../components/CheckCircle';
 import { Sheet } from '../components/Sheet';
@@ -23,6 +24,8 @@ const TABS = [{ k: 'home', l: 'בית' }, { k: 'courses', l: 'קורסים' }, {
 
 export function StudyScreen() {
   const [tab, setTab] = useState('home');
+  useQuick('study:focus', () => { setTab('home'); setTimeout(() => askQuick('study:focus-now'), 0); });
+  useQuick('study:exams', () => setTab('exams'));
   return (
     <View style={{ flex: 1 }}>
       <UnderlineTabs tabs={TABS} value={tab} onChange={setTab} color={G} />
@@ -52,6 +55,7 @@ function Home({ go }: { go: (t: string) => void }) {
   const { st: s } = useStudy();
   const { state, today, dispatch } = useStore();
   const [focus, setFocus] = useState(false);
+  useQuick('study:focus-now', () => setFocus(true));
   const exams = upcoming(s, today);
   const course = (id: string) => s.courses.find((c) => c.id === id);
   const first = exams[0];
