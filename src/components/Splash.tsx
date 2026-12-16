@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
 import { BRAND_GREEN } from './Logo';
 
@@ -13,6 +13,35 @@ export function isNight(d = new Date()) {
 }
 
 export const NIGHT_BG = '#0A0D0B';
+
+/**
+ * On the web the opening animation lives in index.html (#boot), so it starts the moment the page opens,
+ * while the app code is still loading. These helpers let the app take over from it.
+ */
+const bootEl = (): HTMLElement | null => (Platform.OS === 'web' && typeof document !== 'undefined' ? document.getElementById('boot') : null);
+export const hasBoot = !!bootEl();
+
+/** How long until the HTML animation has played out (same timings as the in-app splash below). */
+export function bootLeft() {
+  const w = typeof window !== 'undefined' ? (window as any) : {};
+  const start = typeof w.__bootT === 'number' ? w.__bootT : 0;
+  const full = isNight() ? 1500 : 1650;
+  return Math.max(0, start + full - performance.now());
+}
+
+/** Fades the HTML opening screen out, once the app has something real to show under it. */
+export function hideBoot() {
+  const el = bootEl();
+  if (!el || el.classList.contains('out')) return;
+  el.classList.add('out');
+  setTimeout(() => el.remove(), 260);
+}
+
+/** Put this next to any real screen: when it mounts, the opening screen goes away. */
+export function BootDone() {
+  useEffect(() => { hideBoot(); }, []);
+  return null;
+}
 
 /**
  * Opening screen, in the style of Apple's app launch screens.

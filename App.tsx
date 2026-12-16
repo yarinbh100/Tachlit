@@ -2,7 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
 import { I18nManager, ScrollView, Platform, Pressable, SafeAreaView, StyleSheet, View } from 'react-native';
 import { T } from './src/components/ui';
-import { isNight, NIGHT_BG, Splash } from './src/components/Splash';
+import { BootDone, bootLeft, hasBoot, isNight, NIGHT_BG, Splash } from './src/components/Splash';
 import { TabIcon } from './src/components/Icons';
 import { RenewalsScreen, SearchScreen } from './src/screens/Centers';
 import { HabitsScreen } from './src/screens/HabitsScreen';
@@ -88,18 +88,21 @@ function Shell() {
     shown.current = true;
     if (morningDue(state, new Date())) setMorning(true);
   }, [intro, ready, state.onboarded]);
-  if (intro) return <Splash onDone={() => setIntro(false)} />;
+  // On the web the opening animation is already playing from index.html; wait only for what's left of it.
+  useEffect(() => { if (!hasBoot) return; const t = setTimeout(() => setIntro(false), bootLeft()); return () => clearTimeout(t); }, []);
+  if (intro) return hasBoot ? <View style={{ flex: 1 }} /> : <Splash onDone={() => setIntro(false)} />;
   if (!ready) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   if (welcome === 'wait' || (welcome === 'show' && !cloud.authReady && !authWaitOver)) return <View style={{ flex: 1, backgroundColor: isNight() ? NIGHT_BG : '#fff' }} />;
   const needPass = !!cloud.session && cloud.needsKey && cloud.oauth && !keyLater;
-  if ((welcome === 'show' && !cloud.session) || needPass) return <Welcome onDone={() => { if (needPass) setKeyLater(true); finishWelcome(); }} />;
-  if (!state.onboarded && state.tasks.length === 0) return <View style={{ flex: 1 }}><KeepWarning /><Onboarding /></View>;
+  if ((welcome === 'show' && !cloud.session) || needPass) return <><BootDone /><Welcome onDone={() => { if (needPass) setKeyLater(true); finishWelcome(); }} /></>;
+  if (!state.onboarded && state.tasks.length === 0) return <View style={{ flex: 1 }}><BootDone /><KeepWarning /><Onboarding /></View>;
   const f = state.settings.features;
   const tabs = TABS.filter((t) => (t.key !== 'money' || f.money) && (t.key !== 'projects' || f.projects) && (t.key !== 'people' || f.people) && (t.key !== 'habits' || f.habits) && (t.key !== 'study' || f.study) && (t.key !== 'health' || f.health !== false));
   const more = MORE.filter((t) => (t.key !== 'biz' || f.biz !== false) && (t.key !== 'projects' || f.projects) && (t.key !== 'people' || f.people) && (t.key !== 'renewals' || f.renewals !== false));
   const inMore = more.some((m) => m.key === tab) || tab === 'more';
   return (
     <View style={{ flex: 1 }}>
+      <BootDone />
       <KeepWarning />
       <View style={{ flex: 1 }}>
         {tab === 'today' && <TodayScreen onMorning={f.morning !== false ? () => setMorning(true) : undefined} planSignal={planSignal} onOpenInbox={() => setTab('inbox')} onOpenHabits={() => setTab('habits')} onSummary={f.summary ? () => setSummary(true) : undefined} />}

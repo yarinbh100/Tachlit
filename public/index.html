@@ -9,6 +9,7 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Tachlit" />
+    <script>window.__bootT=performance.now();var h=new Date().getHours();if(h>=19||h<6)document.documentElement.className='night';</script>
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
     <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
@@ -34,6 +35,37 @@
         flex: 1;
       }
     </style>
+
+    <style id="boot-style">
+      /* Opening screen in plain HTML, so it shows the moment the page opens, before the app code loads.
+         Same look as the old in-app splash: day = ring closes, check pops, green ripple; night = dark tile, breathing glow. */
+      html { background: #fff; }
+      html.night, html.night body { background: #0A0D0B; }
+      #boot { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; overflow: hidden; background: #fff;
+        transition: opacity .22s ease-out; animation: boot-safety .3s 12s forwards; }
+      #boot.out { opacity: 0; pointer-events: none; }
+      #boot .mk { width: 120px; height: 120px; animation: boot-pop .38s cubic-bezier(.34,1.56,.64,1) both; position: relative; }
+      #boot .ring { stroke-dasharray: 213.63 213.63; stroke-dashoffset: 213.63; animation: boot-draw .62s .12s cubic-bezier(.33,1,.68,1) forwards; }
+      #boot .tick { stroke-dasharray: 46 46; stroke-dashoffset: 46; animation: boot-draw .3s .74s cubic-bezier(.34,1.56,.64,1) forwards; }
+      #boot .wave { position: absolute; width: 120px; height: 120px; border-radius: 60px; background: #4FD18B; opacity: 0; transform: scale(0);
+        animation: boot-wave .9s .74s cubic-bezier(.4,0,.2,1) forwards; }
+      #boot .tile, #boot .glow { display: none; }
+      html.night #boot { background: #0A0D0B; }
+      html.night #boot .wave { display: none; }
+      html.night #boot .tile { display: flex; position: relative; width: 128px; height: 128px; border-radius: 30px; background: #141A16; border: 1px solid rgba(255,255,255,.08);
+        align-items: center; justify-content: center; box-shadow: 0 0 40px rgba(79,209,139,.35); animation: boot-pop .38s cubic-bezier(.34,1.56,.64,1) both; }
+      html.night #boot .tile .mk { width: 92px; height: 92px; animation: none; }
+      html.night #boot > .mk { display: none; }
+      html.night #boot .glow { display: block; position: absolute; width: 420px; height: 420px; border-radius: 50%;
+        background: radial-gradient(circle, rgba(79,209,139,.55) 0%, rgba(79,209,139,0) 65%); animation: boot-breathe 2.8s ease-in-out infinite; }
+      @keyframes boot-pop { from { opacity: 0; transform: scale(.82); } to { opacity: 1; transform: scale(1); } }
+      @keyframes boot-draw { to { stroke-dashoffset: 0; } }
+      @keyframes boot-wave { from { opacity: .35; transform: scale(0); } to { opacity: 0; transform: scale(9); } }
+      @keyframes boot-breathe { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .7; transform: scale(1.18); } }
+      /* If the app never takes over (a crash), don't leave the logo up forever. */
+      @keyframes boot-safety { to { opacity: 0; visibility: hidden; } }
+      @media (prefers-reduced-motion: reduce) { #boot * { animation-duration: .01s !important; animation-delay: 0s !important; } }
+    </style>
   </head>
 
   <body>
@@ -41,6 +73,8 @@
     <noscript> You need to enable JavaScript to run this app. </noscript>
     <!-- The root element for your Expo app. -->
     <div id="root"></div>
+    <div id="boot" role="img" aria-label="Tachlit נפתחת"><div class="glow"></div><div class="wave"></div><svg class="mk" viewBox="0 0 80 80" aria-hidden="true"><circle class="ring" cx="40" cy="40" r="34" stroke="#4FD18B" stroke-width="5" fill="none" stroke-linecap="round" transform="rotate(-90 40 40)"/><path class="tick" d="M25 41l10 10 20-22" stroke="#4FD18B" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="tile"><svg class="mk" viewBox="0 0 80 80" aria-hidden="true"><circle class="ring" cx="40" cy="40" r="34" stroke="#4FD18B" stroke-width="5" fill="none" stroke-linecap="round" transform="rotate(-90 40 40)"/><path class="tick" d="M25 41l10 10 20-22" stroke="#4FD18B" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+
   
 </body>
 </html>
