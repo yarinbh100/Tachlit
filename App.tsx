@@ -1,9 +1,11 @@
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
-import { I18nManager, ScrollView, Platform, Pressable, SafeAreaView, StyleSheet, View } from 'react-native';
+import { Animated, I18nManager, PanResponder, ScrollView, Platform, Pressable, SafeAreaView, StyleSheet, View } from 'react-native';
 import { T } from './src/components/ui';
 import { BootDone, bootLeft, hasBoot, isNight, NIGHT_BG, Splash } from './src/components/Splash';
-import { TabIcon } from './src/components/Icons';
+import { QuickItem, TabBar, useScrollFold } from './src/components/TabBar';
+import { askQuick } from './src/components/quick';
+import { useUrgent } from './src/components/urgent';
 import { RenewalsScreen, SearchScreen } from './src/screens/Centers';
 import { HabitsScreen } from './src/screens/HabitsScreen';
 import { SettingsScreen } from './src/screens/MoreScreens';
@@ -65,6 +67,22 @@ const MORE: { key: Tab; label: string; desc: string }[] = [
 ];
 
 const WELCOME_KEY = 'tachlit/welcome/done';
+const SEEN_KEY = 'tachlit/tabbar/seen';
+
+/** On the web, a swipe that starts inside a sideways scroller, a slider or a field belongs to it, not to the tabs. */
+let swipeBlocked = false;
+if (Platform.OS === 'web' && typeof document !== 'undefined') {
+  document.addEventListener('touchstart', (e) => {
+    swipeBlocked = false;
+    for (let el = e.target as HTMLElement | null; el && el !== document.body; el = el.parentElement) {
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.getAttribute?.('role') === 'slider') { swipeBlocked = true; return; }
+      if (el.scrollWidth > el.clientWidth + 4) {
+        const ox = getComputedStyle(el).overflowX;
+        if (ox === 'auto' || ox === 'scroll') { swipeBlocked = true; return; }
+      }
+    }
+  }, { capture: true, passive: true });
+}
 
 function Shell() {
   const { ready, state } = useStore();
@@ -83,6 +101,46 @@ function Shell() {
   const [planSignal, setPlanSignal] = useState(0);
   const [morning, setMorning] = useState(false);
   const shown = React.useRef(false);
+  const urgentSig = useUrgent();
+  const [seen, setSeen] = useState<Record<string, string>>({});
+  useEffect(() => { AsyncStorage.getItem(SEEN_KEY).then((v) => { if (v) setSeen(JSON.parse(v)); }).catch(() => {}); }, []);
+  const barKey = MORE.some((m) => m.key === tab) ? 'more' : tab;
+  useEffect(() => {
+    const sig = urgentSig[barKey];
+    if (sig && seen[barKey] !== sig) {
+      const next = { ...seen, [barKey]: sig };
+      setSeen(next);
+      AsyncStorage.setItem(SEEN_KEY, JSON.stringify(next)).catch(() => {});
+    }
+  }, [barKey, urgentSig[barKey]]);
+  const folded = useScrollFold(tab);
+  const slide = React.useRef(new Animated.Value(0)).current;
+  const prevIdx = React.useRef(0);
+  const tabsRef = React.useRef<{ key: Tab; label: string }[]>([]);
+  const go = (k: Tab) => {
+    const list = tabsRef.current;
+    const from = prevIdx.current, to = list.findIndex((t) => t.key === k);
+    if (to >= 0 && to !== from) {
+      // Right to left: the next tab comes in from the left.
+      slide.setValue(to > from ? -28 : 28);
+      Animated.spring(slide, { toValue: 0, friction: 9, tension: 120, useNativeDriver: Platform.OS !== 'web' }).start();
+      prevIdx.current = to;
+    }
+    setTab(k);
+  };
+  const goRef = React.useRef(go);
+  goRef.current = go;
+  const swipe = React.useRef(PanResponder.create({
+    onMoveShouldSetPanResponder: (_, g) => !swipeBlocked && Math.abs(g.dx) > 24 && Math.abs(g.dx) > Math.abs(g.dy) * 2.2,
+    onPanResponderRelease: (_, g) => {
+      if (Math.abs(g.dx) < 60 && Math.abs(g.vx) < 0.5) return;
+      const list = tabsRef.current;
+      const i = prevIdx.current;
+      // Finger to the right = the next tab (it sits to the left).
+      const j = i + (g.dx > 0 ? 1 : -1);
+      if (j >= 0 && j < list.length) goRef.current(list[j].key);
+    },
+  })).current;
   useEffect(() => {
     if (shown.current || intro || !ready || !state.onboarded) return;
     shown.current = true;
@@ -100,12 +158,29 @@ function Shell() {
   const tabs = TABS.filter((t) => (t.key !== 'money' || f.money) && (t.key !== 'projects' || f.projects) && (t.key !== 'people' || f.people) && (t.key !== 'habits' || f.habits) && (t.key !== 'study' || f.study) && (t.key !== 'health' || f.health !== false));
   const more = MORE.filter((t) => (t.key !== 'biz' || f.biz !== false) && (t.key !== 'projects' || f.projects) && (t.key !== 'people' || f.people) && (t.key !== 'renewals' || f.renewals !== false));
   const inMore = more.some((m) => m.key === tab) || tab === 'more';
+  tabsRef.current = tabs;
+  prevIdx.current = Math.max(0, tabs.findIndex((t) => t.key === (inMore ? 'more' : tab)));
+  const urgent: Partial<Record<string, boolean>> = {};
+  for (const t of tabs) { const sig = urgentSig[t.key]; urgent[t.key] = !!sig && seen[t.key] !== sig; }
+  const jump = (k: Tab, action?: string) => () => { go(k); if (action) setTimeout(() => askQuick(action), 0); };
+  const quick = (k: string): QuickItem[] => {
+    switch (k) {
+      case 'today': return [{ label: 'משימה חדשה', run: jump('today', 'today:add') }, { label: 'להגיד בקול', run: jump('today', 'today:voice') }, { label: 'מה נכנס עכשיו?', run: jump('today', 'today:fit') }];
+      case 'calendar': return [{ label: 'אירוע חדש', run: jump('calendar', 'cal:add') }, { label: 'משמרות', run: jump('calendar', 'cal:shifts') }];
+      case 'study': return [{ label: 'סשן פוקוס', run: jump('study', 'study:focus') }, { label: 'מבחנים', run: jump('study', 'study:exams') }];
+      case 'habits': return [{ label: 'הרגל חדש', run: jump('habits', 'habits:add') }];
+      case 'money': return [{ label: 'הוצאה חדשה', run: jump('money', 'money:add') }, { label: 'תנועות', run: jump('money', 'money:tx') }];
+      case 'health': return [{ label: 'תרופות', run: jump('health', 'health:meds') }, { label: 'אימון', run: jump('health', 'health:work') }, { label: 'תור לרופא', run: jump('health', 'health:appt') }];
+      case 'more': return [{ label: 'תיבת איסוף', run: jump('inbox') }, { label: 'חיפוש בהיסטוריה', run: jump('search') }, { label: 'הגדרות', run: jump('settings') }].filter((q) => q.label !== 'תיבת איסוף' || more.some((m) => m.key === 'inbox'));
+      default: return [];
+    }
+  };
   return (
     <View style={{ flex: 1 }}>
       <BootDone />
       <KeepWarning />
-      <View style={{ flex: 1 }}>
-        {tab === 'today' && <TodayScreen onMorning={f.morning !== false ? () => setMorning(true) : undefined} planSignal={planSignal} onOpenInbox={() => setTab('inbox')} onOpenHabits={() => setTab('habits')} onSummary={f.summary ? () => setSummary(true) : undefined} />}
+      <Animated.View style={{ flex: 1, transform: [{ translateX: slide }] }} {...swipe.panHandlers}>
+        {tab === 'today' && <TodayScreen onMorning={f.morning !== false ? () => setMorning(true) : undefined} planSignal={planSignal} onOpenInbox={() => setTab('inbox')} onOpenHabits={() => go('habits')} onSummary={f.summary ? () => setSummary(true) : undefined} />}
         {tab === 'habits' && <HabitsScreen />}
         {tab === 'people' && <PeopleScreen />}
         {tab === 'projects' && <ProjectsScreen />}
@@ -130,17 +205,8 @@ function Shell() {
             ))}
           </ScrollView>
         )}
-      </View>
-      <View style={s.nav}>
-        {tabs.map((t) => (
-          <Pressable key={t.key} onPress={() => setTab(t.key)} style={s.navItem} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: tab === t.key || (t.key === 'more' && inMore) }}>
-            <View style={[s.navPill, (tab === t.key || (t.key === 'more' && inMore)) && { backgroundColor: colors.soft }]}>
-              <TabIcon name={t.key} color={tab === t.key || (t.key === 'more' && inMore) ? colors.ink : colors.muted} />
-            </View>
-            <T style={[s.navT, (tab === t.key || (t.key === 'more' && inMore)) && { color: colors.ink, fontWeight: '700' }]}>{t.label}</T>
-          </Pressable>
-        ))}
-      </View>
+      </Animated.View>
+      <TabBar tabs={tabs} active={inMore ? 'more' : tab} onSelect={(k) => go(k as Tab)} urgent={urgent} compact={folded} quick={quick} />
       {captured && (
         <View style={s.toast} pointerEvents="none"><T style={{ color: '#fff', fontWeight: '700' }}>{captured}</T></View>
       )}
@@ -188,8 +254,4 @@ export default function App() {
 
 const s = StyleSheet.create({
   toast: { position: 'absolute', top: 16, right: 16, left: 16, backgroundColor: colors.ink, borderRadius: 14, padding: 14, alignItems: 'center' },
-  nav: { flexDirection: 'row-reverse', borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: '#fff', paddingTop: 6, paddingBottom: 8 },
-  navItem: { flex: 1, alignItems: 'center', gap: 2, minHeight: 44 },
-  navPill: { paddingHorizontal: 12, paddingVertical: 3, borderRadius: 999 },
-  navT: { fontSize: 11, color: colors.muted, textAlign: 'center' },
 });

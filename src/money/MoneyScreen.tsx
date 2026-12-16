@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
+import { useQuick } from '../components/quick';
 import { ScrollView, View } from 'react-native';
 import { Chip } from '../components/ui';
 import { Analysis } from './Analysis';
-import { MoneyHome } from './Home';
+import { MoneyHome, QuickEntry } from './Home';
 import { Invest } from './Invest';
 import { FixedList, TxList } from './Lists';
 import { Challenge, Gifts, JuiceLab, MoneySettings, WhatIf } from './More';
@@ -16,6 +17,9 @@ const TABS = [
 
 export function MoneyScreen() {
   const [tab, setTab] = useState('home');
+  const [add, setAdd] = useState(false);
+  useQuick('money:add', () => setAdd(true));
+  useQuick('money:tx', () => setTab('tx'));
   return (
     <View style={{ flex: 1 }}>
       <UnderlineTabs tabs={TABS} value={tab} onChange={setTab} color="#0e7c66" />
@@ -32,6 +36,7 @@ export function MoneyScreen() {
         {tab === 'settings' && <MoneySettings />}
         <View style={{ height: 40 }} />
       </ScrollView>
+      <QuickEntry visible={add} onClose={() => setAdd(false)} />
     </View>
   );
 }

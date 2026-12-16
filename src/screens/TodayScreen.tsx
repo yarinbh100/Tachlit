@@ -23,6 +23,7 @@ import { useStudy } from '../study/store';
 import { examModeOn } from '../study/logic';
 import { habitPaused, seasonOn, waitsForSeason, SEASONS } from '../season/season';
 import { SeasonSheet, SeasonStrip } from '../season/SeasonSheet';
+import { useQuick } from '../components/quick';
 import type { SeasonKind } from '../store/types';
 import { bizHidden, bizQuietNow } from '../biz/biz';
 import { Clashes } from '../cloud/GcalCards';
@@ -43,6 +44,9 @@ export function TodayScreen({ onOpenHabits, onSummary, onOpenInbox, planSignal, 
   const [loopTask, setLoopTask] = useState<Task>();
   const [planWeek, setPlanWeek] = useState(false);
   React.useEffect(() => { if (planSignal) setPlanWeek(true); }, [planSignal]);
+  useQuick('today:add', () => setQuick({ open: true }));
+  useQuick('today:voice', () => setQuick({ open: true, voice: true }));
+  useQuick('today:fit', () => { setSelected(today); setShort(true); });
   const inboxCount = state.tasks.filter((t) => t.inbox && !t.done).length;
   const { st: study } = useStudy();
   const [showAll, setShowAll] = useState(false);

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useQuick } from '../components/quick';
 import { NameWithMic } from '../habits/HabitBits';
 import { TimePick } from '../calendar/TimePick';
 import { parseEvent } from '../store/parseEvent';
@@ -28,6 +29,8 @@ export function CalendarScreen() {
   const [dayView, setDayView] = useState<string>();
   const [shifts, setShifts] = useState(false);
   const [routines, setRoutines] = useState(false);
+  useQuick('cal:add', () => setEdit({ date: today, hour: Math.min(23, new Date().getHours() + 1), minute: 0, minutes: 60 }));
+  useQuick('cal:shifts', () => setShifts(true));
   const days = Array.from({ length: 14 }, (_, i) => addDays(today, i));
   const week = loadByDay(state, weekOf(today));
   const open = week.filter((d) => d.key >= today);
