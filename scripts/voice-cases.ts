@@ -7,6 +7,7 @@ import { parseEvent } from '../src/store/parseEvent';
 import { parseHabit } from '../src/habits/parseHabit';
 import { splitMessage } from '../src/store/router';
 import { mergeSegments, withBase } from '../src/components/speechMerge';
+import { answer, lineOf, nextAsk, parseRemind, startTalk, type Ask, type Talk } from '../src/store/followUp';
 
 const today = '2026-12-16'; // Wednesday
 const tmr = '2026-12-17';
@@ -217,6 +218,23 @@ const merges: [string[], string][] = [
 ];
 for (const [segs, want] of merges) check(`merge ${JSON.stringify(segs)}`, mergeSegments(segs), want);
 check('restart keeps what was said', withBase('להתקשר לג׳וני מחר', 'בשעה 8:45'), 'להתקשר לג׳וני מחר בשעה 8:45');
+
+// The voice conversation: only what is missing is asked, and the answers finish the sentence
+const talkNow = new Date(2026, 11, 16, 10, 0);
+const run = (kind: 'task' | 'event', first: string, replies: string[]) => {
+  let t: Talk = startTalk(kind, first);
+  const asked: Ask[] = [];
+  for (const r of replies) { const a = nextAsk(t, today, talkNow); if (!a) break; asked.push(a); t = answer(t, a, r); }
+  const q = parseQuick(lineOf(t), today, [], undefined, talkNow);
+  return { asked, more: nextAsk(t, today, talkNow) ?? null, date: t.noDate ? '' : q.date ?? today, time: hm(q.hour, q.minute), remind: t.remind ?? null };
+};
+check('talk: trash, tomorrow 5:45, evening, quarter', run('task', 'לזרוק את הזבל', ['מחר ב-5:45', 'בערב', 'רבע שעה לפני']), { asked: ['when', 'part', 'remind'], more: null, date: tmr, time: '17:45', remind: 15 });
+check('talk: all said up front asks nothing', run('task', 'לזרוק את הזבל מחר ב-17:45', []), { asked: [], more: null, date: tmr, time: '17:45', remind: null });
+check('talk: a day alone is enough', run('task', 'לקנות חלב', ['מחר']), { asked: ['when'], more: null, date: tmr, time: '-', remind: null });
+check('talk: no date', run('task', 'לקנות חלב', ['בלי תאריך']), { asked: ['when'], more: null, date: '', time: '-', remind: null });
+check('talk: morning', run('task', 'להתקשר לספק מחר ב-9', ['בבוקר', 'לא צריך']), { asked: ['part', 'remind'], more: null, date: tmr, time: '9:00', remind: 0 });
+check('talk: event asks day and hour', run('event', 'פגישה עם דני', ['ביום ראשון', 'ב-14:00']).asked, ['when', 'hour']);
+for (const [said, min] of [['רבע שעה לפני', 15], ['שעה לפני', 60], ['עשר דקות', 10], ['לא צריך', 0], ['כן', 10], ['חצי שעה', 30], ['20 דקות לפני', 20]] as [string, number][]) check(`remind "${said}"`, parseRemind(said), min);
 
 console.log(bad ? `${bad} of ${total} wrong` : `all good (${total})`);
 process.exit(bad ? 1 : 0);
