@@ -5,6 +5,7 @@
  * its words count toward that section, so the guesses become yours over time.
  */
 import type { World } from '../theme';
+import { INFINITIVES } from './spokenTime';
 
 type Learned = Record<string, Partial<Record<string, number>>>;
 
@@ -58,11 +59,29 @@ export function learnFrom(learned: Learned, title: string, world: string): Learn
   return next;
 }
 
-/** Splits a long spoken message into separate tasks. */
+/**
+ * Splits a long spoken message into separate tasks: at "ואז", "וגם", "ובנוסף", at a full stop,
+ * and at "ו" before a new task verb ("לקנות חלב ולהתקשר לאמא"). A short tail with no verb and no time
+ * ("לקנות חלב וגם לחם") stays with the task before it.
+ */
 export function splitMessage(text: string): string[] {
-  return text
-    .replace(/\s+(ואחר כך|ואז|וגם|בנוסף|חוץ מזה|ועוד|דבר נוסף|ודבר אחרון|וצריך|ולא לשכוח)\s+/g, '|')
+  const verbAfterVav = new RegExp(`\\s+ו(?=(?:${[...INFINITIVES].join('|')})(?:\\s|$))`, 'g');
+  const parts = text
+    .replace(/\s+(ואחר כך|ואחרי זה|ואז|וגם|ובנוסף|בנוסף|חוץ מזה|ועוד|דבר נוסף|ודבר אחרון|וצריך|ולא לשכוח|ותזכיר לי|ותזכירי לי|ותרשום לי)\s+/g, '|$1 ')
+    .replace(verbAfterVav, '|')
     .split(/(?:[|;\n]|(?<!\d)\.|\.(?!\d))+|,\s+(?=ל[֐-׿]{2,})/)
-    .map((x) => x.replace(/^(אני\s+)?(צריך|צריכה|חייב|חייבת|רוצה|לא לשכוח)\s+/, '').trim())
-    .filter((x) => x.length > 2);
+    .map((x) => x.trim());
+  const out: string[] = [];
+  for (const raw of parts) {
+    const joiner = raw.match(/^(ואחר כך|ואחרי זה|ואז|וגם|ובנוסף|בנוסף|חוץ מזה|ועוד|דבר נוסף|ודבר אחרון|וצריך|ולא לשכוח|ותזכיר לי|ותזכירי לי|ותרשום לי)\s+/)?.[1];
+    const x = (joiner ? raw.slice(joiner.length) : raw).replace(/^(אני\s+)?(צריך|צריכה|חייב|חייבת|רוצה|לא לשכוח)\s+/, '').trim();
+    if (x.length <= 2) continue;
+    // "וגם לחם": a few words with no verb, no day and no time belong to the task before
+    const first = x.split(/\s+/)[0];
+    const loose = out.length && joiner && /^(וגם|ועוד)$/.test(joiner) && x.split(/\s+/).length <= 3 && !INFINITIVES.has(first)
+      && !/^ת[א-ת]{2,}/.test(first) && !/\d|מחר|היום|ביום|בשעה|בעוד|בערב|בבוקר/.test(x);
+    if (loose) out[out.length - 1] += ` ${joiner} ${x}`;
+    else out.push(x);
+  }
+  return out;
 }

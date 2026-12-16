@@ -588,7 +588,7 @@ function EventEditor({ e, onClose, onSave, onDelete }: { e: Partial<CalEvent> | 
   if (!e) return null;
   const set = (p: Partial<CalEvent>, k?: string) => { setV({ ...v, ...p }); if (k) setFilled((f) => f.filter((x) => x !== k)); };
   const heard = (text: string) => {
-    const p = parseEvent(text, today);
+    const p = parseEvent(text, today, new Date());
     const f: string[] = [];
     const next: Partial<CalEvent> = { ...v };
     if (p.title) { next.title = p.title; f.push('title'); }

@@ -30,6 +30,7 @@ export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProjec
   const [minutes, setMinutes] = useState<number | undefined>();
   const [minute, setMinute] = useState<number | undefined>();
   const [person, setPerson] = useState('');
+  const [place, setPlace] = useState('');
   const [projectId, setProjectId] = useState<string>();
   const [loop, setLoop] = useState<Task['loop']>();
   const [hard, setHard] = useState(false);
@@ -47,6 +48,7 @@ export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProjec
     setMinutes(task?.minutes);
     setMinute(task?.minute);
     setPerson(task?.personId ? state.people.find((p) => p.id === task.personId)?.name ?? '' : defaultPerson ?? '');
+    setPlace(task?.place ?? '');
     setProjectId(task?.projectId ?? defaultProject);
     setLoop(task?.loop);
     setHard(!!task?.hard);
@@ -57,7 +59,7 @@ export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProjec
   }, [visible]);
 
   // What the text itself says (new tasks only; an edit keeps the title as typed).
-  const parsed = task ? undefined : parseQuick(title, today, state.people.map((p) => p.name), state.learned);
+  const parsed = task ? undefined : parseQuick(title, today, state.people.map((p) => p.name), state.learned, new Date());
   const eff = {
     title: (parsed?.title ?? title).trim(),
     world: world ?? parsed?.world ?? 'personal',
@@ -67,12 +69,13 @@ export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProjec
     minute: hour === null ? undefined : hour !== undefined ? minute ?? 0 : parsed?.minute,
     minutes: minutes ?? parsed?.minutes ?? 30,
     person: person || parsed?.personName || '',
+    place: place || parsed?.place || '',
   };
   const autoWorld = !world && !task;
 
   const save = () => {
     if (!eff.title) return;
-    const patch = { title: eff.title, world: eff.world, priority: eff.priority as Priority, date: eff.date, hour: eff.hour, minute: eff.hour !== undefined && eff.minute ? eff.minute : undefined, minutes: eff.minutes, projectId, hard, loop: eff.person.trim() ? loop : undefined };
+    const patch = { title: eff.title, world: eff.world, priority: eff.priority as Priority, date: eff.date, hour: eff.hour, minute: eff.hour !== undefined && eff.minute ? eff.minute : undefined, minutes: eff.minutes, place: eff.place.trim() || undefined, projectId, hard, loop: eff.person.trim() ? loop : undefined };
     if (task) dispatch({ type: 'updateTask', id: task.id, patch: { ...patch, inbox: task.inbox && date ? undefined : task.inbox }, personName: eff.person });
     else {
       dispatch({ type: 'addTask', task: { ...patch, personName: eff.person } });
@@ -89,14 +92,14 @@ export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProjec
   const toggle = (p: Panel) => { setPanel(panel === p ? null : p); if (p) setFilled((f) => f.filter((x) => x !== p)); };
   // Spoken sentence: split it into the chips right away, so the title stays clean.
   const heard = (text: string) => {
-    const p = parseQuick(text, today, state.people.map((x) => x.name), state.learned);
+    const p = parseQuick(text, today, state.people.map((x) => x.name), state.learned, new Date());
     const f: string[] = [];
     setTitle(p.title || text);
     if (p.world) { setWorld(p.world); f.push('world'); }
     if (p.date) { setDate(p.date); f.push('date'); }
     if (p.hour !== undefined) { setHour(p.hour); setMinute(p.minute ?? 0); f.push('hour'); }
     if (p.priority) { setPriority(p.priority); f.push('priority'); }
-    if (p.minutes || p.personName) { if (p.minutes) setMinutes(p.minutes); if (p.personName) setPerson(p.personName); f.push('more'); }
+    if (p.minutes || p.personName || p.place) { if (p.minutes) setMinutes(p.minutes); if (p.personName) setPerson(p.personName); if (p.place) setPlace(p.place); f.push('more'); }
     setFilled(f);
   };
 
@@ -150,6 +153,8 @@ export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProjec
           <T style={s.label}>זמן משוער</T>
           <Row style={s.wrap}>{MINUTES.map((m) => <Chip key={m} label={m < 60 ? `${m} דק׳` : `${m / 60} ש׳`} active={eff.minutes === m} onPress={() => setMinutes(m)} />)}</Row>
           <Row style={s.wrap}><Chip label="חייב לקרות עד התאריך" active={hard} color="#E5484D" onPress={() => setHard(!hard)} /></Row>
+          <T style={s.label}>איפה</T>
+          <TextInput value={eff.place} onChangeText={setPlace} placeholder="לא חובה" placeholderTextColor={colors.muted} style={s.input} />
           <T style={s.label}>קשור לאדם</T>
           <TextInput value={person || parsed?.personName || ''} onChangeText={setPerson} placeholder="שם" placeholderTextColor={colors.muted} style={s.input} />
           {state.people.length > 0 && <Row style={s.wrap}>{state.people.slice(-6).map((p) => <Chip key={p.id} label={p.name} active={eff.person === p.name} onPress={() => setPerson(eff.person === p.name ? '' : p.name)} />)}</Row>}

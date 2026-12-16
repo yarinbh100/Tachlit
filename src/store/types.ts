@@ -13,6 +13,8 @@ export type Task = {
   hour?: number;
   /** Optional start minute (8:45), with hour. */
   minute?: number;
+  /** Where, when it was said ("לקנות חלב בסופר"). */
+  place?: string;
   /** Estimated minutes, feeds the load chip. */
   minutes: number;
   done: boolean;

@@ -59,9 +59,9 @@ export function TaskRow({ task, personName, compact, onToggle, onTomorrow, onPic
               <T style={[{ fontSize: compact ? 13 : 15 }, task.done && s.doneT]} numberOfLines={2}>
                 {task.title}
               </T>
-              {(task.hour !== undefined || personName || task.postponed > 0 || task.steps || task.hard) && (!compact || task.steps || task.postponed >= 3) ? (
+              {(task.hour !== undefined || personName || task.place || task.postponed > 0 || task.steps || task.hard) && (!compact || task.steps || task.postponed >= 3) ? (
                 <T style={[s.meta, task.postponed >= 3 && { color: '#C2410C' }]}>
-                  {[task.hard ? 'קשיח' : '', task.steps ? `${task.steps.filter((x) => x.done).length}/${task.steps.length} שלבים` : '', task.hour !== undefined && !compact ? `${String(task.hour).padStart(2, '0')}:${String(task.minute ?? 0).padStart(2, '0')}` : '', !compact ? personName ?? '' : '', task.postponed > 0 ? `נדחתה ${task.postponed}×` : '']
+                  {[task.hard ? 'קשיח' : '', task.steps ? `${task.steps.filter((x) => x.done).length}/${task.steps.length} שלבים` : '', task.hour !== undefined && !compact ? `${String(task.hour).padStart(2, '0')}:${String(task.minute ?? 0).padStart(2, '0')}` : '', !compact ? personName ?? '' : '', !compact ? task.place ?? '' : '', task.postponed > 0 ? `נדחתה ${task.postponed}×` : '']
                     .filter(Boolean)
                     .join(' · ')}
                 </T>

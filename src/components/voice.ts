@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { markCountdown, markListening, markPulse } from './AddMark';
+import { mergeSegments, withBase } from './speechMerge';
 
 /**
  * One voice engine for every "add" window (16/12):
@@ -9,10 +10,22 @@ import { markCountdown, markListening, markPulse } from './AddMark';
  * - exposes listening / progress (0..1 of the quiet countdown) / pulse (bumps on every heard word) for the glowing mic and the mark.
  * On iPhone, Safari needs the start to come from a tap, so the plus calls primeVoice() inside its press,
  * and the window adopts that running recognizer.
+ * Quality (16/12): repeated results are merged into one sentence, and when the browser stops listening by itself
+ * mid-thought (Safari after a pause, Chrome after a minute or a "no-speech"), it starts again and keeps what was said.
  */
 
 export const SILENCE_MS = 8000;
 const GRACE_MS = 1500;
+/** How many times a recognizer that ended by itself is started again while the window is open. */
+const MAX_RESTARTS = 6;
+
+export type VoiceError = 'denied' | 'no-mic' | 'network' | undefined;
+/** What to tell when the mic can't work, in plain words. */
+export const VOICE_ERROR_TEXT: Record<Exclude<VoiceError, undefined>, string> = {
+  denied: 'אין גישה למיקרופון. אפשר לאשר אותו בהגדרות הדפדפן, או לכתוב',
+  'no-mic': 'לא מצאתי מיקרופון, אפשר לכתוב',
+  network: 'הזיהוי צריך אינטרנט, אפשר לכתוב',
+};
 
 export function speechCtor(): any {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
@@ -20,7 +33,7 @@ export function speechCtor(): any {
   return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 }
 
-type Primed = { r: any; text: string; ended: boolean; at: number; onText?: (t: string) => void; onEnd?: () => void };
+type Primed = { r: any; text: string; ended: boolean; at: number; err?: string; onText?: (t: string) => void; onEnd?: (err?: string) => void };
 let primed: Primed | null = null;
 
 function make(continuous: boolean) {
@@ -30,10 +43,11 @@ function make(continuous: boolean) {
   r.lang = 'he-IL';
   r.interimResults = true;
   r.continuous = continuous;
+  r.maxAlternatives = 1;
   return r;
 }
 
-const join = (e: any) => Array.from(e.results).map((x: any) => x[0].transcript).join(' ').replace(/\s+/g, ' ').trim();
+const join = (e: any) => mergeSegments(Array.from(e.results as ArrayLike<any>).map((x: any) => x[0]?.transcript ?? ''));
 
 /** Call inside a tap that opens an add window, so iPhone lets the mic start. */
 export function primeVoice() {
@@ -43,8 +57,8 @@ export function primeVoice() {
     if (!r) return;
     const p: Primed = { r, text: '', ended: false, at: Date.now() };
     r.onresult = (e: any) => { p.text = join(e); p.onText?.(p.text); };
-    r.onend = () => { p.ended = true; p.onEnd?.(); };
-    r.onerror = () => { p.ended = true; p.onEnd?.(); };
+    r.onend = () => { p.ended = true; p.onEnd?.(p.err); };
+    r.onerror = (e: any) => { p.err = e?.error; };
     r.start();
     primed = p;
   } catch { primed = null; }
@@ -76,6 +90,7 @@ export function useVoice({ open, onText, onSilence, continuous = true, auto = tr
     if (p >= 1) {
       const t = text.current;
       stopCountdown();
+      want.current = false;
       try { rec.current?.stop?.(); } catch {}
       if (t) cb.current.onSilence?.(t);
     }
@@ -91,34 +106,72 @@ export function useVoice({ open, onText, onSilence, continuous = true, auto = tr
     }
   };
 
+  const [error, setError] = useState<VoiceError>();
+  const isOpen = useRef(open);
+  isOpen.current = open;
+  const base = useRef(''); // what earlier recognizer runs heard, kept across restarts
+  const want = useRef(false); // the window wants to keep listening
+  const restarts = useRef(0);
+  const lastErr = useRef<string | undefined>(undefined);
+
   const ended = () => { setListening(false); markListening(false); };
+
+  const bind = (r: any) => {
+    r.onresult = (e: any) => heard(withBase(base.current, join(e)));
+    r.onerror = (e: any) => { lastErr.current = e?.error; };
+    r.onend = () => onEnd(lastErr.current);
+  };
+
+  /** The browser stopped. If the window still wants to listen and it was not a refusal, start again. */
+  const onEnd = (err?: string) => {
+    lastErr.current = undefined;
+    if (err === 'not-allowed' || err === 'service-not-allowed') { want.current = false; setError('denied'); ended(); return; }
+    if (err === 'audio-capture') { want.current = false; setError('no-mic'); ended(); return; }
+    if (err === 'network') setError('network');
+    // One-shot fields (continuous off) are done once something was heard.
+    if (want.current && isOpen.current && restarts.current < MAX_RESTARTS && (continuous || !text.current)) {
+      restarts.current += 1;
+      base.current = text.current;
+      try {
+        const r = make(continuous);
+        if (r) { bind(r); rec.current = r; r.start(); return; }
+      } catch {}
+    }
+    want.current = false;
+    ended();
+  };
 
   const start = () => {
     if (!supported) return;
     stopCountdown();
     text.current = '';
+    base.current = '';
+    restarts.current = 0;
+    lastErr.current = undefined;
+    want.current = true;
+    setError(undefined);
     // Adopt the recognizer the plus started inside its tap.
-    if (primed && !primed.ended && Date.now() - primed.at < 3000) {
+    if (primed && Date.now() - primed.at < 3000 && (!primed.ended || !primed.err)) {
       const p = primed; primed = null;
-      rec.current = p.r;
-      p.onText = heard; p.onEnd = ended;
       setListening(true); markListening(true);
+      if (p.ended) { if (p.text) heard(p.text); onEnd(p.err); return; }
+      rec.current = p.r;
+      bind(p.r);
       if (p.text) heard(p.text);
       return;
     }
     try {
       const r = make(continuous);
       if (!r) return;
-      r.onresult = (e: any) => heard(join(e));
-      r.onend = ended;
-      r.onerror = ended;
+      bind(r);
       rec.current = r;
       r.start();
       setListening(true); markListening(true);
-    } catch { ended(); }
+    } catch { want.current = false; ended(); }
   };
 
   const stop = () => {
+    want.current = false;
     try { rec.current?.stop?.(); } catch {}
     ended();
   };
@@ -135,8 +188,8 @@ export function useVoice({ open, onText, onSilence, continuous = true, auto = tr
   useEffect(() => {
     if (open && auto) start();
     if (!open) { stop(); stopCountdown(); }
-    return () => { try { rec.current?.abort?.(); } catch {} clearInterval(timer.current); markListening(false); markCountdown(0); };
+    return () => { want.current = false; try { rec.current?.abort?.(); } catch {} clearInterval(timer.current); markListening(false); markCountdown(0); };
   }, [open]);
 
-  return { supported, listening, progress, pulse, toggle, start, stop, cancelCountdown, counting: progress > 0 };
+  return { supported, listening, progress, pulse, error, toggle, start, stop, cancelCountdown, counting: progress > 0 };
 }

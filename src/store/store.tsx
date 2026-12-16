@@ -10,7 +10,7 @@ const KEY = 'tachlit/state/v1';
 /** Features that are on unless switched off (added after people already had saved settings). */
 export const ON_BY_DEFAULT = ['morning', 'biz', 'gcal'];
 
-export type NewTask = { biz?: import('./types').BizId; inbox?: boolean; hard?: boolean; steps?: Task['steps']; title: string; world: World; priority: Priority; date: string; hour?: number; minute?: number; minutes?: number; personName?: string; projectId?: string; loop?: Task['loop']; courseId?: string; auto?: boolean };
+export type NewTask = { place?: string; biz?: import('./types').BizId; inbox?: boolean; hard?: boolean; steps?: Task['steps']; title: string; world: World; priority: Priority; date: string; hour?: number; minute?: number; minutes?: number; personName?: string; projectId?: string; loop?: Task['loop']; courseId?: string; auto?: boolean };
 
 type Action =
   | { type: 'load'; state: State }
@@ -76,6 +76,7 @@ function reducer(state: State, a: Action): State {
         hour: a.task.hour,
         minute: a.task.hour !== undefined && a.task.minute ? a.task.minute : undefined,
         minutes: a.task.minutes ?? 30,
+        place: a.task.place?.trim() || undefined,
         done: false,
         postponed: 0,
         personId,
