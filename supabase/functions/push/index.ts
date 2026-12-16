@@ -101,7 +101,7 @@ Deno.serve(async (req) => {
     if (!d) return json({ error: 'forbidden' }, 403);
     if (action === 'test') {
       await vapid();
-      return json(await send(d, { title: 'Tachlit', body: 'ההתראות עובדות ✓', tag: 'test' }));
+      return json(await send(d, { title: 'Tachlit', body: 'ההתראות עובדות', tag: 'test' }));
     }
     const items = (Array.isArray(body.items) ? body.items : []).slice(0, 300)
       .filter((x: any) => x && typeof x.at === 'string' && typeof x.title === 'string')
