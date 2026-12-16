@@ -4,7 +4,7 @@ import { Sheet } from '../components/Sheet';
 import { Btn, Chip, Row, T } from '../components/ui';
 import { useMoney } from '../money/store';
 import { ils } from '../money/logic';
-import { sortTasks } from '../store/logic';
+import { habitDue, habitOk, sortTasks } from '../store/logic';
 import { useStore } from '../store/store';
 import { colors, World, worlds } from '../theme';
 
@@ -14,7 +14,8 @@ export function EveningSummary({ visible, onClose }: { visible: boolean; onClose
   const { m } = useMoney();
   const doneToday = state.tasks.filter((t) => t.done && t.doneAt && new Date(t.doneAt).toDateString() === new Date().toDateString());
   const openToday = state.tasks.filter((t) => t.date === today && !t.done);
-  const habitsDone = state.habits.filter((h) => (h.log[today] ?? 0) >= h.target).length;
+  const habitsDue = state.habits.filter((h) => habitDue(h, today, today));
+  const habitsDone = habitsDue.filter((h) => habitOk(h, today)).length;
   const spent = m.txs.filter((t) => t.date === today && t.kind === 'expense').reduce((s, t) => s + t.amount, 0);
   const candidates = [...openToday, ...state.tasks.filter((t) => t.date === tomorrow && !t.done)].sort(sortTasks).slice(0, 5);
   const prev = state.summaries.find((x) => x.date === today);
@@ -41,7 +42,7 @@ export function EveningSummary({ visible, onClose }: { visible: boolean; onClose
     const parts = [
       `היום סגרת ${doneToday.length} משימות`,
       openToday.length ? `ו-${openToday.length} עוברות למחר` : 'ולא נשאר כלום פתוח',
-      state.habits.length ? `. הרגלים: ${habitsDone} מתוך ${state.habits.length}` : '',
+      habitsDue.length ? `. הרגלים: ${habitsDone} מתוך ${habitsDue.length}` : '',
       radar.length ? `. שים לב: ${radar[0].title} נדחתה כבר ${radar[0].postponed} פעמים` : '',
     ];
     return parts.join(' ');
