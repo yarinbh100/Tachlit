@@ -310,7 +310,7 @@ function CourseSheet({ course, onClose }: { course?: Course | 'new'; onClose: ()
   const topics = c ? s.topics.filter((t) => t.courseId === c.id) : [];
   const exams = c ? s.exams.filter((e) => e.courseId === c.id) : [];
   return (
-    <Sheet visible={!!course} onClose={onClose} title={c ? c.name : 'קורס חדש'}>
+    <Sheet visible={!!course} onClose={onClose} title={c ? c.name : 'קורס חדש'} mark={!c}>
       <Field placeholder="שם הקורס" value={f.name} onChangeText={(v) => setF({ ...f, name: v })} />
       <Row style={{ gap: 8 }}>
         <View style={{ flex: 1 }}><T style={st.label}>נק״ז</T><Field keyboardType="numeric" value={f.credits} onChangeText={(v) => setF({ ...f, credits: v })} /></View>

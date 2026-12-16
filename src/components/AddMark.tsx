@@ -1,0 +1,129 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
+import { BRAND_GREEN } from './Logo';
+
+/**
+ * The mark at the top of every "add" window, as picked on 16/12 (sketch B):
+ * the green check writes itself first, a thin grey line closes the ring around it and slowly fills to black,
+ * "Tachlit" comes into focus letter by letter, and a thin green glow hugs the ring and breathes.
+ * While typing or talking the glow wakes up and breathes faster.
+ */
+
+const RING = 2 * Math.PI * 31; // r=31 in a 80 box
+const CHECK = 'M27 41l9 9 18-20';
+const CHECK_LEN = 40;
+const WORD = 'Tachlit';
+
+// Timeline, in ms from opening.
+const CHECK_AT = [300, 1500] as const;
+const RING_AT = [1100, 3100] as const;
+const FILL_AT = [2300, 3800] as const;
+const WORD_AT = 2900, WORD_STEP = 90, WORD_LEN = 1800;
+const GLOW_AT = 3300;
+const END = WORD_AT + WORD_STEP * WORD.length + WORD_LEN;
+
+const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2); // ease in-out, like cubic-bezier(.65,0,.35,1)
+const seg = (t: number, [a, b]: readonly [number, number]) => ease(Math.min(1, Math.max(0, (t - a) / (b - a))));
+const mix = (a: number, b: number, p: number) => Math.round(a + (b - a) * p);
+const grey2ink = (p: number) => `rgb(${mix(0xc9, 0x14, p)},${mix(0xcb, 0x14, p)},${mix(0xc9, 0x18, p)})`;
+
+// Voice input in other windows can tell the mark it is listening.
+let listening = false;
+const subs = new Set<(on: boolean) => void>();
+export function markListening(on: boolean) {
+  listening = on;
+  subs.forEach(f => f(on));
+}
+
+export function AddMark({ size = 58, live, word = true }: { size?: number; live?: boolean; word?: boolean }) {
+  const tl = useRef(new Animated.Value(0)).current;
+  const [t, setT] = useState(0);
+  const glowIn = useRef(new Animated.Value(0)).current;
+  const breathe = useRef(new Animated.Value(0)).current;
+  const [typing, setTyping] = useState(false);
+  const [talking, setTalking] = useState(listening);
+  const awake = !!live || typing || talking;
+
+  // Opening timeline.
+  useEffect(() => {
+    const id = tl.addListener(({ value }) => setT(value));
+    Animated.timing(tl, { toValue: END, duration: END, easing: Easing.linear, useNativeDriver: false }).start();
+    const g = setTimeout(() => Animated.timing(glowIn, { toValue: 1, duration: 1500, easing: Easing.inOut(Easing.quad), useNativeDriver: false }).start(), GLOW_AT);
+    return () => { tl.removeListener(id); tl.stopAnimation(); clearTimeout(g); };
+  }, []);
+
+  // Wake up on any typing in the open window (web), and on voice input.
+  useEffect(() => {
+    subs.add(setTalking);
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return () => { subs.delete(setTalking); };
+    let h: any;
+    const onInput = () => { setTyping(true); clearTimeout(h); h = setTimeout(() => setTyping(false), 1400); };
+    document.addEventListener('input', onInput, true);
+    return () => { subs.delete(setTalking); document.removeEventListener('input', onInput, true); clearTimeout(h); };
+  }, []);
+
+  // Breathing: slow at rest, quicker when awake.
+  useEffect(() => {
+    const half = awake ? 800 : 2500;
+    breathe.stopAnimation();
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(breathe, { toValue: 1, duration: half, easing: Easing.inOut(Easing.sin), useNativeDriver: false }),
+      Animated.timing(breathe, { toValue: 0, duration: half, easing: Easing.inOut(Easing.sin), useNativeDriver: false }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, [awake]);
+
+  const check = seg(t, CHECK_AT);
+  const ring = seg(t, RING_AT);
+  const fill = seg(t, FILL_AT);
+  const ringW = 1.5 + 6 * fill;
+  const glowD = size * 0.87;
+
+  const glowOpacity = Animated.multiply(glowIn, breathe.interpolate({ inputRange: [0, 1], outputRange: awake ? [0.55, 1] : [0.35, 0.65] }));
+  const glowScale = breathe.interpolate({ inputRange: [0, 1], outputRange: awake ? [1, 1.12] : [1, 1.05] });
+
+  return (
+    <View style={s.wrap} pointerEvents="none" accessibilityLabel="Tachlit">
+      <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+        <Animated.View style={[s.glow, {
+          width: glowD, height: glowD, borderRadius: glowD / 2,
+          opacity: glowOpacity, transform: [{ scale: glowScale }],
+          borderWidth: awake ? 2 : 1.5,
+          ...(Platform.OS === 'web' ? { boxShadow: awake ? '0 0 18px 5px rgba(79,209,139,0.5)' : '0 0 10px 2px rgba(79,209,139,0.35)' } : { shadowRadius: awake ? 16 : 9 }),
+        } as any]} />
+        <Svg width={size} height={size} viewBox="0 0 80 80">
+          <Circle cx={40} cy={40} r={31} fill="none" stroke={grey2ink(fill)} strokeWidth={ringW} strokeLinecap="round"
+            strokeDasharray={`${RING} ${RING}`} strokeDashoffset={RING * (1 - ring)} transform="rotate(-40 40 40)" />
+          <Path d={CHECK} fill="none" stroke={BRAND_GREEN} strokeWidth={9} strokeLinecap="round" strokeLinejoin="round"
+            strokeDasharray={`${CHECK_LEN} ${CHECK_LEN}`} strokeDashoffset={CHECK_LEN * (1 - check)} />
+        </Svg>
+      </View>
+      {word && (
+        <View style={s.word}>
+          {WORD.split('').map((c, i) => {
+            const p = seg(t, [WORD_AT + i * WORD_STEP, WORD_AT + i * WORD_STEP + WORD_LEN]);
+            return (
+              <Text key={i} style={[s.letter, { fontSize: size * 0.4, opacity: p, ...(Platform.OS === 'web' ? { filter: `blur(${(10 * (1 - p)).toFixed(1)}px)` } : null) } as any]}>{c}</Text>
+            );
+          })}
+        </View>
+      )}
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  wrap: { alignItems: 'center', gap: 6 },
+  glow: {
+    position: 'absolute', borderColor: 'rgba(79,209,139,0.55)',
+    shadowColor: BRAND_GREEN, shadowOpacity: 0.7, shadowOffset: { width: 0, height: 0 },
+  },
+  word: { flexDirection: 'row', direction: 'ltr' } as any,
+  // Pressed into the white: light letters with a highlight above and a soft shade below.
+  letter: {
+    fontWeight: '800', color: '#E2E3E1', letterSpacing: 0.3,
+    textShadowColor: 'rgba(0,0,0,0.28)', textShadowOffset: { width: 0, height: 1.5 }, textShadowRadius: 1.5,
+  },
+});

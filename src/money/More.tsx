@@ -57,7 +57,7 @@ function GiftEditor({ g, onClose }: { g: Partial<GiftEvent> | null; onClose: () 
   React.useEffect(() => { if (g) { setV(g); setBudget(g.budget ? String(g.budget) : ''); setGiven(g.given ? String(g.given) : ''); setRec(g.received ? String(g.received) : ''); setDate(g.date ?? ''); } }, [g]);
   if (!g) return null;
   return (
-    <Sheet visible onClose={onClose} title={g.id ? 'אירוע' : 'אירוע חדש'}>
+    <Sheet visible onClose={onClose} title={g.id ? 'אירוע' : 'אירוע חדש'} mark={!g.id}>
       <Field value={v.title ?? ''} onChangeText={(title) => setV({ ...v, title })} placeholder="חתונה של עומר ומאיה" />
       <Field value={v.person ?? ''} onChangeText={(person) => setV({ ...v, person })} placeholder="אדם (לא חובה)" />
       <Field value={date} onChangeText={setDate} placeholder="תאריך YYYY-MM-DD" />
@@ -193,7 +193,7 @@ function MachineEditor({ mc, onClose }: { mc: Partial<Machine> | null; onClose: 
   React.useEffect(() => { if (mc) { setName(mc.name ?? ''); setCost(mc.cost ? String(mc.cost) : ''); } }, [mc]);
   if (!mc) return null;
   return (
-    <Sheet visible onClose={onClose} title={mc.id ? 'מכונה' : 'מכונה חדשה'}>
+    <Sheet visible onClose={onClose} title={mc.id ? 'מכונה' : 'מכונה חדשה'} mark={!mc.id}>
       <Field value={name} onChangeText={setName} placeholder="מיקום / לקוח" />
       <Field value={cost} onChangeText={setCost} keyboardType="numeric" placeholder="עלות המכונה (להחזר השקעה)" />
       <Btn label="שמור" onPress={() => { if (!name) return; md({ type: 'upsertMachine', m: { ...mc, name, cost: Number(cost) || undefined } as any }); onClose(); }} />

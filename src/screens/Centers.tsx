@@ -125,7 +125,7 @@ function RenewalEditor({ r, onClose }: { r: Partial<Renewal> | null; onClose: ()
     onClose();
   };
   return (
-    <Sheet visible onClose={onClose} title={r.id ? 'עריכה' : 'תוקף חדש'}>
+    <Sheet visible onClose={onClose} title={r.id ? 'עריכה' : 'תוקף חדש'} mark={!r.id}>
       <Row style={{ gap: 6, flexWrap: 'wrap' }}>
         {KINDS.map((k) => <Chip key={k} label={k} active={v.kind === k} onPress={() => setV({ ...v, kind: k })} />)}
       </Row>
