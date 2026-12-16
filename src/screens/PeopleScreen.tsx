@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Sheet } from '../components/Sheet';
+import { NameWithMic } from '../habits/HabitBits';
+import { parsePerson } from '../store/parsePerson';
 import { TaskEditor } from '../components/TaskSheets';
 import { Btn, Chip, Row, T } from '../components/ui';
 import { addDays, formatDM, fromKey } from '../store/dates';
@@ -186,27 +188,56 @@ function Profile({ id, onClose }: { id: string; onClose: () => void }) {
 function PersonEditor({ visible, person, onClose }: { visible: boolean; person?: Person; onClose: () => void }) {
   const { dispatch } = useStore();
   const [v, setV] = useState<Partial<Person>>({});
-  React.useEffect(() => { if (visible) setV(person ?? { kind: 'other' }); }, [visible]);
+  // fields filled from speech, green until touched
+  const [filled, setFilled] = useState<string[]>([]);
+  React.useEffect(() => { if (visible) { setV(person ?? { kind: 'other' }); setFilled([]); } }, [visible]);
   const kind = (v.kind ?? 'other') as PersonKind;
-  const setField = (k: string, val: string) => setV({ ...v, fields: { ...(v.fields ?? {}), [k]: val } });
+  const unfill = (k: string) => setFilled((f) => f.filter((x) => x !== k));
+  const setField = (k: string, val: string) => { setV({ ...v, fields: { ...(v.fields ?? {}), [k]: val } }); unfill(k); };
+  const heard = (text: string) => {
+    const p = parsePerson(text);
+    const f: string[] = [];
+    const next: Partial<Person> = { ...v, fields: { ...(v.fields ?? {}) } };
+    if (p.name) { next.name = p.name; f.push('name'); }
+    if (p.kind) { next.kind = p.kind; f.push('kind'); }
+    if (p.role) { next.role = p.role; f.push('role'); }
+    if (p.phone) { next.phone = p.phone; f.push('phone'); }
+    if (p.contactEvery) { next.contactEvery = p.contactEvery; f.push('every'); }
+    if (p.birthday && KINDS[next.kind ?? 'other'].fields.includes('יום הולדת')) { next.fields!['יום הולדת'] = p.birthday; f.push('יום הולדת'); }
+    if (p.relation && next.kind === 'family') { next.fields!['קרבה'] = p.relation; f.push('קרבה'); }
+    setV(next);
+    setFilled(f);
+  };
+  const green = (k: string) => filled.includes(k) && s.filledInput;
+  const lbl = (k: string, text: string) => <T style={[s.label, filled.includes(k) && { color: '#16794A' }]}>{text}</T>;
   return (
     <Sheet visible={visible} onClose={onClose} title={person ? 'עריכה' : 'אדם חדש'}>
-      <TextInput value={v.name ?? ''} onChangeText={(name) => setV({ ...v, name })} placeholder="שם" placeholderTextColor={colors.muted} style={s.input} />
-      <T style={s.label}>תבנית</T>
+      <NameWithMic value={v.name ?? ''} onChangeText={(name) => { setV({ ...v, name }); unfill('name'); }} onHeard={heard} filled={filled.includes('name')}
+        placeholder="שם" label="שם" autoFocus={!person} hint="אפשר להגיד שם, מי זה, טלפון וכל כמה זמן לדבר" example="דנה, ספקית תפוזים, לדבר איתה פעם בשבועיים" />
+      {lbl('kind', 'תבנית')}
       <Row style={{ gap: 6, flexWrap: 'wrap' }}>
-        {(Object.keys(KINDS) as PersonKind[]).map((k) => <Chip key={k} label={KINDS[k].label} active={kind === k} onPress={() => setV({ ...v, kind: k })} />)}
+        {(Object.keys(KINDS) as PersonKind[]).map((k) => <Chip key={k} label={KINDS[k].label} active={kind === k} onPress={() => { setV({ ...v, kind: k }); unfill('kind'); }} />)}
       </Row>
-      <TextInput value={v.role ?? ''} onChangeText={(role) => setV({ ...v, role })} placeholder="תפקיד / הקשר" placeholderTextColor={colors.muted} style={s.input} />
-      <TextInput value={v.phone ?? ''} onChangeText={(phone) => setV({ ...v, phone })} placeholder="טלפון" keyboardType="phone-pad" placeholderTextColor={colors.muted} style={s.input} />
+      <TextInput value={v.role ?? ''} onChangeText={(role) => { setV({ ...v, role }); unfill('role'); }} placeholder="תפקיד / הקשר" placeholderTextColor={colors.muted} style={[s.input, green('role')]} />
+      <TextInput value={v.phone ?? ''} onChangeText={(phone) => { setV({ ...v, phone }); unfill('phone'); }} placeholder="טלפון" keyboardType="phone-pad" placeholderTextColor={colors.muted} style={[s.input, green('phone')]} />
       {KINDS[kind].fields.map((f) => (
-        <TextInput key={f} value={v.fields?.[f] ?? ''} onChangeText={(val) => setField(f, val)} placeholder={f} placeholderTextColor={colors.muted} style={s.input} />
+        <TextInput key={f} value={v.fields?.[f] ?? ''} onChangeText={(val) => setField(f, val)} placeholder={f} placeholderTextColor={colors.muted} style={[s.input, green(f)]} />
       ))}
+      {lbl('every', 'כל כמה זמן לדבר')}
+      <Row style={{ gap: 6, flexWrap: 'wrap' }}>
+        <Chip label="בלי" active={!v.contactEvery} onPress={() => { setV({ ...v, contactEvery: undefined }); unfill('every'); }} />
+        {[7, 14, 30, 60].map((n) => <Chip key={n} label={EVERY[n]} active={v.contactEvery === n} onPress={() => { setV({ ...v, contactEvery: n }); unfill('every'); }} />)}
+        {v.contactEvery && !EVERY[v.contactEvery] ? <Chip label={`כל ${v.contactEvery} ימים`} active /> : null}
+      </Row>
       <TextInput value={v.notes ?? ''} onChangeText={(notes) => setV({ ...v, notes })} placeholder="הערות אישיות (נשמרות רק במכשיר)" placeholderTextColor={colors.muted} style={[s.input, { minHeight: 70 }]} multiline />
+      {filled.length > 0 && <T style={{ fontSize: 12, color: colors.muted }}>מה שירוק מילאתי לפי מה שאמרת. נגיעה משנה.</T>}
       <Btn label="שמור" onPress={() => { if (!v.name?.trim()) return; dispatch({ type: 'upsertPerson', p: { ...v, name: v.name.trim() } as any }); onClose(); }} />
       {person && <Btn dark={false} label="מחק" onPress={() => { dispatch({ type: 'deletePerson', id: person.id }); onClose(); }} />}
     </Sheet>
   );
 }
+
+const EVERY: Record<number, string> = { 7: 'כל שבוע', 14: 'כל שבועיים', 30: 'כל חודש', 60: 'כל חודשיים' };
 
 const s = StyleSheet.create({
   page: { padding: 16, gap: 10, maxWidth: 560, width: '100%', alignSelf: 'center' },
@@ -221,4 +252,5 @@ const s = StyleSheet.create({
   small: { fontSize: 12, color: '#3a3a40' },
   input: { backgroundColor: '#fff', borderRadius: 12, padding: 12, fontSize: 16, textAlign: 'right', writingDirection: 'rtl', borderWidth: 1, borderColor: colors.line },
   label: { fontSize: 12, fontWeight: '700', color: '#55525a', marginTop: 4 },
+  filledInput: { borderColor: '#1E8A4C', backgroundColor: '#F2FAF5' },
 });

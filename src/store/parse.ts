@@ -24,6 +24,10 @@ const WORLD_WORDS: [RegExp, World][] = [
   [/(לקרוא ספר|פודקאסט|קורס אונליין|ללמוד אנגלית|מדיטציה|לכתוב יומן)/, 'dev'],
 ];
 
+/** Hours as they are spoken: "בעשר", "בשלוש". */
+const SPOKEN: Record<string, number> = { 'אחת עשרה': 11, 'שתים עשרה': 12, 'שתיים עשרה': 12, אחת: 1, שתיים: 2, שתים: 2, שלוש: 3, ארבע: 4, חמש: 5, שש: 6, שבע: 7, שמונה: 8, תשע: 9, עשר: 10 };
+const SPOKEN_RE = Object.keys(SPOKEN).sort((a, b) => b.length - a.length).join('|');
+
 /** Hebrew word boundary: start/end or a non-letter. */
 const B = '(?:^|\\s)';
 const E = '(?=$|\\s|[.,!?])';
@@ -93,6 +97,11 @@ export function parseQuick(input: string, today: string, people: string[] = [], 
     const h = Number(m[1]);
     if (h <= 23) out.hour = h >= 1 && h <= 6 ? h + 12 : h;
   });
+  if (out.hour === undefined) take(new RegExp(`${B}(?:בשעה\\s+|ב)(${SPOKEN_RE})(\\s+וחצי)?(?:\\s+(בבוקר|בערב|בלילה|בצהריים))?${E}`), (m) => {
+    let h = SPOKEN[m[1]];
+    if (m[3] ? m[3] !== 'בבוקר' && h < 12 : h >= 1 && h <= 6) h += 12;
+    out.hour = h;
+  });
   if (out.hour === undefined) take(new RegExp(`${B}(בבוקר|בצהריים|אחה"צ|אחר הצהריים|בערב|בלילה)${E}`), (m) => {
     out.hour = { בבוקר: 9, בצהריים: 13, 'אחה"צ': 16, 'אחר הצהריים': 16, בערב: 19, בלילה: 21 }[m[1]];
   });
@@ -108,7 +117,7 @@ export function parseQuick(input: string, today: string, people: string[] = [], 
     }
   }
 
-  out.title = t.replace(/\s+/g, ' ').trim().replace(/\s+(עד|עד ל|עד יום|ל|ב|של|עם)$/, '').trim();
+  out.title = t.replace(/\s+/g, ' ').replace(/\s+,/g, ',').trim().replace(/[\s,.]+$/, '').replace(/\s+(עד|עד ל|עד יום|ל|ב|של|עם)$/, '').trim();
   if (!out.world) {
     const r = route(out.title, learned);
     out.world = r?.world ?? WORLD_WORDS.find(([re]) => re.test(out.title))?.[1];
