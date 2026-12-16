@@ -5,6 +5,7 @@ import { T } from './src/components/ui';
 import { BootDone, bootLeft, hasBoot, isNight, NIGHT_BG, Splash } from './src/components/Splash';
 import { QuickItem, TabBar, useScrollFold } from './src/components/TabBar';
 import { askQuick } from './src/components/quick';
+import { Capture } from './src/components/Capture';
 import { useUrgent } from './src/components/urgent';
 import { RenewalsScreen, SearchScreen } from './src/screens/Centers';
 import { HabitsScreen } from './src/screens/HabitsScreen';
@@ -114,6 +115,9 @@ function Shell() {
     }
   }, [barKey, urgentSig[barKey]]);
   const folded = useScrollFold(tab);
+  const [capture, setCapture] = useState(false);
+  const [saved, setSaved] = useState<string>();
+  useEffect(() => { if (!saved) return; const t = setTimeout(() => setSaved(undefined), 2200); return () => clearTimeout(t); }, [saved]);
   const slide = React.useRef(new Animated.Value(0)).current;
   const prevIdx = React.useRef(0);
   const tabsRef = React.useRef<{ key: Tab; label: string }[]>([]);
@@ -206,7 +210,11 @@ function Shell() {
           </ScrollView>
         )}
       </Animated.View>
-      <TabBar tabs={tabs} active={inMore ? 'more' : tab} onSelect={(k) => go(k as Tab)} urgent={urgent} compact={folded} quick={quick} />
+      <TabBar tabs={tabs} active={inMore ? 'more' : tab} onSelect={(k) => go(k as Tab)} urgent={urgent} compact={folded} quick={quick} onPlus={() => setCapture(true)} />
+      <Capture visible={capture} onClose={() => setCapture(false)} onSaved={setSaved} />
+      {saved && (
+        <View style={s.toast} pointerEvents="none"><T style={{ color: '#fff', fontWeight: '700' }}>{saved}</T></View>
+      )}
       {captured && (
         <View style={s.toast} pointerEvents="none"><T style={{ color: '#fff', fontWeight: '700' }}>{captured}</T></View>
       )}

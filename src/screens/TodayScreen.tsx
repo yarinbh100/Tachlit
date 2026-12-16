@@ -307,7 +307,7 @@ export function TodayScreen({ onOpenHabits, onSummary, onOpenInbox, planSignal, 
           </Row>
         )}
         {f.tips !== false && isToday && <TipCard />}
-        <View style={{ height: 96 }} />
+        <View style={{ height: 130 }} />
       </ScrollView>
 
       {loopTask && (() => {
@@ -331,7 +331,6 @@ export function TodayScreen({ onOpenHabits, onSummary, onOpenInbox, planSignal, 
         <Pressable onPress={() => setQuick({ open: true, voice: true })} style={[s.fab, { backgroundColor: '#2a2a31' }]} accessibilityRole="button" accessibilityLabel="הוספה בקול">
           <MicIcon color="#fff" size={18} />
         </Pressable>
-        <Pressable onPress={() => setQuick({ open: true })} style={s.fab} accessibilityRole="button" accessibilityLabel="משימה חדשה"><T style={{ fontSize: 26, color: colors.ink, textAlign: 'center', lineHeight: 30 }}>+</T></Pressable>
       </View>
 
       <WeeklyPlan visible={planWeek} onClose={() => setPlanWeek(false)} />
@@ -392,11 +391,11 @@ const s = StyleSheet.create({
   add: { fontSize: 13, fontWeight: '700', color: '#55525a', paddingVertical: 6 },
   examBar: { backgroundColor: '#fdecea', borderRadius: 14, padding: 10, gap: 2 },
   rain: { backgroundColor: '#E8F0FD', borderRadius: 14, padding: 10, gap: 2 },
-  toast: { position: 'absolute', bottom: 82, left: 12, right: 12, maxWidth: 536, marginHorizontal: 'auto', backgroundColor: '#1F8A53', borderRadius: 16, padding: 12, flexDirection: 'row-reverse', alignItems: 'center', gap: 10, ...shadow },
+  toast: { position: 'absolute', bottom: 116, left: 12, right: 12, maxWidth: 536, marginHorizontal: 'auto', backgroundColor: '#1F8A53', borderRadius: 16, padding: 12, flexDirection: 'row-reverse', alignItems: 'center', gap: 10, ...shadow },
   toastBtn: { backgroundColor: 'rgba(255,255,255,.2)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   note: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 9, gap: 2 },
   action: { backgroundColor: '#fff', borderRadius: 16, padding: 12, gap: 2, ...shadow },
   evChip: { backgroundColor: '#41315c', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
-  nextBar: { position: 'absolute', bottom: 10, left: 12, right: 12, marginHorizontal: 'auto', width: 'auto', backgroundColor: colors.ink, borderRadius: 20, padding: 10, paddingHorizontal: 16, flexDirection: 'row-reverse', alignItems: 'center', gap: 10, maxWidth: 536, ...shadow },
+  nextBar: { position: 'absolute', bottom: 44, left: 12, right: 12, marginHorizontal: 'auto', width: 'auto', backgroundColor: colors.ink, borderRadius: 20, padding: 10, paddingHorizontal: 16, flexDirection: 'row-reverse', alignItems: 'center', gap: 10, maxWidth: 536, ...shadow },
   fab: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
 });
