@@ -29,3 +29,17 @@ export function formatDM(key: string): string {
   const d = fromKey(key);
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
+
+/** Hebrew month names for "5 בינואר", "ב-28 לפברואר". */
+export const HE_MONTHS = 'ינואר|פברואר|מרץ|מרס|אפריל|מאי|יוני|יולי|אוגוסט|ספטמבר|אוקטובר|נובמבר|דצמבר';
+const MONTH_IDX: Record<string, number> = { ינואר: 1, פברואר: 2, מרץ: 3, מרס: 3, אפריל: 4, מאי: 5, יוני: 6, יולי: 7, אוגוסט: 8, ספטמבר: 9, אוקטובר: 10, נובמבר: 11, דצמבר: 12 };
+
+/** Day + month name to a key, on its next occurrence from today. */
+export function monthDayKey(day: number, monthName: string, today: string): string | undefined {
+  const month = MONTH_IDX[monthName];
+  if (!month || day < 1 || day > 31) return undefined;
+  const t = fromKey(today);
+  let y = t.getFullYear();
+  if (month < t.getMonth() + 1 || (month === t.getMonth() + 1 && day < t.getDate())) y += 1;
+  return `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}

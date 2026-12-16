@@ -1,4 +1,4 @@
-import { addDays, fromKey } from './dates';
+import { addDays, fromKey, HE_MONTHS, monthDayKey } from './dates';
 import type { Priority, World } from '../theme';
 import { route } from './router';
 import { cleanTitle, PART_HOUR, takeTime } from './spokenTime';
@@ -68,6 +68,8 @@ export function parseQuick(input: string, today: string, people: string[] = [], 
     out.minutes = { שעתיים: 120, 'שעה וחצי': 90, 'חצי שעה': 30, 'רבע שעה': 15 }[m[1]];
   });
 
+  // Date with a month name first, so "ב-5 בינואר" is not read as five o'clock
+  take(new RegExp(`${B}(?:בתאריך\\s+|ב-?|ל-?|ה-?)?(\\d{1,2})\\s*(?:ב|ל|של\\s)?(${HE_MONTHS})${E}`), (m) => (out.date = monthDayKey(Number(m[1]), m[2], today)));
   // Time (8:45, בשמונה ארבעים וחמש, רבע לתשע, בערב...)
   const tm = takeTime(t);
   t = tm.text;

@@ -13,7 +13,7 @@ import { Sheet } from './Sheet';
 import { Btn, Row, T } from './ui';
 
 /** Web Speech API (Chrome, Safari). On native, the keyboard's own mic does the dictation. */
-function speech(): any {
+export function speech(): any {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return null;
   const w = window as any;
   return w.SpeechRecognition || w.webkitSpeechRecognition || null;

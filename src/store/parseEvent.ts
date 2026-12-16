@@ -1,4 +1,4 @@
-import { addDays, fromKey } from './dates';
+import { addDays, fromKey, HE_MONTHS, monthDayKey } from './dates';
 import { PART_HOUR, takeTime } from './spokenTime';
 
 /** What a sentence filled for an event, e.g. "פגישה עם דני מחר בשלוש וחצי בקפה ג'ו לשעה". */
@@ -32,6 +32,8 @@ export function parseEvent(input: string, today: string): ParsedEvent {
     })
     || take(new RegExp(`${S}כל היום${E}`), () => { out.minutes = 480; out.hour ??= 9; out.minute ??= 0; });
 
+  // Date with a month name first, so "ב-5 בינואר" is not read as five o'clock
+  take(new RegExp(`${S}(?:בתאריך\\s+|ב-?|ל-?|ה-?)?(\\d{1,2})\\s*(?:ב|ל|של\\s)?(${HE_MONTHS})${E}`), (m) => (out.date = monthDayKey(Number(m[1]), m[2], today)));
   // End time first ("מ-10 עד 18"), then the start time (8:45, בשלוש וחצי, רבע לתשע, בערב)
   const endM = t.match(new RegExp(`${S}עד\\s*(?:השעה\\s*)?(\\d{1,2})(?::(\\d{2}))?${E}`));
   if (endM) t = t.replace(endM[0], ' ');
@@ -63,5 +65,8 @@ export function parseEvent(input: string, today: string): ParsedEvent {
   }
 
   out.title = t.replace(/\s{2,}/g, ' ').replace(/(^[\s,]+|[\s,.]+$)/g, '').replace(/\s+(ב|ל|של|עם|עד)$/, '').trim();
+  // "תוסיף אירוע ... אירוע לג׳וני": drop the command and a repeated "אירוע".
+  const bare = out.title.replace(/^(?:תוסיף|תוסיפי|תכניס|תכניסי|תרשום|תרשמי|תקבע|תקבעי|להוסיף|לקבוע)\s+(?:לי\s+)?(?:(?:אירוע|פגישה)\s+(?=(?:אירוע|פגישה)\s))?/, '');
+  if (bare) out.title = bare;
   return out;
 }

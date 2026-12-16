@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, LayoutChangeEvent, Platform, Pressable, StyleSheet, View } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { T } from './ui';
 import { TabIcon } from './Icons';
 import { BRAND_GREEN } from './Logo';
@@ -18,13 +18,14 @@ const PAD_TOP = 6;
  * an orange ring marks only what is urgent, a long press opens quick actions,
  * and the bar folds to icons only while you scroll down.
  */
-export function TabBar({ tabs, active, onSelect, urgent, compact, quick }: {
+export function TabBar({ tabs, active, onSelect, urgent, compact, quick, onPlus }: {
   tabs: BarTab[];
   active: string;
   onSelect: (key: string) => void;
   urgent: Partial<Record<string, boolean>>;
   compact: boolean;
   quick: (key: string) => QuickItem[];
+  onPlus?: () => void;
 }) {
   const [w, setW] = useState(0);
   const idx = Math.max(0, tabs.findIndex((t) => t.key === active));
@@ -100,6 +101,7 @@ export function TabBar({ tabs, active, onSelect, urgent, compact, quick }: {
         </Animated.View>
       )}
       <Animated.View style={[s.bar, { paddingBottom: padB }]} onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)}>
+        {onPlus && <PlusBump show={!compact && !menu} onPress={onPlus} />}
         {menu && (
           <Animated.View style={[s.menu, { width: MENU_W, left: menuLeft, opacity: menuIn.interpolate({ inputRange: [0, 0.4], outputRange: [0, 1], extrapolate: 'clamp' }), transform: [{ scale: menuIn.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }], transformOrigin: 'bottom' } as any]}>
             <T style={s.menuHead}>{tabs[menuIdx]?.label}</T>
@@ -150,6 +152,61 @@ export function TabBar({ tabs, active, onSelect, urgent, compact, quick }: {
   );
 }
 
+const BW = 66;
+const BH = 33;
+const ARC = 'M3 39A36 36 0 0 1 75 39';
+const ARC_LEN = 114;
+const STROKE = 14;
+
+/**
+ * Black half circle with a white plus, bulging out of the middle of the bar.
+ * Comes up out of the bar and the plus draws itself; on opening the app, the logo's green arc
+ * stretches over it once. Sinks into the bar while scrolling down.
+ */
+function PlusBump({ show, onPress }: { show: boolean; onPress: () => void }) {
+  const tl = useRef(new Animated.Value(0)).current;
+  const sink = useRef(new Animated.Value(BH)).current;
+  const [t, setT] = useState(0);
+  const [arc, setArc] = useState(true);
+  const first = useRef(true);
+  useEffect(() => { const id = tl.addListener(({ value }) => setT(value)); return () => tl.removeListener(id); }, []);
+  useEffect(() => {
+    if (show) {
+      setArc(first.current);
+      first.current = false;
+      sink.setValue(0);
+      tl.setValue(0);
+      Animated.timing(tl, { toValue: 1900, duration: 1900, easing: Easing.linear, useNativeDriver: false }).start();
+    } else if (!first.current) {
+      Animated.timing(sink, { toValue: BH, duration: 300, easing: Easing.in(Easing.quad), useNativeDriver: false }).start();
+    }
+  }, [show]);
+  const rise = tl.interpolate({ inputRange: [0, 600], outputRange: [BH, 0], easing: Easing.out(Easing.cubic), extrapolate: 'clamp' });
+  const y = Animated.add(rise, sink);
+  const seg = (a: number, b: number) => Math.min(1, Math.max(0, (t - a) / (b - a)));
+  const ease = (x: number) => 1 - (1 - x) ** 3;
+  const p1 = ease(seg(400, 700)), p2 = ease(seg(650, 950));
+  const draw = ease(seg(350, 1250));
+  const arcOpacity = 1 - seg(1250, 1850);
+  return (
+    <View pointerEvents="box-none" style={s.bumpWrap}>
+      <Animated.View style={{ transform: [{ translateY: y }] }}>
+        <Pressable onPress={onPress} style={s.bump} accessibilityRole="button" accessibilityLabel="להוסיף משהו" hitSlop={8}>
+          <Svg width={22} height={22} viewBox="0 0 24 24">
+            <Path d="M12 5v14" stroke="#fff" strokeWidth={2.6} strokeLinecap="round" fill="none" strokeDasharray={`${STROKE} ${STROKE}`} strokeDashoffset={STROKE * (1 - p1)} />
+            <Path d="M5 12h14" stroke="#fff" strokeWidth={2.6} strokeLinecap="round" fill="none" strokeDasharray={`${STROKE} ${STROKE}`} strokeDashoffset={STROKE * (1 - p2)} />
+          </Svg>
+        </Pressable>
+        {arc && t > 300 && arcOpacity > 0 && (
+          <Svg pointerEvents="none" width={78} height={39} viewBox="0 0 78 39" style={{ position: 'absolute', left: -6, top: -6, opacity: arcOpacity }}>
+            <Path d={ARC} stroke={BRAND_GREEN} strokeWidth={3} strokeLinecap="round" fill="none" strokeDasharray={`${ARC_LEN} ${ARC_LEN}`} strokeDashoffset={ARC_LEN * (1 - draw)} />
+          </Svg>
+        )}
+      </Animated.View>
+    </View>
+  );
+}
+
 /** On the web, every screen scrolls its own box: watch them all and fold the bar while going down. */
 export function useScrollFold(reset: unknown) {
   const [folded, setFolded] = useState(false);
@@ -174,6 +231,8 @@ export function useScrollFold(reset: unknown) {
 }
 
 const s = StyleSheet.create({
+  bumpWrap: { position: 'absolute', bottom: '100%', left: '50%', marginLeft: -(BW / 2 + 8), width: BW + 16, height: BH + 8, paddingTop: 8, paddingHorizontal: 8, overflow: 'hidden', zIndex: 5, marginBottom: 1 },
+  bump: { width: BW, height: BH, borderTopLeftRadius: BH, borderTopRightRadius: BH, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center', paddingTop: 5 },
   bar: { flexDirection: 'row-reverse', borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: '#fff', paddingTop: PAD_TOP },
   item: { flex: 1, alignItems: 'center', minHeight: 44 },
   icon: { width: RING, height: RING, alignItems: 'center', justifyContent: 'center' },
