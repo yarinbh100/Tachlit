@@ -6,6 +6,7 @@ import { BootDone, bootLeft, hasBoot, isNight, NIGHT_BG, Splash } from './src/co
 import { QuickItem, TabBar, useScrollFold } from './src/components/TabBar';
 import { askQuick } from './src/components/quick';
 import { Capture } from './src/components/Capture';
+import { primeVoice } from './src/components/voice';
 import { useUrgent } from './src/components/urgent';
 import { RenewalsScreen, SearchScreen } from './src/screens/Centers';
 import { HabitsScreen } from './src/screens/HabitsScreen';
@@ -218,7 +219,7 @@ function Shell() {
           </ScrollView>
         )}
       </Animated.View>
-      <TabBar tabs={tabs} active={inMore ? 'more' : tab} onSelect={(k) => go(k as Tab)} urgent={urgent} compact={folded} quick={quick} onPlus={() => setCapture(true)} launch={launch} hold={morning || summary} />
+      <TabBar tabs={tabs} active={inMore ? 'more' : tab} onSelect={(k) => go(k as Tab)} urgent={urgent} compact={folded} quick={quick} onPlus={() => { primeVoice(); setCapture(true); }} launch={launch} hold={morning || summary} />
       <Capture visible={capture} onClose={() => setCapture(false)} onSaved={setSaved} />
       {saved && (
         <View style={s.toast} pointerEvents="none"><T style={{ color: '#fff', fontWeight: '700' }}>{saved}</T></View>

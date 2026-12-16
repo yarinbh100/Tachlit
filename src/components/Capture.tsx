@@ -10,7 +10,9 @@ import { useMoney } from '../money/store';
 import { categories, incomeCategories } from '../money/types';
 import { colors, worlds } from '../theme';
 import { AddMark } from './AddMark';
-import { MicIcon, speech, toTask } from './QuickAdd';
+import { toTask } from './QuickAdd';
+import { useVoice } from './voice';
+import { VoiceMic } from './VoiceMic';
 import { Btn, Row, T } from './ui';
 
 export type Kind = 'task' | 'event' | 'money';
@@ -48,26 +50,16 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
   const { md } = useMoney();
   const [text, setText] = useState('');
   const [kind, setKind] = useState<Kind>();
-  const [listening, setListening] = useState(false);
-  const rec = useRef<any>(null);
-  const Speech = speech();
+  const [autoSend, setAutoSend] = useState(false);
 
   useEffect(() => {
-    if (!visible) { rec.current?.stop?.(); setListening(false); return; }
-    setText(''); setKind(undefined);
+    if (visible) { setText(''); setKind(undefined); setAutoSend(false); }
   }, [visible]);
   useEffect(() => setKind(undefined), [text]);
 
-  const listen = () => {
-    if (!Speech) return;
-    if (listening) { rec.current?.stop(); return; }
-    const r = new Speech();
-    r.lang = 'he-IL'; r.interimResults = true; r.continuous = true;
-    r.onresult = (e: any) => setText(Array.from(e.results).map((x: any) => x[0].transcript).join(' '));
-    r.onend = () => setListening(false);
-    r.onerror = () => setListening(false);
-    rec.current = r; setListening(true); r.start();
-  };
+  // The mic starts by itself; after 8 quiet seconds what was said is sent.
+  const voice = useVoice({ open: visible, onText: setText, onSilence: () => setAutoSend(true) });
+  const listening = voice.listening;
 
   const line = text.trim();
   const k: Kind = kind ?? classify(line, today, state);
@@ -116,6 +108,8 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
     onClose();
   };
 
+  useEffect(() => { if (autoSend) { setAutoSend(false); save(); } }, [autoSend]);
+
   const go = k === 'event' ? 'להכניס ליומן' : k === 'money' ? (money?.kind === 'income' ? 'לרשום הכנסה' : 'לרשום הוצאה') : task?.date === today ? 'להכניס להיום' : 'להכניס למשימות';
 
   return (
@@ -125,7 +119,7 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
           <Pressable onPress={onClose} style={s.close} accessibilityRole="button" accessibilityLabel="סגירה" hitSlop={10}>
             <T style={{ fontSize: 14, color: colors.ink }}>✕</T>
           </Pressable>
-          <View style={{ paddingTop: 6, paddingBottom: 18 }}><AddMark live={listening} /></View>
+          <View style={{ paddingTop: 6, paddingBottom: 18 }}><AddMark /></View>
           <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
             {line
               ? <T style={s.big}>{text}</T>
@@ -150,9 +144,9 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
           ) : null}
           <Row style={{ gap: 8 }}>
             <TextInput
-              autoFocus
+              autoFocus={!voice.supported}
               value={text}
-              onChangeText={setText}
+              onChangeText={(t) => { voice.cancelCountdown(); if (voice.listening) voice.stop(); setText(t); }}
               onSubmitEditing={save}
               blurOnSubmit
               placeholder="או לכתוב כאן"
@@ -161,13 +155,11 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
               accessibilityLabel="מה להוסיף"
               returnKeyType="done"
             />
-            {Speech && (
-              <Pressable onPress={listen} style={[s.mic, listening && { backgroundColor: '#E5484D' }]} accessibilityRole="button" accessibilityLabel={listening ? 'לעצור הקלטה' : 'להגיד בקול'}>
-                <MicIcon color="#fff" />
-              </Pressable>
-            )}
+            {voice.supported && <VoiceMic listening={listening} progress={voice.progress} pulse={voice.pulse} onPress={voice.toggle} />}
           </Row>
-          {listening && <T style={{ color: '#E5484D', fontSize: 12, marginTop: 6 }}>מקשיב...</T>}
+          <T style={{ color: listening || voice.counting ? '#16794A' : colors.muted, fontSize: 12, marginTop: 6, textAlign: 'center' }}>
+            {voice.counting ? `שקט... נשלח בעוד ${Math.max(1, Math.ceil(8 * (1 - voice.progress)))}` : listening ? 'מקשיב...' : voice.supported ? 'המיקרופון כבוי' : ''}
+          </T>
           <Btn label={ready ? go : 'להוסיף'} onPress={save} style={{ marginTop: 10, borderRadius: 16, paddingVertical: 15, opacity: ready ? 1 : 0.25 }} />
         </View>
       </KeyboardAvoidingView>
@@ -181,6 +173,5 @@ const s = StyleSheet.create({
   close: { position: 'absolute', top: 48, left: 16, width: 34, height: 34, borderRadius: 17, backgroundColor: '#F2F2F0', alignItems: 'center', justifyContent: 'center', zIndex: 2 },
   big: { fontSize: 28, lineHeight: 36, fontWeight: '800', color: colors.ink },
   input: { flex: 1, backgroundColor: '#F5F5F3', borderRadius: 18, padding: 14, fontSize: 16, textAlign: 'right', writingDirection: 'rtl', outlineStyle: 'none' } as any,
-  mic: { width: 50, height: 50, borderRadius: 25, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
   chip: { backgroundColor: colors.soft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
 });

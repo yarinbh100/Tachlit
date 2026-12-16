@@ -9,7 +9,8 @@ import type { State } from '../store/types';
 import type { NewTask } from '../store/store';
 import { useStore } from '../store/store';
 import { colors, priorities, World, worlds } from '../theme';
-import { markListening } from './AddMark';
+import { useVoice } from './voice';
+import { VoiceMic } from './VoiceMic';
 import { Sheet } from './Sheet';
 import { Btn, Row, T } from './ui';
 
@@ -52,41 +53,18 @@ export function QuickAdd({ visible, onClose, onMore, defaultHour, voice }: {
 }) {
   const { state, today, dispatch } = useStore();
   const [text, setText] = useState('');
-  const [listening, setListening] = useState(false);
-  useEffect(() => { markListening(listening); return () => markListening(false); }, [listening]);
   const [toInbox, setToInbox] = useState(false);
   const [over, setOver] = useState<Record<number, World>>({});
-  const rec = useRef<any>(null);
-  const Speech = speech();
+  const [autoSend, setAutoSend] = useState(false);
 
   useEffect(() => {
-    if (!visible) {
-      rec.current?.stop?.();
-      setListening(false);
-      return;
-    }
-    setText(''); setOver({}); setToInbox(false);
-    if (voice && Speech) setTimeout(listen, 250);
+    if (visible) { setText(''); setOver({}); setToInbox(false); setAutoSend(false); }
   }, [visible]);
   useEffect(() => setOver({}), [text]);
 
-  const listen = () => {
-    if (!Speech) return;
-    if (listening) {
-      rec.current?.stop();
-      return;
-    }
-    const r = new Speech();
-    r.lang = 'he-IL';
-    r.interimResults = true;
-    r.continuous = true;
-    r.onresult = (e: any) => setText(Array.from(e.results).map((x: any) => x[0].transcript).join(' '));
-    r.onend = () => setListening(false);
-    r.onerror = () => setListening(false);
-    rec.current = r;
-    setListening(true);
-    r.start();
-  };
+  // The mic starts by itself when the window opens; 8 quiet seconds after speaking, it adds.
+  const mic = useVoice({ open: visible, onText: setText, onSilence: () => setAutoSend(true) });
+  const listening = mic.listening;
 
   const question = isQuestion(text) ? answer(text, state, today) : null;
   const parts = question ? [] : splitMessage(text);
@@ -117,14 +95,15 @@ export function QuickAdd({ visible, onClose, onMore, defaultHour, voice }: {
     setText('');
     onClose();
   };
+  useEffect(() => { if (autoSend) { setAutoSend(false); if (question) mic.stop(); else add(); } }, [autoSend]);
 
   return (
     <Sheet visible={visible} onClose={onClose} title="מה על הראש?" mark>
       <Row style={{ gap: 8 }}>
         <TextInput
-          autoFocus={!voice}
+          autoFocus={!mic.supported}
           value={text}
-          onChangeText={setText}
+          onChangeText={(t) => { mic.cancelCountdown(); if (mic.listening) mic.stop(); setText(t); }}
           onSubmitEditing={add}
           blurOnSubmit
           multiline
@@ -134,13 +113,13 @@ export function QuickAdd({ visible, onClose, onMore, defaultHour, voice }: {
           accessibilityLabel="משימה חדשה בשורה אחת"
           returnKeyType="done"
         />
-        {Speech && (
-          <Pressable onPress={listen} style={[s.mic, listening && { backgroundColor: '#E5484D' }]} accessibilityRole="button" accessibilityLabel={listening ? 'עצור הקלטה' : 'הכתבה קולית'}>
-            <MicIcon color={listening ? '#fff' : colors.ink} />
-          </Pressable>
-        )}
+        {mic.supported && <VoiceMic listening={listening} progress={mic.progress} pulse={mic.pulse} onPress={mic.toggle} size={50} />}
       </Row>
-      {listening && <T style={{ color: '#E5484D', fontSize: 12 }}>מקשיב... אפשר להגיד כמה דברים ברצף</T>}
+      {(listening || mic.counting) && (
+        <T style={{ color: '#16794A', fontSize: 12 }}>
+          {mic.counting ? `שקט... נכנס בעוד ${Math.max(1, Math.ceil(8 * (1 - mic.progress)))}` : 'מקשיב... אפשר להגיד כמה דברים ברצף'}
+        </T>
+      )}
       {question ? (
         <View style={[s.preview, { backgroundColor: colors.ink }]}>
           <T style={{ fontWeight: '800', fontSize: 15, color: '#fff' }}>{question.title}</T>
