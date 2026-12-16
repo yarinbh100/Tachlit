@@ -116,6 +116,14 @@ function Shell() {
   }, [barKey, urgentSig[barKey]]);
   const folded = useScrollFold(tab);
   const [capture, setCapture] = useState(false);
+  // Replay the plus's opening animation when the app comes back to the front (a home-screen app is rarely reloaded).
+  const [launch, setLaunch] = useState(0);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const on = () => { if (document.visibilityState === 'visible') setLaunch((n) => n + 1); };
+    document.addEventListener('visibilitychange', on);
+    return () => document.removeEventListener('visibilitychange', on);
+  }, []);
   const [saved, setSaved] = useState<string>();
   useEffect(() => { if (!saved) return; const t = setTimeout(() => setSaved(undefined), 2200); return () => clearTimeout(t); }, [saved]);
   const slide = React.useRef(new Animated.Value(0)).current;
@@ -210,7 +218,7 @@ function Shell() {
           </ScrollView>
         )}
       </Animated.View>
-      <TabBar tabs={tabs} active={inMore ? 'more' : tab} onSelect={(k) => go(k as Tab)} urgent={urgent} compact={folded} quick={quick} onPlus={() => setCapture(true)} />
+      <TabBar tabs={tabs} active={inMore ? 'more' : tab} onSelect={(k) => go(k as Tab)} urgent={urgent} compact={folded} quick={quick} onPlus={() => setCapture(true)} launch={launch} hold={morning || summary} />
       <Capture visible={capture} onClose={() => setCapture(false)} onSaved={setSaved} />
       {saved && (
         <View style={s.toast} pointerEvents="none"><T style={{ color: '#fff', fontWeight: '700' }}>{saved}</T></View>
