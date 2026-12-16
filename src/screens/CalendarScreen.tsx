@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { NameWithMic } from '../habits/HabitBits';
+import { parseEvent } from '../store/parseEvent';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { CheckCircle } from '../components/CheckCircle';
 import { HeatStrip } from '../components/HeatStrip';
@@ -570,26 +572,52 @@ function RoutinesSheet({ visible, onClose }: { visible: boolean; onClose: () => 
 function EventEditor({ e, onClose, onSave, onDelete }: { e: Partial<CalEvent> | null; onClose: () => void; onSave: (e: any) => void; onDelete: (id: string) => void }) {
   const { today } = useStore();
   const [v, setV] = useState<Partial<CalEvent>>({});
-  React.useEffect(() => { if (e) setV(e); }, [e]);
+  // fields filled from speech, green until touched
+  const [filled, setFilled] = useState<string[]>([]);
+  React.useEffect(() => { if (e) { setV(e); setFilled([]); } }, [e]);
   if (!e) return null;
-  const set = (p: Partial<CalEvent>) => setV({ ...v, ...p });
+  const set = (p: Partial<CalEvent>, k?: string) => { setV({ ...v, ...p }); if (k) setFilled((f) => f.filter((x) => x !== k)); };
+  const heard = (text: string) => {
+    const p = parseEvent(text, today);
+    const f: string[] = [];
+    const next: Partial<CalEvent> = { ...v };
+    if (p.title) { next.title = p.title; f.push('title'); }
+    if (p.place) { next.place = p.place; f.push('place'); }
+    if (p.date) { next.date = p.date; f.push('date'); }
+    if (p.hour !== undefined) { next.hour = p.hour; next.minute = p.minute ?? 0; f.push('hour'); }
+    if (p.minutes) { next.minutes = p.minutes; f.push('minutes'); }
+    setV(next);
+    setFilled(f);
+  };
+  const lbl = (k: string, text: string) => <T style={[s.label, filled.includes(k) && { color: '#16794A' }]}>{text}</T>;
+  const days = Array.from({ length: 14 }, (_, i) => addDays(today, i));
+  const dayLabel = (k: string) => (k === today ? 'היום' : k === addDays(today, 1) ? 'מחר' : `${hebrewDayLetters[fromKey(k).getDay()]}׳ ${formatDM(k)}`);
+  const hours = Array.from({ length: 16 }, (_, i) => i + 7);
+  const lens = [15, 30, 60, 90, 120, 180, 240, 480];
+  const len = (m: number) => (m < 60 ? `${m} דק׳` : `${m / 60} ש׳`);
   return (
     <Sheet visible onClose={onClose} title={e.id ? 'אירוע' : 'אירוע חדש'}>
-      <TextInput value={v.title ?? ''} onChangeText={(title: string) => set({ title })} placeholder="מה?" placeholderTextColor={colors.muted} style={s.input} autoFocus={!e.id} />
-      <TextInput value={v.place ?? ''} onChangeText={(place: string) => set({ place })} placeholder="איפה (לא חובה)" placeholderTextColor={colors.muted} style={s.input} />
-      <T style={s.label}>יום</T>
+      <NameWithMic value={v.title ?? ''} onChangeText={(title) => set({ title }, 'title')} onHeard={heard} filled={filled.includes('title')}
+        placeholder="מה?" label="מה האירוע" autoFocus={!e.id} hint="אפשר להגיד מה, מתי, איפה וכמה זמן" example="פגישה עם דני מחר בשלוש וחצי בקפה ג׳ו לשעה" />
+      <TextInput value={v.place ?? ''} onChangeText={(place: string) => set({ place }, 'place')} placeholder="איפה (לא חובה)" placeholderTextColor={colors.muted}
+        style={[s.input, filled.includes('place') && s.filledInput]} />
+      {lbl('date', 'יום')}
       <Row style={{ gap: 6, flexWrap: 'wrap' }}>
-        {Array.from({ length: 14 }, (_, i) => addDays(today, i)).map((k) => (
-          <Chip key={k} label={`${hebrewDayLetters[fromKey(k).getDay()]}׳ ${formatDM(k)}`} active={v.date === k} onPress={() => set({ date: k })} />
-        ))}
+        {days.map((k) => <Chip key={k} label={dayLabel(k)} active={v.date === k} onPress={() => set({ date: k }, 'date')} />)}
+        {v.date && !days.includes(v.date) && <Chip label={dayLabel(v.date)} active />}
       </Row>
-      <T style={s.label}>שעה</T>
+      {lbl('hour', 'שעה')}
       <Row style={{ gap: 6, flexWrap: 'wrap' }}>
-        {Array.from({ length: 16 }, (_, i) => i + 7).map((h) => <Chip key={h} label={hm(h, 0)} active={v.hour === h} onPress={() => set({ hour: h })} />)}
+        {hours.map((h) => <Chip key={h} label={hm(h, 0)} active={v.hour === h} onPress={() => set({ hour: h }, 'hour')} />)}
+        {v.hour !== undefined && !hours.includes(v.hour) && <Chip label={hm(v.hour, 0)} active />}
       </Row>
-      <Row style={{ gap: 6 }}>{[0, 15, 30, 45].map((m) => <Chip key={m} label={`:${String(m).padStart(2, '0')}`} active={v.minute === m} onPress={() => set({ minute: m })} />)}</Row>
-      <T style={s.label}>משך</T>
-      <Row style={{ gap: 6, flexWrap: 'wrap' }}>{[15, 30, 60, 90, 120, 180, 240, 480].map((m) => <Chip key={m} label={m < 60 ? `${m} דק׳` : `${m / 60} ש׳`} active={v.minutes === m} onPress={() => set({ minutes: m })} />)}</Row>
+      <Row style={{ gap: 6 }}>{[0, 15, 30, 45].map((m) => <Chip key={m} label={`:${String(m).padStart(2, '0')}`} active={v.minute === m} onPress={() => set({ minute: m }, 'hour')} />)}</Row>
+      {lbl('minutes', 'משך')}
+      <Row style={{ gap: 6, flexWrap: 'wrap' }}>
+        {lens.map((m) => <Chip key={m} label={len(m)} active={v.minutes === m} onPress={() => set({ minutes: m }, 'minutes')} />)}
+        {v.minutes && !lens.includes(v.minutes) ? <Chip label={`${v.minutes} דק׳`} active /> : null}
+      </Row>
+      {filled.length > 0 && <T style={{ fontSize: 12, color: colors.muted }}>מה שירוק מילאתי לפי מה שאמרת. נגיעה משנה.</T>}
       <Btn label="שמור" onPress={() => { if (!v.title?.trim()) return; onSave({ ...v, title: v.title.trim() }); onClose(); }} />
       {e.id && <Btn dark={false} label="מחק" onPress={() => { onDelete(e.id!); onClose(); }} />}
     </Sheet>
@@ -619,4 +647,5 @@ const s = StyleSheet.create({
   sTime: { fontSize: 12, color: '#55525a', fontVariant: ['tabular-nums'] },
   sDay: { flex: 1, backgroundColor: '#fff', borderRadius: 12, paddingTop: 6, paddingBottom: 5 },
   label: { fontSize: 12, fontWeight: '700', color: '#55525a', marginTop: 4 },
+  filledInput: { borderColor: '#1E8A4C', backgroundColor: '#F2FAF5' },
 });
