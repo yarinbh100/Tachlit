@@ -6,6 +6,10 @@ import { useStore } from '../store/store';
 import { colors, shadow } from '../theme';
 import { CloudSettings } from '../cloud/CloudSettings';
 import { NotifySettings } from '../notify/push';
+import { GcalSettings } from '../cloud/GcalCards';
+import { SeasonSheet } from '../season/SeasonSheet';
+import { seasonOn, SEASONS } from '../season/season';
+import { ON_BY_DEFAULT } from '../store/store';
 import { SecuritySettings } from '../platform/Lock';
 import { SiriSettings } from '../notify/siri';
 
@@ -21,10 +25,12 @@ const FEATURES: { key: string; label: string; desc: string; icon?: string }[] = 
   { key: 'people', label: 'אנשים', desc: 'פרופילים, סגירת לולאה וקשר כהרגל' },
   { key: 'money', label: 'כסף', desc: 'כמה נשאר עד החיוב הבא, ולאן הולך הכסף' },
   { key: 'health', label: 'בריאות וכושר', desc: 'תרופות, אימונים, שינה, תורים. נשמר רק במכשיר' },
+  { key: 'morning', label: 'הבוקר שלך', desc: 'מסך פתיחה פעם ביום: משפט אחד, ציר היום ודבר אחד' },
+  { key: 'biz', label: 'עסקים', desc: 'Juice Lab ותומר לנדאו בדף נפרד, עם גבול אחרי שעות' },
   { key: 'summary', label: 'סיכום ערב', desc: 'כפתור סיכום במסך היום מ-18:00' },
   { key: 'ai', label: 'עוזר חכם (בתשלום)', desc: 'פירוק משימות, קבלות וניתוח כסף. דורש מפתח בתשלום' },
 ];
-const ICONS: Record<string, string> = {"rollover": "↻", "tips": "💡", "renewals": "📄", "heatStrip": "▦", "habits": "◎", "study": "🎓", "dev": "🌱", "projects": "🚦", "people": "👥", "money": "₪", "health": "♥", "summary": "🌙", "ai": "✦"};
+const ICONS: Record<string, string> = {"rollover": "↻", "tips": "💡", "renewals": "📄", "heatStrip": "▦", "habits": "◎", "study": "🎓", "dev": "🌱", "projects": "🚦", "people": "👥", "money": "₪", "health": "♥", "summary": "🌙", "morning": "☀", "biz": "▣", "ai": "✦"};
 export const ROLES = [{ key: 'manager', label: 'מנהל' }, { key: 'founder', label: 'יזם' }, { key: 'student', label: 'סטודנט' }];
 const PRESET_LABELS = [
   { k: 'simple', l: 'פשוט' },
@@ -82,7 +88,7 @@ export function SettingsScreen() {
 
       <View style={s.grid}>
         {FEATURES.map((f) => {
-          const on = !!st.features[f.key];
+          const on = ON_BY_DEFAULT.includes(f.key) ? st.features[f.key] !== false : !!st.features[f.key];
           return (
             <Pressable key={f.key} onPress={() => dispatch({ type: 'toggleFeature', key: f.key })} style={[s.fcard, on && { borderColor: colors.ink }]} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={f.label}>
               <Row style={{ justifyContent: 'space-between' }}>
@@ -97,9 +103,25 @@ export function SettingsScreen() {
       </View>
       <SiriSettings />
       <SecuritySettings />
+      <SeasonCard />
+      <GcalSettings />
       <NotifySettings />
       <CloudSettings />
     </ScrollView>
+  );
+}
+
+/** The period the app is set to, from settings. */
+function SeasonCard() {
+  const { state, today } = useStore();
+  const [open, setOpen] = React.useState(false);
+  const cur = seasonOn(state.settings, today);
+  return (
+    <Pressable onPress={() => setOpen(true)} style={s.card} accessibilityRole="button">
+      <T style={{ fontWeight: '800' }}>מצב תקופה</T>
+      <T style={{ fontSize: 12, color: colors.muted }}>{cur ? `עכשיו: ${SEASONS[cur.kind].name}. נגיעה כדי לשנות או לחזור לרגיל` : 'שבוע רגיל. מבחנים, משמרות או חופש משנים הרגלים, תקרה ותזכורות בלחיצה אחת'}</T>
+      <SeasonSheet visible={open} onClose={() => setOpen(false)} />
+    </Pressable>
   );
 }
 

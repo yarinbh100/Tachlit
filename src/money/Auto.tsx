@@ -8,6 +8,7 @@ import { formatDM } from '../store/dates';
 import { useStore } from '../store/store';
 import { colors } from '../theme';
 import { forecast, reviewQueue, weekly } from './forecast';
+import { seasonOn, SEASONS } from '../season/season';
 import { ils } from './logic';
 import { useMoney } from './store';
 import { categories, incomeCategories, wallets, type Tx, type Wallet } from './types';
@@ -89,8 +90,8 @@ function MoreCats({ tx, onClose }: { tx?: Tx; onClose: () => void }) {
 /** How much is left for this week, RiseUp-style, updated with every charge. */
 export function WeekCard({ onSetup }: { onSetup: () => void }) {
   const { m } = useMoney();
-  const { today } = useStore();
-  const w = weekly(m, today);
+  const { today, state } = useStore();
+  const w = weekly(m, today, seasonOn(state.settings, today));
   if (!w.ready)
     return (
       <Pressable onPress={onSetup}>
@@ -114,7 +115,7 @@ export function WeekCard({ onSetup }: { onSetup: () => void }) {
         <T style={st.muted}>
           {ils(w.spent)} מתוך {ils(w.cap)}
           {!over && w.daysLeft > 1 ? ` · בערך ${ils(w.perDay)} ליום` : ''}
-          {w.basis === 'income' ? ' · לפי המשכורת פחות הקבועות' : w.basis === 'balance' ? ' · לפי מה שפנוי עד החיוב' : ''}
+          {w.season ? ` · תקרת ${SEASONS[seasonOn(state.settings, today)!.kind].name}` : w.basis === 'income' ? ' · לפי המשכורת פחות הקבועות' : w.basis === 'balance' ? ' · לפי מה שפנוי עד החיוב' : ''}
         </T>
       </Card>
     </Pressable>

@@ -13,7 +13,7 @@ self.addEventListener('activate', (e) => {
 // Network first, so updates arrive; the cache covers offline.
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin || new URL(req.url).pathname.startsWith('/gcal')) return;
   e.respondWith(
     fetch(req)
       .then((res) => {

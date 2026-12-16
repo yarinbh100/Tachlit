@@ -9,6 +9,7 @@ import { packLine, packs, type PackHabit } from '../habits/packs';
 import { freqLabel, habitDue, habitOk, habitWeek } from '../store/logic';
 import { useStore } from '../store/store';
 import type { Habit, HabitPart } from '../store/types';
+import { habitPaused, seasonOn, SEASONS } from '../season/season';
 import { colors, habitColor, shadow } from '../theme';
 
 const GREEN = '#1E8A4C';
@@ -108,7 +109,7 @@ export function HabitsScreen() {
   const start = addDays(weekOf(today)[0], -77);
   const grid = Array.from({ length: 84 }, (_, i) => addDays(start, i));
 
-  const ok = habitOk;
+  const ok = (h: Habit, k: string) => habitOk(h, k) || habitPaused(h, state.settings, k);
   const streak = (h: Habit) => {
     if (h.perWeek) {
       // weeks in a row that met the weekly goal
@@ -125,7 +126,7 @@ export function HabitsScreen() {
   };
   const freezesThisMonth = (h: Habit) => (h.freezes ?? []).filter((k) => k.slice(0, 7) === today.slice(0, 7)).length;
 
-  const dueOn = (k: string) => state.habits.filter((h) => habitDue(h, k, today));
+  const dueOn = (k: string) => state.habits.filter((h) => habitDue(h, k, today) && !habitPaused(h, state.settings, k));
   const dayStats = (k: string) => {
     const due = dueOn(k);
     return { due: due.length, done: due.filter((h) => ok(h, k)).length };
@@ -158,7 +159,7 @@ export function HabitsScreen() {
   ].filter(Boolean).join(' · ');
 
   const groups = parts
-    .map((p) => ({ ...p, habits: state.habits.filter((h) => partOf(h) === p.key) }))
+    .map((p) => ({ ...p, habits: state.habits.filter((h) => partOf(h) === p.key && !habitPaused(h, state.settings, today)) }))
     .filter((g) => g.habits.length);
 
   return (
@@ -235,6 +236,11 @@ export function HabitsScreen() {
             </View>
           );
         })}
+        {(() => {
+          const sn = seasonOn(state.settings, today);
+          const paused = state.habits.filter((h) => habitPaused(h, state.settings, today));
+          return sn && paused.length ? <T style={{ color: SEASONS[sn.kind].color, fontSize: 12, fontWeight: '700' }}>מוקפאים במצב {SEASONS[sn.kind].name}: {paused.map((h) => h.name).join(', ')}. הרצף שלהם נשמר.</T> : null;
+        })()}
         {state.habits.length > 0 && <T style={{ color: MUTED, fontSize: 12 }}>נוגעים בטבעת כשעשית. נגיעה בשם פותחת 12 שבועות אחורה, לחיצה ארוכה לשאר האפשרויות.</T>}
         <Btn dark={state.habits.length > 0} label={state.habits.length ? '+ הרגל חדש' : '+ משהו אחר'} onPress={() => setAdding(true)} style={{ marginTop: 8 }} />
         {state.habits.length > 0 && <Btn dark={false} label={showPacks ? 'לסגור את החבילות' : '+ מחבילה מוכנה'} onPress={() => setShowPacks(!showPacks)} />}

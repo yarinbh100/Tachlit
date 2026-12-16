@@ -9,6 +9,8 @@ import type { State } from '../store/types';
 import { colors } from '../theme';
 import { encrypt, randomKey } from '../platform/crypto';
 import { Row, T } from '../components/ui';
+import { habitPaused, inShift, seasonOn, waitsForSeason } from '../season/season';
+import { bizOf, bizQuietNow } from '../biz/biz';
 
 /** Push server: Supabase edge function "push" (VAPID keys live in its Vault). */
 const ENDPOINT = 'https://ysdnfthbmqysppusvxhi.supabase.co/functions/v1/push';
@@ -157,7 +159,14 @@ export function buildSchedule(s: State, medTimes: string[], now = new Date()): I
 
   for (const t of s.tasks) {
     if (t.done || t.hour == null || !days.includes(t.date)) continue;
-    const d = at(t.date, t.hour, 0, 10);
+    if (waitsForSeason(t, s.settings, t.date)) continue;
+    let d = at(t.date, t.hour, 0, 10);
+    // Business stays quiet after hours; shift mode holds reminders until the shift ends.
+    if (bizOf(t, s) && t.priority < 2 && !t.hard && bizQuietNow(s, d)) continue;
+    if (seasonOn(s.settings, t.date)?.kind === 'shifts' && inShift(s, t.date, t.hour)) {
+      const sh = s.events.find((e) => e.kind === 'shift' && e.date === t.date && t.hour! >= e.hour);
+      if (sh) d = at(t.date, sh.hour + Math.ceil((sh.minute + sh.minutes) / 60), 0);
+    }
     push(d, t.title, `מתחיל ב-${t.hour}:00`, `task-${t.id}`);
   }
   for (const e of s.events) {
@@ -169,7 +178,7 @@ export function buildSchedule(s: State, medTimes: string[], now = new Date()): I
     for (const h of s.habits) {
       if (h.remindAt == null) continue;
       for (const day of days) {
-        if ((h.log[day] ?? 0) >= h.target) continue;
+        if ((h.log[day] ?? 0) >= h.target || habitPaused(h, s.settings, day)) continue;
         // a few-times-a-week habit stops reminding once the week's goal is met
         if (h.perWeek && habitWeek(h, day) >= h.perWeek) continue;
         push(at(day, h.remindAt), h.name, h.perWeek ? 'עוד לא השבוע' : 'עוד לא היום', `habit-${h.id}-${day}`);
