@@ -4,9 +4,9 @@ import Svg, { Path } from 'react-native-svg';
 import { Ring } from '../components/Ring';
 import { Sheet } from '../components/Sheet';
 import { Btn, Chip, Row, T } from '../components/ui';
-import { addDays, dayKey, formatDM, fromKey, weekOf } from '../store/dates';
+import { addDays, formatDM, fromKey, weekOf } from '../store/dates';
 import { packLine, packs, type PackHabit } from '../habits/packs';
-import { habitWeek } from '../store/logic';
+import { freqLabel, habitDue, habitOk, habitWeek } from '../store/logic';
 import { useStore } from '../store/store';
 import type { Habit, HabitPart } from '../store/types';
 import { habitPaused, seasonOn, SEASONS } from '../season/season';
@@ -32,6 +32,9 @@ export function partOf(h: Habit): HabitPart {
   if (h.remindAt < 17) return 'noon';
   return 'evening';
 }
+
+/** Frequency choices: every day, or a set number of days a week. */
+const FREQS: (number | undefined)[] = [undefined, 1, 2, 3, 4, 5, 6];
 
 const weekday = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 
@@ -106,7 +109,7 @@ export function HabitsScreen() {
   const start = addDays(weekOf(today)[0], -77);
   const grid = Array.from({ length: 84 }, (_, i) => addDays(start, i));
 
-  const ok = (h: Habit, k: string) => (h.log[k] ?? 0) >= h.target || (h.freezes ?? []).includes(k) || habitPaused(h, state.settings, k);
+  const ok = (h: Habit, k: string) => habitOk(h, k) || habitPaused(h, state.settings, k);
   const streak = (h: Habit) => {
     if (h.perWeek) {
       // weeks in a row that met the weekly goal
@@ -123,10 +126,7 @@ export function HabitsScreen() {
   };
   const freezesThisMonth = (h: Habit) => (h.freezes ?? []).filter((k) => k.slice(0, 7) === today.slice(0, 7)).length;
 
-  // What counts for a day: daily habits always; a few-times-a-week habit only once it was done
-  // that day, or (today) while the week's goal is still open.
-  const existed = (h: Habit, k: string) => !h.createdAt || dayKey(new Date(h.createdAt)) <= k;
-  const dueOn = (k: string) => state.habits.filter((h) => existed(h, k) && !habitPaused(h, state.settings, k) && (!h.perWeek || ok(h, k) || (k === today && habitWeek(h, today) < h.perWeek)));
+  const dueOn = (k: string) => state.habits.filter((h) => habitDue(h, k, today) && !habitPaused(h, state.settings, k));
   const dayStats = (k: string) => {
     const due = dueOn(k);
     return { due: due.length, done: due.filter((h) => ok(h, k)).length };
@@ -142,22 +142,18 @@ export function HabitsScreen() {
 
   const add = () => {
     if (!name.trim()) return;
-    dispatch({ type: 'addHabit', name, target, unit: unit.trim() || undefined });
-    // the rest is set right after creation
-    pending.current = { perWeek, remindAt, part, anchor: anchor.trim() || undefined };
+    dispatch({ type: 'addHabits', habits: [{ name, target, unit: target > 1 ? unit.trim() || undefined : undefined, perWeek, remindAt, part, anchor: anchor.trim() || undefined }] });
     setName(''); setTarget(1); setUnit(''); setPerWeek(undefined); setRemindAt(undefined); setPart(undefined); setAnchor(''); setAdding(false);
   };
-  const pending = React.useRef<Partial<Habit> | null>(null);
-  React.useEffect(() => {
-    if (!pending.current) return;
-    const h = state.habits[state.habits.length - 1];
-    if (h) dispatch({ type: 'patchHabit', id: h.id, patch: pending.current });
-    pending.current = null;
-  }, [state.habits.length]);
+  const patch = (p: Partial<Habit>) => {
+    if (!menu) return;
+    dispatch({ type: 'patchHabit', id: menu.id, patch: p });
+    setMenu({ ...menu, ...p });
+  };
 
   const meta = (h: Habit) => [
     h.anchor ?? '',
-    h.perWeek ? `${habitWeek(h, today)}/${h.perWeek} השבוע` : '',
+    h.perWeek === 1 ? (habitWeek(h, today) >= 1 ? 'פעם בשבוע · נעשה השבוע' : 'פעם בשבוע') : h.perWeek ? `${habitWeek(h, today)}/${h.perWeek} השבוע` : '',
     h.target > 1 ? `${h.log[today] ?? 0} מתוך ${h.target}${h.unit ? ` ${h.unit}` : ''}` : '',
     h.remindAt !== undefined && !h.anchor ? `תזכורת ${String(h.remindAt).padStart(2, '0')}:00` : '',
   ].filter(Boolean).join(' · ');
@@ -266,8 +262,7 @@ export function HabitsScreen() {
         {target > 1 && <TextInput value={unit} onChangeText={setUnit} placeholder="יחידה (כוסות, עמודים...)" placeholderTextColor={colors.muted} style={s.input} />}
         <T style={s.label}>כמה ימים בשבוע</T>
         <Row style={{ flexWrap: 'wrap', gap: 6 }}>
-          <Chip label="כל יום" active={perWeek === undefined} onPress={() => setPerWeek(undefined)} />
-          {[2, 3, 4, 5].map((n) => <Chip key={n} label={`${n} בשבוע`} active={perWeek === n} onPress={() => setPerWeek(n)} />)}
+          {FREQS.map((n) => <Chip key={n ?? 0} label={freqLabel(n)} active={perWeek === n} onPress={() => setPerWeek(n)} />)}
         </Row>
         <T style={s.label}>תזכורת</T>
         <Row style={{ flexWrap: 'wrap', gap: 6 }}>
@@ -280,9 +275,25 @@ export function HabitsScreen() {
       <Sheet visible={!!menu} onClose={() => setMenu(undefined)} title={menu?.name}>
         {menu && (
           <>
+            <TextInput key={menu.id} defaultValue={menu.name} onEndEditing={(e) => { const v = e.nativeEvent.text.trim(); if (v && v !== menu.name) patch({ name: v }); }}
+              onBlur={(e: any) => { const v = (e?.nativeEvent?.text ?? e?.target?.value ?? '').trim(); if (v && v !== menu.name) patch({ name: v }); }}
+              placeholder="שם" placeholderTextColor={colors.muted} style={s.input} accessibilityLabel="שם ההרגל" />
+            <T style={s.label}>כמה ימים בשבוע</T>
+            <Row style={{ flexWrap: 'wrap', gap: 6 }}>
+              {FREQS.map((n) => <Chip key={n ?? 0} label={freqLabel(n)} active={menu.perWeek === n} onPress={() => patch({ perWeek: n })} />)}
+            </Row>
+            <T style={s.label}>כמה פעמים ביום</T>
+            <Row style={{ flexWrap: 'wrap', gap: 6 }}>
+              {[1, 2, 3, 5, 8, 10].map((n) => <Chip key={n} label={n === 1 ? 'פעם אחת' : String(n)} active={menu.target === n} onPress={() => patch({ target: n })} />)}
+            </Row>
             <T style={s.label}>מתי ביום</T>
             <Row style={{ flexWrap: 'wrap', gap: 6 }}>
-              {parts.map((p) => <Chip key={p.key} label={p.label} active={partOf(menu) === p.key} onPress={() => { dispatch({ type: 'patchHabit', id: menu.id, patch: { part: p.key } }); setMenu({ ...menu, part: p.key }); }} />)}
+              {parts.map((p) => <Chip key={p.key} label={p.label} active={partOf(menu) === p.key} onPress={() => patch({ part: p.key })} />)}
+            </Row>
+            <T style={s.label}>תזכורת</T>
+            <Row style={{ flexWrap: 'wrap', gap: 6 }}>
+              <Chip label="בלי" active={menu.remindAt === undefined} onPress={() => patch({ remindAt: undefined })} />
+              {[7, 9, 13, 18, 21].map((n) => <Chip key={n} label={`${String(n).padStart(2, '0')}:00`} active={menu.remindAt === n} onPress={() => patch({ remindAt: n })} />)}
             </Row>
           </>
         )}

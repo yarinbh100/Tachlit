@@ -12,7 +12,7 @@ import { DayHeader, rainSoon, useWeather } from '../components/DayHeader';
 import { TaskRow } from '../components/TaskRow';
 import { Btn, Row, T } from '../components/ui';
 import { dayKey, fromKey, hebrewDayLetters, weekOf } from '../store/dates';
-import { habitWeek, dayLoad, freeWindows, heatByHour, minutesUntilNext, nextTask, sortTasks } from '../store/logic';
+import { habitDue, habitOk, habitWeek, dayLoad, freeWindows, heatByHour, minutesUntilNext, nextTask, sortTasks } from '../store/logic';
 import { useStore } from '../store/store';
 import type { Task } from '../store/types';
 import { colors, habitColor, shadow, World, worlds } from '../theme';
@@ -89,6 +89,7 @@ export function TodayScreen({ onOpenHabits, onSummary, onOpenInbox, planSignal, 
   const holidays = holidaysOn(selected, state.settings.holidays ?? ['jewish']);
   const stuck = isToday ? day.filter((t) => !t.done && t.postponed >= 3).sort((a, b) => b.postponed - a.postponed) : [];
   const remind = isToday ? state.habits.filter((h) => !habitPaused(h, state.settings, today) && h.remindAt !== undefined && now.getHours() >= h.remindAt && (h.log[today] ?? 0) < h.target && !(h.perWeek && habitWeek(h, today) >= h.perWeek)) : [];
+  const habitsDue = state.habits.filter((h) => habitDue(h, today, today) && !habitPaused(h, state.settings, today));
   const daysTo = (k: string) => Math.round((fromKey(k).getTime() - fromKey(today).getTime()) / 864e5);
   const renewSoon = isToday ? (state.renewals ?? []).filter((r) => daysTo(r.due) <= r.remindDays).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 2) : [];
 
@@ -267,14 +268,14 @@ export function TodayScreen({ onOpenHabits, onSummary, onOpenInbox, planSignal, 
                     <T style={s.tileHs}>הרגלים</T>
                   </Row>
                   <T style={s.count}>
-                    {state.habits.filter((h) => (h.log[today] ?? 0) >= h.target).length}/{state.habits.length}
+                    {habitsDue.filter((h) => habitOk(h, today)).length}/{habitsDue.length}
                   </T>
                 </Row>
                 {state.habits.length === 0 ? (
                   <T style={s.add}>+ הרגל ראשון</T>
                 ) : (
                   <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, justifyContent: 'space-around' }}>
-                    {state.habits.filter((h) => !habitPaused(h, state.settings, today)).slice(0, 4).map((h) => (
+                    {habitsDue.slice(0, 4).map((h) => (
                       <Ring key={h.id} value={h.log[today] ?? 0} target={h.target} color={habitColor} size={42} label={h.name}
                         onPress={() => dispatch({ type: 'bumpHabit', id: h.id, day: today, delta: 1 })} />
                     ))}

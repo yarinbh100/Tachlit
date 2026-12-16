@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { useHealth } from '../health/store';
 import { addDays, dayKey } from '../store/dates';
+import { habitWeek } from '../store/logic';
 import { useStore } from '../store/store';
 import type { State } from '../store/types';
 import { colors } from '../theme';
@@ -176,7 +177,12 @@ export function buildSchedule(s: State, medTimes: string[], now = new Date()): I
   if (f.habits !== false)
     for (const h of s.habits) {
       if (h.remindAt == null) continue;
-      for (const day of days) if ((h.log[day] ?? 0) < h.target && !habitPaused(h, s.settings, day)) push(at(day, h.remindAt), h.name, 'עוד לא היום', `habit-${h.id}-${day}`);
+      for (const day of days) {
+        if ((h.log[day] ?? 0) >= h.target || habitPaused(h, s.settings, day)) continue;
+        // a few-times-a-week habit stops reminding once the week's goal is met
+        if (h.perWeek && habitWeek(h, day) >= h.perWeek) continue;
+        push(at(day, h.remindAt), h.name, h.perWeek ? 'עוד לא השבוע' : 'עוד לא היום', `habit-${h.id}-${day}`);
+      }
     }
   for (const r of s.renewals ?? []) {
     const remind = addDays(r.due, -r.remindDays);
