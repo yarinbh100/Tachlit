@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { addDays, formatDM, fromKey, hebrewDayLetters } from '../store/dates';
 import { parseEvent } from '../store/parseEvent';
 import { route } from '../store/router';
@@ -10,10 +10,11 @@ import { useMoney } from '../money/store';
 import { categories, incomeCategories } from '../money/types';
 import { colors, worlds } from '../theme';
 import { AddMark } from './AddMark';
+import { BRAND_GREEN } from './Logo';
 import { toTask, toTasks } from './QuickAdd';
 import { secondsLeft, useVoice, VOICE_ERROR_TEXT } from './voice';
 import { VoiceMic } from './VoiceMic';
-import { Btn, Row, T } from './ui';
+import { Row, T } from './ui';
 
 export type Kind = 'task' | 'event' | 'money';
 const KINDS: Kind[] = ['task', 'event', 'money'];
@@ -120,45 +121,68 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
 
   const go = many.length > 1 ? `להכניס ${many.length} משימות` : k === 'event' ? 'להכניס ליומן' : k === 'money' ? (money?.kind === 'income' ? 'לרשום הכנסה' : 'לרשום הוצאה') : task?.date === today ? 'להכניס להיום' : 'להכניס למשימות';
 
+  // A real example types itself in grey, only while nothing has been said or typed and after 3 quiet seconds.
+  const hint = useHint(visible && !line);
+  const status = voice.counting ? `נשלח בעוד ${secondsLeft(voice.progress)}` : listening ? 'מקשיב' : voice.error ? VOICE_ERROR_TEXT[voice.error] : '';
+
+  // Grow out of the plus, from the bottom.
+  const grow = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (visible) { grow.setValue(0); Animated.spring(grow, { toValue: 1, friction: 8, tension: 90, useNativeDriver: false }).start(); }
+  }, [visible]);
+  const lift = useKeyboardLift(visible);
+
   return (
-    <Modal visible={visible} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={s.screen}>
-        <View style={s.inner}>
-          <Pressable onPress={onClose} style={s.close} accessibilityRole="button" accessibilityLabel="סגירה" hitSlop={10}>
-            <T style={{ fontSize: 14, color: colors.ink }}>✕</T>
-          </Pressable>
-          <View style={{ paddingTop: 6, paddingBottom: 18 }}><AddMark /></View>
-          <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
-            {line
-              ? <T style={s.big}>{text}</T>
-              : <T style={[s.big, { color: '#B9BCBF', fontSize: 24 }]}>מה להוסיף?</T>}
-            {!line && (
-              <T style={{ color: colors.muted, fontSize: 13, lineHeight: 20, marginTop: 10 }}>
-                כותבים או אומרים כמו לחבר: "אירוע לג׳וני ב-5 בינואר ב-18:00", "דלק 250", "להתקשר לספק מחר ב-9". הוא כבר יודע לאן זה הולך.
-              </T>
-            )}
-          </ScrollView>
-          {line ? (
-            <View style={{ marginBottom: 12 }}>
-              <Row style={{ flexWrap: 'wrap', gap: 6 }}>
-                <Pressable onPress={() => setKind(KINDS[(KINDS.indexOf(k) + 1) % KINDS.length])} style={[s.chip, { backgroundColor: colors.ink }]} accessibilityRole="button" accessibilityLabel={`${KIND_LABEL[k]}, לשינוי`}>
-                  <T style={{ fontSize: 12, fontWeight: '700', color: '#fff' }}>{KIND_LABEL[k]} ⇄</T>
-                </Pressable>
-                {chips.map((c, i) => <View key={c + i} style={[s.chip, i < 2 && { backgroundColor: '#E3F6EB' }]}><T style={{ fontSize: 12, fontWeight: '600', color: i < 2 ? '#0F5A36' : colors.ink }}>{c}</T></View>)}
-              </Row>
-              {many.length > 1 ? (
-                <View style={{ marginTop: 6, gap: 2 }}>
-                  {many.map((t, i) => (
-                    <T key={i} style={{ fontSize: 12, color: colors.muted }}>
-                      {i + 1}. {t.title} · {t.inbox ? 'איסוף' : dayLabel(t.date, today)}{t.hour !== undefined ? ` ${hm(t.hour, t.minute ?? 0)}` : ''}{t.place ? ` · ${t.place}` : ''}
-                    </T>
-                  ))}
-                </View>
-              ) : title ? <T style={{ fontSize: 12, color: colors.muted, marginTop: 6 }}>יישמר בשם: {title}</T> : null}
-              {k === 'money' && !money && <T style={{ fontSize: 11, color: colors.muted, marginTop: 4 }}>חסר סכום</T>}
+    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="סגירה" />
+      <Animated.View style={[s.bubble, GLASS, {
+        bottom: BAR_GAP,
+        opacity: grow.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] }),
+        transform: [{ translateY: Animated.subtract(grow.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }), lift) }, { scaleY: grow.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }],
+        transformOrigin: 'bottom',
+      } as any]}>
+        <Row style={{ gap: 8, marginBottom: 6 }}>
+          <AddMark size={30} word={false} />
+          {status ? (
+            <View style={[s.pill, voice.error && { backgroundColor: '#F2F2F0' }]} accessibilityLiveRegion="polite">
+              {!voice.error && <View style={s.dot} />}
+              <T style={[s.pillT, voice.error && { color: colors.muted }]}>{status}</T>
             </View>
           ) : null}
-          <Row style={{ gap: 8 }}>
+          <View style={{ flex: 1 }} />
+          <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="סגירה" style={s.close}>
+            <T style={{ fontSize: 12, color: colors.muted }}>✕</T>
+          </Pressable>
+        </Row>
+        <ScrollView style={{ maxHeight: 110 }} keyboardShouldPersistTaps="handled">
+          {line
+            ? <T style={s.big}>{text}</T>
+            : hint
+              ? <T style={[s.big, { color: '#C4C7CA', fontWeight: '600' }]}>{hint}<T style={{ color: BRAND_GREEN }}>|</T></T>
+              : <T style={[s.big, { color: '#B9BCBF', fontWeight: '600' }]}>מה להוסיף?</T>}
+        </ScrollView>
+        {line ? (
+          <View style={{ marginTop: 8 }}>
+            <Row style={{ flexWrap: 'wrap', gap: 6 }}>
+              <Pressable onPress={() => setKind(KINDS[(KINDS.indexOf(k) + 1) % KINDS.length])} style={[s.chip, { backgroundColor: colors.ink }]} accessibilityRole="button" accessibilityLabel={`${KIND_LABEL[k]}, לשינוי`}>
+                <T style={{ fontSize: 12, fontWeight: '700', color: '#fff' }}>{KIND_LABEL[k]} ⇄</T>
+              </Pressable>
+              {chips.map((c, i) => <View key={c + i} style={[s.chip, i < 2 && { backgroundColor: '#E3F6EB' }]}><T style={{ fontSize: 12, fontWeight: '600', color: i < 2 ? '#0F5A36' : colors.ink }}>{c}</T></View>)}
+            </Row>
+            {many.length > 1 ? (
+              <View style={{ marginTop: 6, gap: 2 }}>
+                {many.map((t, i) => (
+                  <T key={i} style={{ fontSize: 12, color: colors.muted }}>
+                    {i + 1}. {t.title} · {t.inbox ? 'איסוף' : dayLabel(t.date, today)}{t.hour !== undefined ? ` ${hm(t.hour, t.minute ?? 0)}` : ''}{t.place ? ` · ${t.place}` : ''}
+                  </T>
+                ))}
+              </View>
+            ) : title && title !== line ? <T style={{ fontSize: 12, color: colors.muted, marginTop: 6 }}>יישמר בשם: {title}</T> : null}
+            {k === 'money' && !money && <T style={{ fontSize: 11, color: colors.muted, marginTop: 4 }}>חסר סכום</T>}
+          </View>
+        ) : null}
+        <Row style={{ gap: 8, marginTop: 10 }}>
+          <View style={s.field}>
             <TextInput
               autoFocus={!voice.supported}
               value={text}
@@ -169,25 +193,78 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
               placeholderTextColor={colors.muted}
               style={s.input}
               accessibilityLabel="מה להוסיף"
-              returnKeyType="done"
+              returnKeyType="send"
             />
-            {voice.supported && <VoiceMic listening={listening} progress={voice.progress} pulse={voice.pulse} onPress={voice.toggle} />}
-          </Row>
-          <T style={{ color: listening || voice.counting ? '#16794A' : colors.muted, fontSize: 12, marginTop: 6, textAlign: 'center' }}>
-            {voice.counting ? `שקט... נשלח בעוד ${secondsLeft(voice.progress)}` : listening ? 'מקשיב...' : voice.error ? VOICE_ERROR_TEXT[voice.error] : voice.supported ? 'המיקרופון כבוי' : ''}
-          </T>
-          <Btn label={ready ? go : 'להוסיף'} onPress={save} style={{ marginTop: 10, borderRadius: 16, paddingVertical: 15, opacity: ready ? 1 : 0.25 }} />
-        </View>
-      </KeyboardAvoidingView>
+            {ready && !voice.counting && (
+              <Pressable onPress={save} style={s.send} accessibilityRole="button" accessibilityLabel={go} hitSlop={6}>
+                <T style={{ color: '#fff', fontSize: 12.5, fontWeight: '700' }}>{go}</T>
+              </Pressable>
+            )}
+          </View>
+          {voice.supported && <VoiceMic listening={listening} progress={voice.progress} pulse={voice.pulse} onPress={voice.toggle} size={48} />}
+        </Row>
+      </Animated.View>
     </Modal>
   );
 }
 
+const EXAMPLES = ['מחר ב-9 להתקשר לספק', 'דלק 250', 'אירוע לג׳וני ב-5 בינואר', 'לקנות חלב בדרך הביתה'];
+
+/** After 3 quiet seconds, a real example writes itself, waits, erases, and the next one comes. Stops once something is said. */
+function useHint(on: boolean) {
+  const [txt, setTxt] = useState('');
+  useEffect(() => {
+    setTxt('');
+    if (!on) return;
+    let alive = true, t: any;
+    const wait = (ms: number) => new Promise<void>((r) => { t = setTimeout(r, ms); });
+    (async () => {
+      await wait(3000);
+      for (let k = 0; alive; k++) {
+        const ex = EXAMPLES[k % EXAMPLES.length];
+        for (let i = 1; i <= ex.length && alive; i++) { setTxt(ex.slice(0, i)); await wait(70); }
+        await wait(1500);
+        for (let i = ex.length; i >= 0 && alive; i--) { setTxt(ex.slice(0, i)); await wait(22); }
+        await wait(300);
+      }
+    })();
+    return () => { alive = false; clearTimeout(t); };
+  }, [on]);
+  return txt;
+}
+
+/** On a phone, keep the bubble above the on-screen keyboard (web: the visual viewport shrinks). */
+function useKeyboardLift(on: boolean) {
+  const lift = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!on || Platform.OS !== 'web' || typeof window === 'undefined' || !(window as any).visualViewport) return;
+    const vv = (window as any).visualViewport;
+    const fit = () => {
+      const kb = Math.max(0, window.innerHeight - vv.height - (vv.offsetTop || 0));
+      Animated.timing(lift, { toValue: kb > 80 ? kb - BAR_ABOVE + 8 : 0, duration: 180, useNativeDriver: false }).start();
+    };
+    vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit();
+    return () => { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); lift.setValue(0); };
+  }, [on]);
+  return lift;
+}
+
+/** Height of the bar under the bubble, so the bubble floats just above it. */
+const BAR_ABOVE = 84;
+const BAR_GAP = Platform.OS === 'web' ? (`calc(${BAR_ABOVE + 8}px + env(safe-area-inset-bottom))` as any) : BAR_ABOVE + 8;
+const GLASS: any = Platform.OS === 'web'
+  ? { backgroundColor: 'rgba(255,255,255,0.62)', backdropFilter: 'blur(26px) saturate(1.7)', WebkitBackdropFilter: 'blur(26px) saturate(1.7)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.85)', boxShadow: 'inset 0 1px 0 #fff, 0 30px 60px -24px rgba(11,61,37,0.35)' }
+  : { backgroundColor: 'rgba(255,255,255,0.96)', shadowColor: '#0B3D25', shadowOpacity: 0.2, shadowRadius: 24, shadowOffset: { width: 0, height: 12 } };
+
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#fff' },
-  inner: { flex: 1, width: '100%', maxWidth: 520, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 54, paddingBottom: 24 },
-  close: { position: 'absolute', top: 48, left: 16, width: 34, height: 34, borderRadius: 17, backgroundColor: '#F2F2F0', alignItems: 'center', justifyContent: 'center', zIndex: 2 },
-  big: { fontSize: 28, lineHeight: 36, fontWeight: '800', color: colors.ink },
-  input: { flex: 1, backgroundColor: '#F5F5F3', borderRadius: 18, padding: 14, fontSize: 16, textAlign: 'right', writingDirection: 'rtl', outlineStyle: 'none' } as any,
+  bubble: { position: 'absolute', left: 10, right: 10, maxWidth: 520, alignSelf: 'center', marginHorizontal: 'auto', borderRadius: 30, padding: 14 } as any,
+  close: { width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(0,0,0,0.05)', alignItems: 'center', justifyContent: 'center' },
+  pill: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6, backgroundColor: '#E3F6EB', borderRadius: 20, paddingHorizontal: 10, paddingVertical: 3, flexShrink: 1 },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: BRAND_GREEN },
+  pillT: { fontSize: 12.5, color: '#16794A', fontWeight: '600' },
+  big: { fontSize: 21, lineHeight: 28, fontWeight: '800', color: colors.ink },
+  field: { flex: 1, flexDirection: 'row-reverse', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.7)', borderRadius: 18, paddingLeft: 6 },
+  input: { flex: 1, padding: 13, fontSize: 16, textAlign: 'right', writingDirection: 'rtl', outlineStyle: 'none' } as any,
+  send: { backgroundColor: colors.ink, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8 },
   chip: { backgroundColor: colors.soft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
 });
