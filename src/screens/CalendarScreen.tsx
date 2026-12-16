@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { NameWithMic } from '../habits/HabitBits';
+import { TimePick } from '../calendar/TimePick';
 import { parseEvent } from '../store/parseEvent';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { CheckCircle } from '../components/CheckCircle';
@@ -570,7 +571,7 @@ function RoutinesSheet({ visible, onClose }: { visible: boolean; onClose: () => 
 }
 
 function EventEditor({ e, onClose, onSave, onDelete }: { e: Partial<CalEvent> | null; onClose: () => void; onSave: (e: any) => void; onDelete: (id: string) => void }) {
-  const { today } = useStore();
+  const { state, today } = useStore();
   const [v, setV] = useState<Partial<CalEvent>>({});
   // fields filled from speech, green until touched
   const [filled, setFilled] = useState<string[]>([]);
@@ -589,34 +590,15 @@ function EventEditor({ e, onClose, onSave, onDelete }: { e: Partial<CalEvent> | 
     setV(next);
     setFilled(f);
   };
-  const lbl = (k: string, text: string) => <T style={[s.label, filled.includes(k) && { color: '#16794A' }]}>{text}</T>;
-  const days = Array.from({ length: 14 }, (_, i) => addDays(today, i));
-  const dayLabel = (k: string) => (k === today ? 'היום' : k === addDays(today, 1) ? 'מחר' : `${hebrewDayLetters[fromKey(k).getDay()]}׳ ${formatDM(k)}`);
-  const hours = Array.from({ length: 16 }, (_, i) => i + 7);
-  const lens = [15, 30, 60, 90, 120, 180, 240, 480];
-  const len = (m: number) => (m < 60 ? `${m} דק׳` : `${m / 60} ש׳`);
   return (
     <Sheet visible onClose={onClose} title={e.id ? 'אירוע' : 'אירוע חדש'}>
       <NameWithMic value={v.title ?? ''} onChangeText={(title) => set({ title }, 'title')} onHeard={heard} filled={filled.includes('title')}
         placeholder="מה?" label="מה האירוע" autoFocus={!e.id} hint="אפשר להגיד מה, מתי, איפה וכמה זמן" example="פגישה עם דני מחר בשלוש וחצי בקפה ג׳ו לשעה" />
       <TextInput value={v.place ?? ''} onChangeText={(place: string) => set({ place }, 'place')} placeholder="איפה (לא חובה)" placeholderTextColor={colors.muted}
         style={[s.input, filled.includes('place') && s.filledInput]} />
-      {lbl('date', 'יום')}
-      <Row style={{ gap: 6, flexWrap: 'wrap' }}>
-        {days.map((k) => <Chip key={k} label={dayLabel(k)} active={v.date === k} onPress={() => set({ date: k }, 'date')} />)}
-        {v.date && !days.includes(v.date) && <Chip label={dayLabel(v.date)} active />}
-      </Row>
-      {lbl('hour', 'שעה')}
-      <Row style={{ gap: 6, flexWrap: 'wrap' }}>
-        {hours.map((h) => <Chip key={h} label={hm(h, 0)} active={v.hour === h} onPress={() => set({ hour: h }, 'hour')} />)}
-        {v.hour !== undefined && !hours.includes(v.hour) && <Chip label={hm(v.hour, 0)} active />}
-      </Row>
-      <Row style={{ gap: 6 }}>{[0, 15, 30, 45].map((m) => <Chip key={m} label={`:${String(m).padStart(2, '0')}`} active={v.minute === m} onPress={() => set({ minute: m }, 'hour')} />)}</Row>
-      {lbl('minutes', 'משך')}
-      <Row style={{ gap: 6, flexWrap: 'wrap' }}>
-        {lens.map((m) => <Chip key={m} label={len(m)} active={v.minutes === m} onPress={() => set({ minutes: m }, 'minutes')} />)}
-        {v.minutes && !lens.includes(v.minutes) ? <Chip label={`${v.minutes} דק׳`} active /> : null}
-      </Row>
+      <TimePick date={v.date} hour={v.hour} minute={v.minute} minutes={v.minutes} events={state.events} today={today} skipId={e.id}
+        green={{ date: filled.includes('date'), hour: filled.includes('hour'), minutes: filled.includes('minutes') }}
+        onChange={(p) => { setV((x) => ({ ...x, ...p })); setFilled((f) => f.filter((k) => !(('date' in p && k === 'date') || ('hour' in p && k === 'hour') || ('minutes' in p && k === 'minutes')))); }} />
       {filled.length > 0 && <T style={{ fontSize: 12, color: colors.muted }}>מה שירוק מילאתי לפי מה שאמרת. נגיעה משנה.</T>}
       <Btn label="שמור" onPress={() => { if (!v.title?.trim()) return; onSave({ ...v, title: v.title.trim() }); onClose(); }} />
       {e.id && <Btn dark={false} label="מחק" onPress={() => { onDelete(e.id!); onClose(); }} />}
