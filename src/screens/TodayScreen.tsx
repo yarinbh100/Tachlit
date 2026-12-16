@@ -331,7 +331,6 @@ export function TodayScreen({ onOpenHabits, onSummary, onOpenInbox, planSignal, 
         <Pressable onPress={() => setQuick({ open: true, voice: true })} style={[s.fab, { backgroundColor: '#2a2a31' }]} accessibilityRole="button" accessibilityLabel="הוספה בקול">
           <MicIcon color="#fff" size={18} />
         </Pressable>
-        <Pressable onPress={() => setQuick({ open: true })} style={s.fab} accessibilityRole="button" accessibilityLabel="משימה חדשה"><T style={{ fontSize: 26, color: colors.ink, textAlign: 'center', lineHeight: 30 }}>+</T></Pressable>
       </View>
 
       <WeeklyPlan visible={planWeek} onClose={() => setPlanWeek(false)} />
