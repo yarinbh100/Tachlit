@@ -1,6 +1,6 @@
 // One morning screen that reads the night, the calendar, the money and the exams, and picks one thing.
 import { addDays, dayKey, fromKey } from '../store/dates';
-import { freeWindows, heatByHour, habitWeek, sortTasks } from '../store/logic';
+import { freeWindows, heatByHour, habitScheduled, habitWeek, sortTasks } from '../store/logic';
 import type { CalEvent, Habit, State, Task } from '../store/types';
 import type { StudyState } from '../study/types';
 import { readiness, upcoming } from '../study/logic';
@@ -78,7 +78,7 @@ export function buildMorning(p: {
     const light = open.filter((t) => t.date === today && !t.hard && t.priority === 0 && !picks.slice(0, 1).some((x) => x.task.id === t.id)).slice(0, 1);
     for (const t of light) drops.push({ kind: 'task', task: t, alt: `עובר ל${lightDay(state, today)}` });
     const month = today.slice(0, 7);
-    const hab = state.habits.filter((h) => !habitPaused(h, state.settings, today) && (h.log[today] ?? 0) < h.target && !h.perWeek && !/(מים|תרופ|ויטמין)/.test(h.name) && (h.freezes ?? []).filter((k) => k.slice(0, 7) === month).length < 2).slice(0, 1);
+    const hab = state.habits.filter((h) => !habitPaused(h, state.settings, today) && (h.log[today] ?? 0) < h.target && !h.perWeek && habitScheduled(h, today) && !/(מים|תרופ|ויטמין)/.test(h.name) && (h.freezes ?? []).filter((k) => k.slice(0, 7) === month).length < 2).slice(0, 1);
     for (const h of hab) drops.push({ kind: 'habit', habit: h, alt: 'הרצף נשמר (הקפאה אחת מתוך 2 החודש)' });
     const weekly = state.habits.find((h) => h.perWeek && habitWeek(h, today) >= h.perWeek - 1 && (h.log[today] ?? 0) < h.target);
     if (weekly && drops.length < 2) drops.push({ kind: 'habit', habit: weekly, alt: 'עוד יש לך מספיק ימים השבוע' });

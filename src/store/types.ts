@@ -67,6 +67,8 @@ export type Habit = {
   log: Record<string, number>;
   /** Flexible frequency: days per week (unset = every day). */
   perWeek?: number;
+  /** Fixed weekdays, 0 = Sunday (unset = every day). Not used together with perWeek. */
+  days?: number[];
   /** In-app reminder hour. */
   remindAt?: number;
   /** Days covered by a streak freeze (max 2 a month). */
