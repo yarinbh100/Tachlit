@@ -211,3 +211,28 @@ export function habitWeek(h: import('./types').Habit, today: string) {
   }
   return done;
 }
+
+/** A habit counts as done on a day when it hit its target, or the streak was frozen that day. */
+export function habitOk(h: import('./types').Habit, k: string) {
+  return (h.log[k] ?? 0) >= h.target || (h.freezes ?? []).includes(k);
+}
+
+/** Whether a habit is on the list for a given day. Daily habits always; a few-times-a-week habit
+ *  only on a day it was done, or (today) while the week's goal is still open. */
+export function habitDue(h: import('./types').Habit, k: string, today: string) {
+  if (h.createdAt) {
+    const c = new Date(h.createdAt);
+    const ck = `${c.getFullYear()}-${String(c.getMonth() + 1).padStart(2, '0')}-${String(c.getDate()).padStart(2, '0')}`;
+    if (ck > k) return false;
+  }
+  if (!h.perWeek) return true;
+  return habitOk(h, k) || (k === today && habitWeek(h, today) < h.perWeek);
+}
+
+/** Short label for how often a habit repeats. */
+export function freqLabel(perWeek?: number) {
+  if (!perWeek) return 'כל יום';
+  if (perWeek === 1) return 'פעם בשבוע';
+  if (perWeek === 2) return 'פעמיים בשבוע';
+  return `${perWeek} בשבוע`;
+}
