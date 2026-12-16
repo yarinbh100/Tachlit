@@ -11,7 +11,7 @@ import { categories, incomeCategories } from '../money/types';
 import { colors, worlds } from '../theme';
 import { AddMark } from './AddMark';
 import { toTask, toTasks } from './QuickAdd';
-import { useVoice, VOICE_ERROR_TEXT } from './voice';
+import { secondsLeft, useVoice, VOICE_ERROR_TEXT } from './voice';
 import { VoiceMic } from './VoiceMic';
 import { Btn, Row, T } from './ui';
 
@@ -57,7 +57,7 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
   }, [visible]);
   useEffect(() => setKind(undefined), [text]);
 
-  // The mic starts by itself; after 8 quiet seconds what was said is sent.
+  // The mic starts by itself; after 3 quiet seconds what was said is sent.
   const voice = useVoice({ open: visible, onText: setText, onSilence: () => setAutoSend(true) });
   const listening = voice.listening;
 
@@ -174,7 +174,7 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
             {voice.supported && <VoiceMic listening={listening} progress={voice.progress} pulse={voice.pulse} onPress={voice.toggle} />}
           </Row>
           <T style={{ color: listening || voice.counting ? '#16794A' : colors.muted, fontSize: 12, marginTop: 6, textAlign: 'center' }}>
-            {voice.counting ? `שקט... נשלח בעוד ${Math.max(1, Math.ceil(8 * (1 - voice.progress)))}` : listening ? 'מקשיב...' : voice.error ? VOICE_ERROR_TEXT[voice.error] : voice.supported ? 'המיקרופון כבוי' : ''}
+            {voice.counting ? `שקט... נשלח בעוד ${secondsLeft(voice.progress)}` : listening ? 'מקשיב...' : voice.error ? VOICE_ERROR_TEXT[voice.error] : voice.supported ? 'המיקרופון כבוי' : ''}
           </T>
           <Btn label={ready ? go : 'להוסיף'} onPress={save} style={{ marginTop: 10, borderRadius: 16, paddingVertical: 15, opacity: ready ? 1 : 0.25 }} />
         </View>

@@ -14,8 +14,12 @@ import { mergeSegments, withBase } from './speechMerge';
  * mid-thought (Safari after a pause, Chrome after a minute or a "no-speech"), it starts again and keeps what was said.
  */
 
-export const SILENCE_MS = 8000;
-const GRACE_MS = 1500;
+/** 16/12: Yarin asked for 3 quiet seconds before sending (was 8). */
+export const SILENCE_MS = 3000;
+/** A breath between words; the ring starts closing after it. */
+const GRACE_MS = 600;
+/** Seconds left before the window sends, for the "נשלח בעוד" line. */
+export const secondsLeft = (progress: number) => Math.max(1, Math.ceil(((SILENCE_MS - GRACE_MS) * (1 - progress)) / 1000));
 /** How many times a recognizer that ended by itself is started again while the window is open. */
 const MAX_RESTARTS = 6;
 

@@ -9,7 +9,7 @@ import type { State } from '../store/types';
 import type { NewTask } from '../store/store';
 import { useStore } from '../store/store';
 import { colors, priorities, World, worlds } from '../theme';
-import { useVoice, VOICE_ERROR_TEXT } from './voice';
+import { secondsLeft, useVoice, VOICE_ERROR_TEXT } from './voice';
 import { VoiceMic } from './VoiceMic';
 import { Sheet } from './Sheet';
 import { Btn, Row, T } from './ui';
@@ -77,7 +77,7 @@ export function QuickAdd({ visible, onClose, onMore, defaultHour, voice }: {
   }, [visible]);
   useEffect(() => setOver({}), [text]);
 
-  // The mic starts by itself when the window opens; 8 quiet seconds after speaking, it adds.
+  // The mic starts by itself when the window opens; 3 quiet seconds after speaking, it adds.
   const mic = useVoice({ open: visible, onText: setText, onSilence: () => setAutoSend(true) });
   const listening = mic.listening;
 
@@ -127,7 +127,7 @@ export function QuickAdd({ visible, onClose, onMore, defaultHour, voice }: {
       {!listening && !mic.counting && mic.error ? <T style={{ color: colors.muted, fontSize: 12 }}>{VOICE_ERROR_TEXT[mic.error]}</T> : null}
       {(listening || mic.counting) && (
         <T style={{ color: '#16794A', fontSize: 12 }}>
-          {mic.counting ? `שקט... נכנס בעוד ${Math.max(1, Math.ceil(8 * (1 - mic.progress)))}` : 'מקשיב... אפשר להגיד כמה דברים ברצף'}
+          {mic.counting ? `שקט... נכנס בעוד ${secondsLeft(mic.progress)}` : 'מקשיב... אפשר להגיד כמה דברים ברצף'}
         </T>
       )}
       {question ? (
