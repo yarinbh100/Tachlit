@@ -1,7 +1,8 @@
-export type Wallet = 'personal' | 'juicelab' | 'shopify';
+export type Wallet = 'personal' | 'juicelab' | 'tomer' | 'shopify';
 export const wallets: Record<Wallet, { label: string; color: string }> = {
   personal: { label: 'פרטי', color: '#0e7c66' },
   juicelab: { label: 'Juice Lab', color: '#d4a017' },
+  tomer: { label: 'תומר לנדאו', color: '#2F6FDB' },
   shopify: { label: 'Shopify', color: '#5b6b7a' },
 };
 
@@ -63,7 +64,7 @@ export type GiftEvent = {
   received?: number;
 };
 
-export type Machine = { id: string; name: string; client?: string; cost?: number; installedAt?: string };
+export type Machine = { id: string; name: string; client?: string; cost?: number; installedAt?: string; /** Last service visit (refill / clean). */ lastService?: string; /** Usual days between visits. Default 7. */ everyDays?: number; place?: string };
 
 export type Challenge = { month: string; title: string; category: string; target: number };
 

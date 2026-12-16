@@ -33,8 +33,12 @@ export type Task = {
   routineId?: string;
   /** Captured into the inbox: no day yet, sorted later. */
   inbox?: boolean;
+  /** Business this task belongs to (set by hand or worked out from its project / words). */
+  biz?: BizId;
   createdAt: number;
 };
+
+export type BizId = 'jl' | 'tl';
 
 export type Routine = {
   id: string;
@@ -87,6 +91,11 @@ export type CalEvent = {
   place?: string;
   /** A work shift (shift mode). */
   kind?: 'shift';
+  /** Came from Google Calendar: the event id there and the calendar it lives in. */
+  gid?: string;
+  gcal?: string;
+  /** Section the event belongs to (from the calendar's mapping). */
+  world?: World;
   createdAt: number;
 };
 
@@ -107,6 +116,8 @@ export type Person = {
   lastContact?: string;
   /** Days we were in touch (for the contact strip). */
   contacts?: string[];
+  /** A client of one of the businesses. */
+  biz?: BizId;
   createdAt: number;
 };
 
@@ -117,6 +128,7 @@ export type Project = {
   goal?: string;
   deadline?: string;
   status: 'planning' | 'active' | 'paused' | 'done';
+  biz?: BizId;
   createdAt: number;
 };
 
@@ -136,6 +148,39 @@ export type Settings = {
   calView?: 'sections' | 'agenda' | 'day' | '3day' | 'week' | 'month';
   /** Role for tips: manager, founder, student. */
   roles?: string[];
+  /** The period the whole app is set to (exams, shifts, time off). Unset = a normal week. */
+  season?: Season;
+  /** Past periods, for the end-of-period comparison. */
+  seasons?: Season[];
+  /** Business board settings. */
+  biz?: BizSettings;
+  /** Google Calendar sync: which calendars, mapped to which section. Tokens are kept apart, never in state. */
+  gcal?: { calendars: { id: string; name: string; world: World; on: boolean; color?: string }[]; writeTo?: string; lastSync?: number; pushed?: Record<string, { gid: string; sig: string }> };
+  /** Last day the morning screen was shown. */
+  morningSeen?: string;
+};
+
+export type SeasonKind = 'exams' | 'shifts' | 'off';
+export type Season = {
+  kind: SeasonKind;
+  from: string;
+  /** Last day (inclusive). Exams: the last exam; unset = until switched off. */
+  until?: string;
+  /** Habits that stay on during the period (others are paused, streak kept). */
+  keep?: string[];
+  /** Weekly cap during the period (time off: budget for the whole period). */
+  cap?: number;
+  /** Filled when the period ends. */
+  ended?: string;
+};
+
+export type BizSettings = {
+  /** Hide business tasks after this hour and on Saturday (unless urgent). Default 20. Unset hour = off. */
+  quietFrom?: number | null;
+  /** Weekly hours target per business. */
+  hours?: Partial<Record<BizId, number>>;
+  /** Registered for VAT (put 18% of income aside). */
+  vat?: Partial<Record<BizId, boolean>>;
 };
 
 export type State = {

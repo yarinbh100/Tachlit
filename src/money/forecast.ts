@@ -66,7 +66,7 @@ export function forecast(m: MoneyState, today: string, days = 30) {
  * This week's cap (Sunday to Saturday). With a salary: (salary − fixed − saving) spread over the month.
  * Without one: what is free until the next card charge, spread over the days left.
  */
-export function weekly(m: MoneyState, today: string) {
+export function weekly(m: MoneyState, today: string, season?: { kind: string; from: string; until?: string; cap?: number }) {
   const week = weekOf(today);
   const spent = sum(m.txs.filter((t) => isVariable(t) && t.date >= week[0] && t.date <= today));
   const d = fromKey(today);
@@ -74,7 +74,14 @@ export function weekly(m: MoneyState, today: string) {
   const inc = expectedIncome(m, today);
   let cap: number;
   let basis: 'manual' | 'income' | 'balance';
-  if (m.weekCap) { cap = m.weekCap; basis = 'manual'; }
+  let basis2: 'season' | undefined;
+  if (season?.cap && season.kind !== 'off') { cap = season.cap; basis = 'manual'; basis2 = 'season'; }
+  else if (season?.cap && season.kind === 'off') {
+    // Time off: one budget for the whole period, spread evenly over its days.
+    const n = season.until ? Math.max(1, Math.round((fromKey(season.until).getTime() - fromKey(season.from).getTime()) / 864e5) + 1) : 7;
+    cap = (season.cap * 7) / n; basis = 'manual'; basis2 = 'season';
+  }
+  else if (m.weekCap) { cap = m.weekCap; basis = 'manual'; }
   else if (inc) {
     const forMonth = inc.amount - fixedMonthly(m.fixed.filter((f) => f.wallet === 'personal'), monthKey(today)) - (m.saveMonthly ?? 0);
     cap = (Math.max(0, forMonth) * 7) / monthDays;
@@ -90,7 +97,7 @@ export function weekly(m: MoneyState, today: string) {
   cap = Math.round(cap / 10) * 10;
   const daysLeft = 7 - d.getDay(); // including today
   const left = cap - spent;
-  return { cap, spent, left, perDay: left > 0 ? left / daysLeft : 0, daysLeft, basis, ready: cap > 0 };
+  return { cap, spent, left, perDay: left > 0 ? left / daysLeft : 0, daysLeft, basis, season: basis2, ready: cap > 0 };
 }
 
 export const reviewQueue = (m: MoneyState) => m.txs.filter((t) => t.review).sort((a, b) => b.createdAt - a.createdAt);

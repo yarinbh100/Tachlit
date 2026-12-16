@@ -25,6 +25,10 @@ import AsyncStorage from './src/platform/secure';
 import { PushScheduler, registerSW } from './src/notify/push';
 import { LockGate } from './src/platform/Lock';
 import { InboxScreen } from './src/screens/Planner';
+import { BizScreen } from './src/biz/BizScreen';
+import { MorningScreen } from './src/morning/MorningScreen';
+import { morningDue } from './src/morning/morning';
+import { GcalSync } from './src/cloud/GcalCards';
 import { APP_URL, ShareInstallCard } from './src/platform/Install';
 import { inArtifact, mirrorStatus } from './src/platform/mirror';
 import { useLinkCapture } from './src/notify/siri';
@@ -38,7 +42,7 @@ if (Platform.OS !== 'web') {
   I18nManager.forceRTL(false);
 }
 
-type Tab = 'today' | 'calendar' | 'study' | 'habits' | 'people' | 'money' | 'health' | 'projects' | 'settings' | 'more' | 'renewals' | 'search' | 'inbox' | 'plan';
+type Tab = 'biz' | 'today' | 'calendar' | 'study' | 'habits' | 'people' | 'money' | 'health' | 'projects' | 'settings' | 'more' | 'renewals' | 'search' | 'inbox' | 'plan';
 const TABS: { key: Tab; label: string }[] = [
   { key: 'today', label: 'היום' },
   { key: 'calendar', label: 'יומן' },
@@ -50,6 +54,7 @@ const TABS: { key: Tab; label: string }[] = [
 ];
 /** Behind "עוד", so the bottom bar stays readable on a phone. */
 const MORE: { key: Tab; label: string; desc: string }[] = [
+  { key: 'biz', label: 'עסקים', desc: 'Juice Lab ותומר לנדאו, בנפרד מהפרטי' },
   { key: 'inbox', label: 'תיבת איסוף', desc: 'זורקים בלי תאריך, ממיינים אחר כך' },
   { key: 'plan' as Tab, label: 'תכנון שבועי', desc: 'רבע שעה בראשון, ויש שבוע' },
   { key: 'people', label: 'אנשים', desc: 'עם מי צריך לדבר, ומה פתוח מולו' },
@@ -76,6 +81,13 @@ function Shell() {
   const finishWelcome = () => { AsyncStorage.setItem(WELCOME_KEY, '1').catch(() => {}); setWelcome('done'); };
   const captured = useLinkCapture();
   const [planSignal, setPlanSignal] = useState(0);
+  const [morning, setMorning] = useState(false);
+  const shown = React.useRef(false);
+  useEffect(() => {
+    if (shown.current || intro || !ready || !state.onboarded) return;
+    shown.current = true;
+    if (morningDue(state, new Date())) setMorning(true);
+  }, [intro, ready, state.onboarded]);
   if (intro) return <Splash onDone={() => setIntro(false)} />;
   if (!ready) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   if (welcome === 'wait' || (welcome === 'show' && !cloud.authReady && !authWaitOver)) return <View style={{ flex: 1, backgroundColor: isNight() ? NIGHT_BG : '#fff' }} />;
@@ -84,13 +96,13 @@ function Shell() {
   if (!state.onboarded && state.tasks.length === 0) return <View style={{ flex: 1 }}><KeepWarning /><Onboarding /></View>;
   const f = state.settings.features;
   const tabs = TABS.filter((t) => (t.key !== 'money' || f.money) && (t.key !== 'projects' || f.projects) && (t.key !== 'people' || f.people) && (t.key !== 'habits' || f.habits) && (t.key !== 'study' || f.study) && (t.key !== 'health' || f.health !== false));
-  const more = MORE.filter((t) => (t.key !== 'projects' || f.projects) && (t.key !== 'people' || f.people) && (t.key !== 'renewals' || f.renewals !== false));
+  const more = MORE.filter((t) => (t.key !== 'biz' || f.biz !== false) && (t.key !== 'projects' || f.projects) && (t.key !== 'people' || f.people) && (t.key !== 'renewals' || f.renewals !== false));
   const inMore = more.some((m) => m.key === tab) || tab === 'more';
   return (
     <View style={{ flex: 1 }}>
       <KeepWarning />
       <View style={{ flex: 1 }}>
-        {tab === 'today' && <TodayScreen planSignal={planSignal} onOpenInbox={() => setTab('inbox')} onOpenHabits={() => setTab('habits')} onSummary={f.summary ? () => setSummary(true) : undefined} />}
+        {tab === 'today' && <TodayScreen onMorning={f.morning !== false ? () => setMorning(true) : undefined} planSignal={planSignal} onOpenInbox={() => setTab('inbox')} onOpenHabits={() => setTab('habits')} onSummary={f.summary ? () => setSummary(true) : undefined} />}
         {tab === 'habits' && <HabitsScreen />}
         {tab === 'people' && <PeopleScreen />}
         {tab === 'projects' && <ProjectsScreen />}
@@ -102,6 +114,7 @@ function Shell() {
         {tab === 'renewals' && <RenewalsScreen />}
         {tab === 'search' && <SearchScreen />}
         {tab === 'inbox' && <InboxScreen />}
+        {tab === 'biz' && <BizScreen />}
         {tab === 'more' && (
           <ScrollView contentContainerStyle={{ padding: 16, gap: 10, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
             <T style={{ fontSize: 26, fontWeight: '800' }}>עוד</T>
@@ -129,6 +142,8 @@ function Shell() {
         <View style={s.toast} pointerEvents="none"><T style={{ color: '#fff', fontWeight: '700' }}>{captured}</T></View>
       )}
       <EveningSummary visible={summary} onClose={() => setSummary(false)} />
+      <MorningScreen visible={morning} onClose={() => setMorning(false)} />
+      <GcalSync />
     </View>
   );
 }

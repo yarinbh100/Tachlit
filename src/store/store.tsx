@@ -7,8 +7,10 @@ import type { CalEvent, DaySummary, Habit, Person, Project, Renewal, Routine, Se
 import type { Priority, World } from '../theme';
 
 const KEY = 'tachlit/state/v1';
+/** Features that are on unless switched off (added after people already had saved settings). */
+export const ON_BY_DEFAULT = ['morning', 'biz', 'gcal'];
 
-export type NewTask = { inbox?: boolean; hard?: boolean; steps?: Task['steps']; title: string; world: World; priority: Priority; date: string; hour?: number; minutes?: number; personName?: string; projectId?: string; loop?: Task['loop']; courseId?: string; auto?: boolean };
+export type NewTask = { biz?: import('./types').BizId; inbox?: boolean; hard?: boolean; steps?: Task['steps']; title: string; world: World; priority: Priority; date: string; hour?: number; minutes?: number; personName?: string; projectId?: string; loop?: Task['loop']; courseId?: string; auto?: boolean };
 
 type Action =
   | { type: 'load'; state: State }
@@ -36,6 +38,7 @@ type Action =
   | { type: 'toggleFeature'; key: string }
   | { type: 'upsertEvent'; e: Omit<CalEvent, 'id' | 'createdAt'> & { id?: string } }
   | { type: 'deleteEvent'; id: string }
+  | { type: 'replaceGcal'; from: string; events: Omit<CalEvent, 'id' | 'createdAt'>[]; patch?: Partial<Settings> }
   | { type: 'upsertProject'; p: Omit<Project, 'id' | 'createdAt'> & { id?: string } }
   | { type: 'deleteProject'; id: string }
   | { type: 'upsertPerson'; p: Partial<Person> & { name: string } }
@@ -82,6 +85,7 @@ function reducer(state: State, a: Action): State {
         hard: a.task.hard,
         steps: a.task.steps,
         inbox: a.task.inbox || undefined,
+        biz: a.task.biz,
         createdAt: Date.now(),
       };
       return { ...state, tasks: [...state.tasks, t], people };
@@ -190,6 +194,14 @@ function reducer(state: State, a: Action): State {
       const sh = a.shift;
       return { ...state, events: [...events, ...a.dates.map((date) => ({ id: uid(), title: `משמרת ${sh.name}`, date, hour: sh.start, minute: 0, minutes: (sh.end - sh.start) * 60, kind: 'shift' as const, createdAt: Date.now() }))] };
     }
+    case 'replaceGcal': {
+      // Keep ids stable per Google event so open sheets and lists don't jump.
+      const old = new Map(state.events.filter((e) => e.gid).map((e) => [e.gid!, e]));
+      const mine = state.events.filter((e) => !e.gid || e.date < a.from);
+      const now = Date.now();
+      const incoming = a.events.map((e) => ({ ...e, id: old.get(e.gid!)?.id ?? uid(), createdAt: old.get(e.gid!)?.createdAt ?? now }));
+      return { ...state, events: [...mine, ...incoming], settings: a.patch ? { ...state.settings, ...a.patch } : state.settings };
+    }
     case 'upsertEvent': {
       const { id, ...rest } = a.e;
       if (id) return { ...state, events: state.events.map((e) => (e.id === id ? { ...e, ...rest } : e)) };
@@ -221,7 +233,7 @@ function reducer(state: State, a: Action): State {
     case 'toggleFeature':
       return {
         ...state,
-        settings: { ...state.settings, features: { ...state.settings.features, [a.key]: !state.settings.features[a.key] } },
+        settings: { ...state.settings, features: { ...state.settings.features, [a.key]: !(ON_BY_DEFAULT.includes(a.key) ? state.settings.features[a.key] !== false : state.settings.features[a.key]) } },
       };
   }
 }

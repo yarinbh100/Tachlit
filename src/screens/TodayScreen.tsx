@@ -21,8 +21,15 @@ import { WeekGoals, WeeklyPlan } from './Planner';
 import { InstallBanner } from '../platform/Install';
 import { useStudy } from '../study/store';
 import { examModeOn } from '../study/logic';
+import { habitPaused, seasonOn, waitsForSeason, SEASONS } from '../season/season';
+import { SeasonSheet, SeasonStrip } from '../season/SeasonSheet';
+import type { SeasonKind } from '../store/types';
+import { bizHidden, bizQuietNow } from '../biz/biz';
+import { Clashes } from '../cloud/GcalCards';
 
-export function TodayScreen({ onOpenHabits, onSummary, onOpenInbox, planSignal }: { onOpenHabits: () => void; onSummary?: () => void; onOpenInbox?: () => void; planSignal?: number }) {
+const isTodayKey = (k: string, today: string) => k === today;
+
+export function TodayScreen({ onOpenHabits, onSummary, onOpenInbox, planSignal, onMorning }: { onOpenHabits: () => void; onSummary?: () => void; onOpenInbox?: () => void; planSignal?: number; onMorning?: () => void }) {
   const { state, today, tomorrow, dispatch } = useStore();
   const [selected, setSelected] = useState(today);
   const [editor, setEditor] = useState<{ open: boolean; task?: Task; world?: World; title?: string; hour?: number }>({ open: false });
@@ -57,8 +64,11 @@ export function TodayScreen({ onOpenHabits, onSummary, onOpenInbox, planSignal }
   const isToday = selected === today;
   const allDay = state.tasks.filter((t) => t.date === selected);
   // Exam-week mode: hide low-priority, not-done tasks outside studies so the day stays about the exams.
-  const examMode = state.settings.features.study && examModeOn(study, today);
-  const hidden = examMode && !showAll ? allDay.filter((t) => !t.done && t.world !== 'study' && t.priority === 0) : [];
+  const season = seasonOn(state.settings, selected);
+  const examMode = (state.settings.features.study && examModeOn(study, today)) || season?.kind === 'exams';
+  const nowD = new Date();
+  const hidden = !showAll ? allDay.filter((t) => !t.done && ((examMode && t.world !== 'study' && t.priority === 0) || waitsForSeason(t, state.settings, selected) || (isTodayKey(selected, today) && bizHidden(t, state, nowD)))) : [];
+  const [seasonOpen, setSeasonOpen] = useState<{ open: boolean; start?: SeasonKind }>({ open: false });
   const day = allDay.filter((t) => !hidden.includes(t));
   const dayEvents = state.events.filter((e) => e.date === selected).sort((a, b) => a.hour * 60 + a.minute - (b.hour * 60 + b.minute));
   const byWorld = (w: World) => day.filter((t) => t.world === w).sort(sortTasks);
@@ -78,7 +88,7 @@ export function TodayScreen({ onOpenHabits, onSummary, onOpenInbox, planSignal }
 
   const holidays = holidaysOn(selected, state.settings.holidays ?? ['jewish']);
   const stuck = isToday ? day.filter((t) => !t.done && t.postponed >= 3).sort((a, b) => b.postponed - a.postponed) : [];
-  const remind = isToday ? state.habits.filter((h) => h.remindAt !== undefined && now.getHours() >= h.remindAt && (h.log[today] ?? 0) < h.target && !(h.perWeek && habitWeek(h, today) >= h.perWeek)) : [];
+  const remind = isToday ? state.habits.filter((h) => !habitPaused(h, state.settings, today) && h.remindAt !== undefined && now.getHours() >= h.remindAt && (h.log[today] ?? 0) < h.target && !(h.perWeek && habitWeek(h, today) >= h.perWeek)) : [];
   const daysTo = (k: string) => Math.round((fromKey(k).getTime() - fromKey(today).getTime()) / 864e5);
   const renewSoon = isToday ? (state.renewals ?? []).filter((r) => daysTo(r.due) <= r.remindDays).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 2) : [];
 
@@ -174,10 +184,17 @@ export function TodayScreen({ onOpenHabits, onSummary, onOpenInbox, planSignal }
           })}
         </View>
 
-        {examMode && (
-          <Pressable onPress={() => setShowAll(!showAll)} style={s.examBar}>
-            <T style={{ fontWeight: '800', color: '#D9485F' }}>מצב שבוע מבחנים</T>
-            <T style={{ fontSize: 12, color: '#55525a' }}>{showAll ? 'הכול מוצג. נגיעה כדי להסתיר שוב' : hidden.length ? `הסתרתי ${hidden.length} דברים שיכולים לחכות. נגיעה כדי לראות` : 'רק מה שדחוף ולימודים'}</T>
+        {isToday && onMorning && now.getHours() < 14 && (
+          <Pressable onPress={onMorning} style={[s.note, { backgroundColor: '#FFF1E0' }]} accessibilityRole="button">
+            <T style={{ fontWeight: '800', color: '#8A4B12', fontSize: 13 }}>הבוקר שלך: משפט אחד ודבר אחד</T>
+          </Pressable>
+        )}
+        {isToday && <SeasonStrip onOpen={(k) => setSeasonOpen({ open: true, start: k })} />}
+        {isToday && <Clashes />}
+        {(examMode || hidden.length > 0 || showAll) && (
+          <Pressable onPress={() => setShowAll(!showAll)} style={[s.examBar, season && { backgroundColor: SEASONS[season.kind].tint }]}>
+            <T style={{ fontWeight: '800', color: season ? SEASONS[season.kind].color : examMode ? '#D9485F' : '#16794A' }}>{season ? 'מחכה לסוף התקופה' : examMode ? 'מצב שבוע מבחנים' : bizQuietNow(state, nowD) ? 'העסקים במנוחה עד הבוקר' : 'מוסתר'}</T>
+            <T style={{ fontSize: 12, color: '#55525a' }}>{showAll ? 'הכול מוצג. נגיעה כדי להסתיר שוב' : hidden.length === 1 ? 'דבר אחד מחכה בצד. נגיעה כדי לראות' : hidden.length ? `${hidden.length} דברים מחכים בצד. נגיעה כדי לראות` : 'רק מה שדחוף ולימודים'}</T>
           </Pressable>
         )}
         {outdoor && (
@@ -257,7 +274,7 @@ export function TodayScreen({ onOpenHabits, onSummary, onOpenInbox, planSignal }
                   <T style={s.add}>+ הרגל ראשון</T>
                 ) : (
                   <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8, justifyContent: 'space-around' }}>
-                    {state.habits.slice(0, 4).map((h) => (
+                    {state.habits.filter((h) => !habitPaused(h, state.settings, today)).slice(0, 4).map((h) => (
                       <Ring key={h.id} value={h.log[today] ?? 0} target={h.target} color={habitColor} size={42} label={h.name}
                         onPress={() => dispatch({ type: 'bumpHabit', id: h.id, day: today, delta: 1 })} />
                     ))}
@@ -334,6 +351,7 @@ export function TodayScreen({ onOpenHabits, onSummary, onOpenInbox, planSignal }
         {section && byWorld(section).length === 0 && <T style={{ color: colors.muted }}>אין משימות ביום הזה</T>}
         {section && <Btn label="+ משימה" onPress={() => { const w = section; setSection(undefined); setEditor({ open: true, world: w }); }} />}
       </Sheet>
+      <SeasonSheet visible={seasonOpen.open} start={seasonOpen.start} onClose={() => setSeasonOpen({ open: false })} />
     </View>
   );
 }
