@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { HeatStrip } from '../components/HeatStrip';
 import { Ring } from '../components/Ring';
 import { Sheet } from '../components/Sheet';
@@ -32,6 +32,7 @@ const isTodayKey = (k: string, today: string) => k === today;
 
 export function TodayScreen({ onOpenHabits, onSummary, onOpenInbox, planSignal, onMorning }: { onOpenHabits: () => void; onSummary?: () => void; onOpenInbox?: () => void; planSignal?: number; onMorning?: () => void }) {
   const { state, today, tomorrow, dispatch } = useStore();
+  const { height: winH } = useWindowDimensions();
   const [selected, setSelected] = useState(today);
   const [editor, setEditor] = useState<{ open: boolean; task?: Task; world?: World; title?: string; hour?: number }>({ open: false });
   const [quick, setQuick] = useState<{ open: boolean; voice?: boolean; hour?: number }>({ open: false });
@@ -322,8 +323,8 @@ export function TodayScreen({ onOpenHabits, onSummary, onOpenInbox, planSignal, 
           </View>
         ) : null;
       })()}
-      {/* "Next" bar: the next event when it is close, else the next task */}
-      <View style={s.nextBar}>
+      {/* "Next" bar: the next event when it is close, else the next task. Hidden on short screens (a phone on its side), where it would cover the list. */}
+      {winH >= 520 && <View style={s.nextBar}>
         <Pressable style={{ flex: 1 }} onPress={() => next && !(nextEvent && evIn <= 90) && setEditor({ open: true, task: next })}>
           <T style={{ color: '#9b98a2', fontSize: 11 }}>{nextEvent && evIn <= 90 ? `בעוד ${evIn} דק׳` : 'הבא'}</T>
           <T style={{ color: '#fff', fontWeight: '700' }} numberOfLines={1}>{nextEvent && evIn <= 90 ? nextEvent.title : next?.title ?? 'אין משימות פתוחות'}</T>
@@ -331,7 +332,7 @@ export function TodayScreen({ onOpenHabits, onSummary, onOpenInbox, planSignal, 
         <Pressable onPress={() => setQuick({ open: true, voice: true })} style={[s.fab, { backgroundColor: '#2a2a31' }]} accessibilityRole="button" accessibilityLabel="הוספה בקול">
           <MicIcon color="#fff" size={18} />
         </Pressable>
-      </View>
+      </View>}
 
       <WeeklyPlan visible={planWeek} onClose={() => setPlanWeek(false)} />
       <QuickAdd visible={quick.open} voice={quick.voice} defaultHour={quick.hour} onClose={() => setQuick({ open: false })}

@@ -476,7 +476,8 @@ function ShiftsSheet({ visible, onClose }: { visible: boolean; onClose: () => vo
           const on = sel.includes(k);
           return (
             <Pressable key={k} onPress={() => setSel(on ? sel.filter((x) => x !== k) : [...sel, k])} style={[s.shDay, on && { backgroundColor: colors.ink, borderColor: colors.ink }]}>
-              <T style={[{ fontSize: 11, textAlign: 'center' }, on && { color: '#fff' }]}>{hebrewDayLetters[fromKey(k).getDay()]}׳ {formatDM(k)}</T>
+              <T style={[{ fontSize: 10, textAlign: 'center', color: colors.muted }, on && { color: '#cfcfd4' }]}>{hebrewDayLetters[fromKey(k).getDay()]}׳</T>
+              <T numberOfLines={1} style={[{ fontSize: 11, textAlign: 'center', fontWeight: '700' }, on && { color: '#fff' }]}>{formatDM(k)}</T>
               <T style={[{ fontSize: 10, textAlign: 'center', color: sh ? '#2F6FDB' : colors.muted, fontWeight: '700' }, on && { color: '#cfe0ff' }]}>{sh ? sh.title.replace('משמרת ', '') : '—'}</T>
             </Pressable>
           );
