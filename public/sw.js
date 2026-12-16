@@ -1,28 +1,57 @@
-// Tachlit service worker: offline shell, push notifications, and tap-to-open.
-const CACHE = 'tachlit-v2';
+// Tachlit service worker: fast start from cache, offline shell, push notifications, and tap-to-open.
+const CACHE = 'tachlit-v3';
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './manifest.webmanifest', './icons/icon-192.png']).catch(() => {})));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './manifest.webmanifest', './icons/icon-192.png']).catch(() => {})));
 });
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
-// Network first, so updates arrive; the cache covers offline.
+const put = (req, res) => { if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {}); } return res; };
+
+/** After a new page is saved, drop app code files the new page no longer uses. */
+async function prune(html) {
+  const keep = new Set([...html.matchAll(/_expo\/static\/[^"']+/g)].map((m) => m[0]));
+  const c = await caches.open(CACHE);
+  for (const r of await c.keys()) {
+    const p = new URL(r.url).pathname;
+    const i = p.indexOf('_expo/static/');
+    if (i >= 0 && !keep.has(p.slice(i))) await c.delete(r);
+  }
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin || new URL(req.url).pathname.startsWith('/gcal')) return;
-  e.respondWith(
-    fetch(req)
-      .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
-        return res;
-      })
-      .catch(() => caches.match(req).then((r) => r || caches.match('./index.html'))),
-  );
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/gcal')) return;
+
+  // App code files have a fingerprint in their name and never change: straight from the cache.
+  if (url.pathname.includes('/_expo/static/')) {
+    e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => put(req, res))));
+    return;
+  }
+
+  // The page itself: open the saved copy at once, and fetch the new one in the background for next time.
+  // The first time (nothing saved), wait for the network as usual.
+  if (req.mode === 'navigate') {
+    const key = new Request(new URL('./', self.registration.scope).href);
+    const fresh = fetch(req).then(async (res) => {
+      if (res && res.ok && url.pathname.replace(/index\.html$/, '') === new URL(key.url).pathname) {
+        put(key, res.clone());
+        res.clone().text().then(prune).catch(() => {});
+      }
+      return res;
+    });
+    e.waitUntil(fresh.catch(() => {}));
+    e.respondWith(caches.match(key).then((hit) => (url.pathname === new URL(key.url).pathname || url.pathname.endsWith('/index.html')) && hit ? hit : fresh.catch(() => hit || caches.match(key))));
+    return;
+  }
+
+  // Everything else: network first, so updates arrive; the cache covers offline.
+  e.respondWith(fetch(req).then((res) => put(req, res)).catch(() => caches.match(req)));
 });
 
 // Reminder text arrives encrypted ("enc:" + base64(iv|ciphertext)); the key was put in IndexedDB by the app.
