@@ -1,4 +1,5 @@
 import type { HabitPart } from '../store/types';
+import { takeTime } from '../store/spokenTime';
 
 /** What a spoken or typed sentence filled in, e.g. "לנקות את המטבח כל יום שישי בבוקר, תזכיר לי בתשע". */
 export type ParsedHabit = {
@@ -36,9 +37,17 @@ export function parseHabit(input: string): ParsedHabit {
     return true;
   };
 
-  // Reminder: "תזכיר לי בתשע", "תזכורת ב-21", "בשעה 7"
-  take(new RegExp(`(?:תזכיר(?:י)? לי|תזכורת|עם תזכורת)\\s*(?:ב|ל)?-?\\s*(?:שעה\\s*)?(\\d{1,2}|${NUM_RE})(?::00)?${END}`), (m) => { out.remindAt = num(m[1]); })
-    || take(new RegExp(`בשעה\\s*(\\d{1,2}|${NUM_RE})(?::00)?${END}`), (m) => { out.remindAt = num(m[1]); });
+  // Reminder: "תזכיר לי בתשע", "תזכורת ב-21", "תזכיר לי ב-7:30", "בשעה שבע ורבע"
+  const rm = t.match(/(?:תזכיר(?:י)? לי|תזכורת|עם תזכורת)\s*(?:ב|ל)?-?\s*/) ?? t.match(/(?=\sבשעה\s)/);
+  if (rm && rm.index !== undefined) {
+    const rest = t.slice(rm.index + rm[0].length);
+    const tt = takeTime(rm[0].trim() ? ` ב${rest.replace(/^\s*(?:בשעה|שעה)\s*/, '')}` : rest);
+    if (tt.hour !== undefined) {
+      out.remindAt = tt.hour;
+      if (tt.part) out.part = tt.part === 'morning' ? 'morning' : tt.part === 'noon' || tt.part === 'afternoon' ? 'noon' : 'evening';
+      t = t.slice(0, rm.index) + ' ' + tt.text.replace(/^\s*ב(?=\s|$)/, ' ');
+    }
+  }
 
   // Anchor: "אחרי הקפה", "לפני השינה" (up to a comma or the next known phrase)
   take(/\s((?:אחרי|לפני)\s[^,.]+?)(?=,|\.|\s(?:כל|פעם|פעמיים|בכל|ביום|בימי|בבוקר|בצהריים|בערב|תזכיר|תזכורת|בשעה|\d)|\s*$)/, (m) => {

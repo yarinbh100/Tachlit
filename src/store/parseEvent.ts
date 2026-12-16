@@ -1,4 +1,5 @@
 import { addDays, fromKey } from './dates';
+import { PART_HOUR, takeTime } from './spokenTime';
 
 /** What a sentence filled for an event, e.g. "פגישה עם דני מחר בשלוש וחצי בקפה ג'ו לשעה". */
 export type ParsedEvent = { title: string; date?: string; hour?: number; minute?: number; minutes?: number; place?: string };
@@ -6,11 +7,6 @@ export type ParsedEvent = { title: string; date?: string; hour?: number; minute?
 const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 const S = '(?:^|\\s)';
 const E = '(?=$|\\s|[.,!?])';
-const HOURS: Record<string, number> = {
-  'אחת עשרה': 11, 'שתים עשרה': 12, 'שתיים עשרה': 12, אחת: 1, שתיים: 2, שתים: 2, שלוש: 3, ארבע: 4, חמש: 5,
-  שש: 6, שבע: 7, שמונה: 8, תשע: 9, עשר: 10,
-};
-const HOUR_RE = Object.keys(HOURS).sort((a, b) => b.length - a.length).join('|');
 const PLACES = 'קפה|מסעדת|מסעדה|קניון|סניף|משרד|אוניברסיטה|אוניברסיטת|מכללה|מכללת|חדר כושר|חדר|מרפאה|מרפאת|קופת חולים|ספרייה|פארק|בית של|בית ספר|אולם|סטודיו|מספרה|בנק';
 
 export function parseEvent(input: string, today: string): ParsedEvent {
@@ -36,6 +32,13 @@ export function parseEvent(input: string, today: string): ParsedEvent {
     })
     || take(new RegExp(`${S}כל היום${E}`), () => { out.minutes = 480; out.hour ??= 9; out.minute ??= 0; });
 
+  // End time first ("מ-10 עד 18"), then the start time (8:45, בשלוש וחצי, רבע לתשע, בערב)
+  const endM = t.match(new RegExp(`${S}עד\\s*(?:השעה\\s*)?(\\d{1,2})(?::(\\d{2}))?${E}`));
+  if (endM) t = t.replace(endM[0], ' ');
+  const tm = takeTime(t);
+  t = tm.text;
+  if (tm.hour !== undefined) { out.hour = tm.hour; out.minute = tm.minute ?? 0; }
+  else if (tm.part && out.hour === undefined) { out.hour = PART_HOUR[tm.part]; out.minute = 0; }
   // Date
   take(new RegExp(`${S}(?:ל|ב)?מחרתיים${E}`), () => (out.date = addDays(today, 2)))
     || take(new RegExp(`${S}(?:ל|ב)?מחר${E}`), () => (out.date = addDays(today, 1)))
@@ -45,33 +48,13 @@ export function parseEvent(input: string, today: string): ParsedEvent {
       const cur = fromKey(today).getDay();
       out.date = addDays(today, ((DAYS.indexOf(m[1]) - cur + 7) % 7) || 7);
     })
-    || take(new RegExp(`${S}(?:ב-?|ל-?)?(\\d{1,2})[/.](\\d{1,2})${E}`), (m) => {
+    || take(new RegExp(`${S}(?:בתאריך\\s+|ב-?|ל-?)?(\\d{1,2})[/.](0?[1-9]|1[0-2])${E}`), (m) => {
       const d = fromKey(today);
       const month = Number(m[2]);
       const y = d.getFullYear() + (month < d.getMonth() + 1 ? 1 : 0);
       out.date = `${y}-${String(month).padStart(2, '0')}-${String(Number(m[1])).padStart(2, '0')}`;
     });
 
-  // Part of day, used to place a spoken hour (בשלוש בצהריים = 15:00)
-  let pm: boolean | undefined;
-  take(new RegExp(`${S}(בבוקר|בצהריים|אחה"צ|אחר הצהריים|בערב|בלילה)${E}`), (m) => {
-    pm = m[1] !== 'בבוקר';
-    out.hour ??= { בבוקר: 9, בצהריים: 13, 'אחה"צ': 16, 'אחר הצהריים': 16, בערב: 19, בלילה: 21 }[m[1]];
-    out.minute ??= 0;
-  });
-  const setHour = (h: number, min: number, guess: boolean) => {
-    if (guess && h >= 1 && h <= 11) {
-      if (pm === true && h < 12) h += 12;
-      else if (pm === undefined && h <= 6) h += 12; // "בשלוש" with no part of day = 15:00
-    }
-    if (h <= 23) { out.hour = h; out.minute = min; }
-  };
-  // "ב-15:30", "בשעה 9", "בשלוש וחצי", "בשבע ורבע", "עד 17:00" (end)
-  const endM = t.match(new RegExp(`${S}עד\\s*(?:השעה\\s*)?(\\d{1,2})(?::(\\d{2}))?${E}`));
-  if (endM) t = t.replace(endM[0], ' ');
-  take(new RegExp(`${S}(?:ב-?|מ-?|בשעה\\s*|משעה\\s*|ב?שעה\\s*)?(\\d{1,2}):(\\d{2})${E}`), (m) => setHour(Number(m[1]), Number(m[2]), false))
-    || take(new RegExp(`${S}(?:ב-|מ-?|בשעה\\s*|משעה\\s*|ב)(\\d{1,2})(\\s+וחצי|\\s+ורבע)?${E}`), (m) => setHour(Number(m[1]), m[2]?.includes('חצי') ? 30 : m[2] ? 15 : 0, true))
-    || take(new RegExp(`${S}(?:בשעה\\s*|ב|מ)(${HOUR_RE})(\\s+וחצי|\\s+ורבע)?${E}`), (m) => setHour(HOURS[m[1]], m[2]?.includes('חצי') ? 30 : m[2] ? 15 : 0, true));
   if (endM && out.hour !== undefined && out.minutes === undefined) {
     let eh = Number(endM[1]);
     if (eh < out.hour && eh < 12) eh += 12;

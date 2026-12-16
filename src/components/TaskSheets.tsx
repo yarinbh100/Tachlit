@@ -28,6 +28,7 @@ export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProjec
   const [date, setDate] = useState<string | undefined>();
   const [hour, setHour] = useState<number | null | undefined>();
   const [minutes, setMinutes] = useState<number | undefined>();
+  const [minute, setMinute] = useState<number | undefined>();
   const [person, setPerson] = useState('');
   const [projectId, setProjectId] = useState<string>();
   const [loop, setLoop] = useState<Task['loop']>();
@@ -44,12 +45,15 @@ export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProjec
     setDate(task?.date ?? (defaultDate && defaultDate !== today ? defaultDate : undefined));
     setHour(task ? (task.hour ?? null) : defaultHour);
     setMinutes(task?.minutes);
+    setMinute(task?.minute);
     setPerson(task?.personId ? state.people.find((p) => p.id === task.personId)?.name ?? '' : defaultPerson ?? '');
     setProjectId(task?.projectId ?? defaultProject);
     setLoop(task?.loop);
     setHard(!!task?.hard);
     setPanel(null);
     setFilled([]);
+    // Text carried over from quick add ("עוד פרטים"): split it into the chips so the name stays clean.
+    if (!task && defaultTitle && parseQuick(defaultTitle, today).title !== defaultTitle.trim()) heard(defaultTitle);
   }, [visible]);
 
   // What the text itself says (new tasks only; an edit keeps the title as typed).
@@ -60,6 +64,7 @@ export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProjec
     priority: priority ?? parsed?.priority ?? 0,
     date: date ?? parsed?.date ?? today,
     hour: hour === null ? undefined : hour ?? parsed?.hour,
+    minute: hour === null ? undefined : hour !== undefined ? minute ?? 0 : parsed?.minute,
     minutes: minutes ?? parsed?.minutes ?? 30,
     person: person || parsed?.personName || '',
   };
@@ -67,7 +72,7 @@ export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProjec
 
   const save = () => {
     if (!eff.title) return;
-    const patch = { title: eff.title, world: eff.world, priority: eff.priority as Priority, date: eff.date, hour: eff.hour, minutes: eff.minutes, projectId, hard, loop: eff.person.trim() ? loop : undefined };
+    const patch = { title: eff.title, world: eff.world, priority: eff.priority as Priority, date: eff.date, hour: eff.hour, minute: eff.hour !== undefined && eff.minute ? eff.minute : undefined, minutes: eff.minutes, projectId, hard, loop: eff.person.trim() ? loop : undefined };
     if (task) dispatch({ type: 'updateTask', id: task.id, patch: { ...patch, inbox: task.inbox && date ? undefined : task.inbox }, personName: eff.person });
     else {
       dispatch({ type: 'addTask', task: { ...patch, personName: eff.person } });
@@ -89,7 +94,7 @@ export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProjec
     setTitle(p.title || text);
     if (p.world) { setWorld(p.world); f.push('world'); }
     if (p.date) { setDate(p.date); f.push('date'); }
-    if (p.hour !== undefined) { setHour(p.hour); f.push('hour'); }
+    if (p.hour !== undefined) { setHour(p.hour); setMinute(p.minute ?? 0); f.push('hour'); }
     if (p.priority) { setPriority(p.priority); f.push('priority'); }
     if (p.minutes || p.personName) { if (p.minutes) setMinutes(p.minutes); if (p.personName) setPerson(p.personName); f.push('more'); }
     setFilled(f);
@@ -108,7 +113,7 @@ export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProjec
       <Row style={s.wrap}>
         <Pill p="world" label={`${worlds[eff.world].label}`} color={worlds[eff.world].color} />
         <Pill p="date" label={dayLabel(eff.date)} on />
-        <Pill p="hour" label={eff.hour !== undefined ? `${String(eff.hour).padStart(2, '0')}:00` : 'שעה'} on={eff.hour !== undefined} />
+        <Pill p="hour" label={eff.hour !== undefined ? `${String(eff.hour).padStart(2, '0')}:${String(eff.minute ?? 0).padStart(2, '0')}` : 'שעה'} on={eff.hour !== undefined} />
         <Pill p="priority" label={eff.priority ? priorities[eff.priority].label : 'עדיפות'} on={!!eff.priority} />
         <Pill p="more" label="עוד" />
       </Row>
@@ -128,8 +133,8 @@ export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProjec
       )}
       {panel === 'hour' && (
         <Row style={s.wrap}>
-          <Chip label="בלי" active={eff.hour === undefined} onPress={() => { setHour(null); setPanel(null); }} />
-          {HOURS.map((h) => <Chip key={h} label={`${String(h).padStart(2, '0')}:00`} active={eff.hour === h} onPress={() => { setHour(h); setPanel(null); }} />)}
+          <Chip label="בלי" active={eff.hour === undefined} onPress={() => { setHour(null); setMinute(undefined); setPanel(null); }} />
+          {HOURS.map((h) => <Chip key={h} label={`${String(h).padStart(2, '0')}:00`} active={eff.hour === h} onPress={() => { setHour(h); setMinute(0); setPanel(null); }} />)}
         </Row>
       )}
       {panel === 'priority' && (
