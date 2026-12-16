@@ -1,3 +1,4 @@
+import { freqLabel } from '../store/logic';
 import type { Habit } from '../store/types';
 
 export type PackHabit = Omit<Habit, 'id' | 'log' | 'createdAt'>;
@@ -42,7 +43,7 @@ export const packs: Pack[] = [
 export function packLine(h: PackHabit) {
   return [
     h.anchor ?? '',
-    h.perWeek ? `${h.perWeek} בשבוע` : '',
+    h.days?.length || h.perWeek ? freqLabel(h.perWeek, h.days) : '',
     h.target > 1 ? `${h.target} ${h.unit ?? 'ביום'}` : '',
     h.remindAt !== undefined ? `תזכורת ${String(h.remindAt).padStart(2, '0')}:00` : '',
   ].filter(Boolean).join(' · ');

@@ -6,7 +6,9 @@ import { Sheet } from '../components/Sheet';
 import { Btn, Chip, Row, T } from '../components/ui';
 import { addDays, formatDM, fromKey, weekOf } from '../store/dates';
 import { packLine, packs, type PackHabit } from '../habits/packs';
-import { freqLabel, habitDue, habitOk, habitWeek } from '../store/logic';
+import { daysLabel, habitDue, habitOk, habitScheduled, habitWeek } from '../store/logic';
+import { FreqCard, NameWithMic } from '../habits/HabitBits';
+import { parseHabit } from '../habits/parseHabit';
 import { useStore } from '../store/store';
 import type { Habit, HabitPart } from '../store/types';
 import { habitPaused, seasonOn, SEASONS } from '../season/season';
@@ -32,9 +34,6 @@ export function partOf(h: Habit): HabitPart {
   if (h.remindAt < 17) return 'noon';
   return 'evening';
 }
-
-/** Frequency choices: every day, or a set number of days a week. */
-const FREQS: (number | undefined)[] = [undefined, 1, 2, 3, 4, 5, 6];
 
 const weekday = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 
@@ -105,6 +104,10 @@ export function HabitsScreen() {
   const [remindAt, setRemindAt] = useState<number | undefined>();
   const [part, setPart] = useState<HabitPart | undefined>();
   const [anchor, setAnchor] = useState('');
+  const [days, setDays] = useState<number[] | undefined>();
+  // fields that were filled from speech, shown in green until changed
+  const [filled, setFilled] = useState<string[]>([]);
+  const unfill = (k: string) => setFilled((f) => f.filter((x) => x !== k));
   // 12 weeks, Sunday-first, for the history grid
   const start = addDays(weekOf(today)[0], -77);
   const grid = Array.from({ length: 84 }, (_, i) => addDays(start, i));
@@ -117,6 +120,18 @@ export function HabitsScreen() {
       let wk = weekOf(today)[0];
       if (habitWeek(h, today) < h.perWeek) wk = addDays(wk, -7);
       while (habitWeek(h, wk) >= h.perWeek) { n++; wk = addDays(wk, -7); }
+      return n;
+    }
+    if (h.days?.length) {
+      // scheduled days in a row that were done; other days don't break it
+      let n = 0;
+      for (let i = 0, k = today; i < 400; i++, k = addDays(k, -1)) {
+        if (ok(h, k)) { n++; continue; }
+        if (k === today) continue; // today is still open
+        if (!habitScheduled(h, k)) continue;
+        // a scheduled day that was missed ends the streak (or the habit didn't exist yet)
+        break;
+      }
       return n;
     }
     let n = 0;
@@ -142,9 +157,25 @@ export function HabitsScreen() {
 
   const add = () => {
     if (!name.trim()) return;
-    dispatch({ type: 'addHabits', habits: [{ name, target, unit: target > 1 ? unit.trim() || undefined : undefined, perWeek, remindAt, part, anchor: anchor.trim() || undefined }] });
-    setName(''); setTarget(1); setUnit(''); setPerWeek(undefined); setRemindAt(undefined); setPart(undefined); setAnchor(''); setAdding(false);
+    dispatch({ type: 'addHabits', habits: [{ name, target, unit: target > 1 ? unit.trim() || undefined : undefined, perWeek, days, remindAt, part, anchor: anchor.trim() || undefined }] });
+    setName(''); setTarget(1); setUnit(''); setPerWeek(undefined); setDays(undefined); setRemindAt(undefined); setPart(undefined); setAnchor(''); setFilled([]); setAdding(false);
   };
+  const heard = (text: string) => {
+    const p = parseHabit(text);
+    const f: string[] = [];
+    if (p.name) { setName(p.name); f.push('name'); }
+    if (p.days) { setDays(p.days); setPerWeek(undefined); f.push('freq'); }
+    else if (p.perWeek) { setPerWeek(p.perWeek); setDays(undefined); f.push('freq'); }
+    else if (p.everyDay) { setPerWeek(undefined); setDays(undefined); f.push('freq'); }
+    if (p.target) { setTarget(p.target); setUnit(p.unit ?? ''); f.push('target'); }
+    const pt = p.part ?? (p.remindAt !== undefined ? (p.remindAt < 12 ? 'morning' : p.remindAt < 17 ? 'noon' : 'evening') : undefined);
+    if (pt) { setPart(pt); f.push('part'); }
+    if (p.anchor) { setAnchor(p.anchor); f.push('anchor'); }
+    if (p.remindAt !== undefined) { setRemindAt(p.remindAt); f.push('remind'); }
+    setFilled(f);
+  };
+  const hh = (n: number) => `${String(n).padStart(2, '0')}:00`;
+  const lbl = (k: string, text: string) => <T style={[s.label, filled.includes(k) && { color: '#16794A' }]}>{text}</T>;
   const patch = (p: Partial<Habit>) => {
     if (!menu) return;
     dispatch({ type: 'patchHabit', id: menu.id, patch: p });
@@ -153,7 +184,7 @@ export function HabitsScreen() {
 
   const meta = (h: Habit) => [
     h.anchor ?? '',
-    h.perWeek === 1 ? (habitWeek(h, today) >= 1 ? 'פעם בשבוע · נעשה השבוע' : 'פעם בשבוע') : h.perWeek ? `${habitWeek(h, today)}/${h.perWeek} השבוע` : '',
+    h.days?.length ? daysLabel(h.days) : h.perWeek === 1 ? (habitWeek(h, today) >= 1 ? 'פעם בשבוע · נעשה השבוע' : 'פעם בשבוע') : h.perWeek ? `${habitWeek(h, today)}/${h.perWeek} השבוע` : '',
     h.target > 1 ? `${h.log[today] ?? 0} מתוך ${h.target}${h.unit ? ` ${h.unit}` : ''}` : '',
     h.remindAt !== undefined && !h.anchor ? `תזכורת ${String(h.remindAt).padStart(2, '0')}:00` : '',
   ].filter(Boolean).join(' · ');
@@ -201,20 +232,22 @@ export function HabitsScreen() {
               {g.habits.map((h) => {
                 const isDone = ok(h, today);
                 const st = streak(h);
+                // a fixed-days habit on one of its off days: still there, but quiet
+                const off = !!h.days?.length && !habitScheduled(h, today) && !isDone;
                 return (
                   <View key={h.id}>
-                    <Row style={{ gap: 12, paddingVertical: 7 }}>
+                    <Row style={{ gap: 12, paddingVertical: 7, opacity: off ? 0.5 : 1 }}>
                       <Ring value={h.log[today] ?? 0} target={h.target} color={GREEN} size={44}
                         text={isDone ? '✓' : h.target > 1 && (h.log[today] ?? 0) > 0 ? `${Math.round(((h.log[today] ?? 0) / h.target) * 100)}%` : ''}
                         onPress={() => dispatch({ type: 'bumpHabit', id: h.id, day: today, delta: 1 })} onLongPress={() => setMenu(h)} />
                       <Pressable style={{ flex: 1, gap: 1 }} onPress={() => setOpen(open === h.id ? undefined : h.id)} onLongPress={() => setMenu(h)}>
                         <T style={[{ fontSize: 15, fontWeight: '700' }, isDone && { color: MUTED, textDecorationLine: 'line-through' }]}>{h.name}</T>
-                        {meta(h) ? <T style={{ fontSize: 12, color: MUTED }}>{meta(h)}</T> : null}
+                        {meta(h) ? <T style={{ fontSize: 12, color: MUTED }}>{off ? `לא היום · ${meta(h)}` : meta(h)}</T> : null}
                       </Pressable>
                       <Row style={{ gap: 3 }}>
                         <Flame color={st ? FLAME : colors.muted} />
                         <T style={{ fontSize: 13, fontWeight: '800', color: st ? FLAME : MUTED }}>{st}</T>
-                        <T style={{ fontSize: 11, color: MUTED }}>{h.perWeek ? (st === 1 ? 'שבוע' : 'שבועות') : st === 1 ? 'יום' : 'ימים'}</T>
+                        <T style={{ fontSize: 11, color: MUTED }}>{h.perWeek ? (st === 1 ? 'שבוע' : 'שבועות') : h.days?.length ? (st === 1 ? 'פעם' : 'פעמים') : st === 1 ? 'יום' : 'ימים'}</T>
                       </Row>
                     </Row>
                     {open === h.id && (
@@ -249,26 +282,26 @@ export function HabitsScreen() {
       </ScrollView>
 
       <Sheet visible={adding} onClose={() => setAdding(false)} title="הרגל חדש">
-        <TextInput value={name} onChangeText={setName} placeholder="למשל: מים, קריאה, הליכה" placeholderTextColor={colors.muted} style={s.input} autoFocus />
-        <T style={s.label}>מתי ביום</T>
+        <NameWithMic value={name} onChangeText={(t) => { setName(t); unfill('name'); }} onHeard={heard} filled={filled.includes('name')} />
+        <FreqCard perWeek={perWeek} days={days} filled={filled.includes('freq')} onChange={(v) => { setPerWeek(v.perWeek); setDays(v.days); unfill('freq'); }} />
+        {lbl('part', 'מתי ביום')}
         <Row style={{ flexWrap: 'wrap', gap: 6 }}>
-          {parts.map((p) => <Chip key={p.key} label={p.label} active={(part ?? 'any') === p.key} onPress={() => setPart(p.key)} />)}
+          {parts.map((p) => <Chip key={p.key} label={p.label} active={(part ?? 'any') === p.key} onPress={() => { setPart(p.key); unfill('part'); }} />)}
         </Row>
-        <TextInput value={anchor} onChangeText={setAnchor} placeholder="אחרי מה? (אחרי הקפה, לפני השינה)" placeholderTextColor={colors.muted} style={s.input} />
-        <T style={s.label}>כמה פעמים ביום</T>
+        <TextInput value={anchor} onChangeText={(t) => { setAnchor(t); unfill('anchor'); }} placeholder="אחרי מה? (אחרי הקפה, לפני השינה)" placeholderTextColor={colors.muted} style={[s.input, filled.includes('anchor') && s.filledInput]} />
+        {lbl('target', 'כמה פעמים ביום')}
         <Row style={{ flexWrap: 'wrap', gap: 6 }}>
-          {[1, 2, 3, 5, 8, 10].map((n) => <Chip key={n} label={n === 1 ? 'פעם אחת' : String(n)} active={target === n} onPress={() => setTarget(n)} />)}
+          {[1, 2, 3, 5, 8, 10].map((n) => <Chip key={n} label={n === 1 ? 'פעם אחת' : String(n)} active={target === n} onPress={() => { setTarget(n); unfill('target'); }} />)}
+          {![1, 2, 3, 5, 8, 10].includes(target) && <Chip label={String(target)} active />}
         </Row>
         {target > 1 && <TextInput value={unit} onChangeText={setUnit} placeholder="יחידה (כוסות, עמודים...)" placeholderTextColor={colors.muted} style={s.input} />}
-        <T style={s.label}>כמה ימים בשבוע</T>
+        {lbl('remind', 'תזכורת')}
         <Row style={{ flexWrap: 'wrap', gap: 6 }}>
-          {FREQS.map((n) => <Chip key={n ?? 0} label={freqLabel(n)} active={perWeek === n} onPress={() => setPerWeek(n)} />)}
+          <Chip label="בלי" active={remindAt === undefined} onPress={() => { setRemindAt(undefined); unfill('remind'); }} />
+          {[7, 9, 13, 18, 21].map((n) => <Chip key={n} label={hh(n)} active={remindAt === n} onPress={() => { setRemindAt(n); unfill('remind'); if (!part) setPart(n < 12 ? 'morning' : n < 17 ? 'noon' : 'evening'); }} />)}
+          {remindAt !== undefined && ![7, 9, 13, 18, 21].includes(remindAt) && <Chip label={hh(remindAt)} active />}
         </Row>
-        <T style={s.label}>תזכורת</T>
-        <Row style={{ flexWrap: 'wrap', gap: 6 }}>
-          <Chip label="בלי" active={remindAt === undefined} onPress={() => setRemindAt(undefined)} />
-          {[7, 9, 13, 18, 21].map((n) => <Chip key={n} label={`${String(n).padStart(2, '0')}:00`} active={remindAt === n} onPress={() => { setRemindAt(n); if (!part) setPart(n < 12 ? 'morning' : n < 17 ? 'noon' : 'evening'); }} />)}
-        </Row>
+        {filled.length > 0 && <T style={{ fontSize: 12, color: MUTED }}>מה שירוק מילאתי לפי מה שאמרת. נגיעה משנה.</T>}
         <Btn label="הוספה" onPress={add} />
       </Sheet>
 
@@ -278,10 +311,7 @@ export function HabitsScreen() {
             <TextInput key={menu.id} defaultValue={menu.name} onEndEditing={(e) => { const v = e.nativeEvent.text.trim(); if (v && v !== menu.name) patch({ name: v }); }}
               onBlur={(e: any) => { const v = (e?.nativeEvent?.text ?? e?.target?.value ?? '').trim(); if (v && v !== menu.name) patch({ name: v }); }}
               placeholder="שם" placeholderTextColor={colors.muted} style={s.input} accessibilityLabel="שם ההרגל" />
-            <T style={s.label}>כמה ימים בשבוע</T>
-            <Row style={{ flexWrap: 'wrap', gap: 6 }}>
-              {FREQS.map((n) => <Chip key={n ?? 0} label={freqLabel(n)} active={menu.perWeek === n} onPress={() => patch({ perWeek: n })} />)}
-            </Row>
+            <FreqCard perWeek={menu.perWeek} days={menu.days} onChange={(v) => patch({ perWeek: v.perWeek, days: v.days })} />
             <T style={s.label}>כמה פעמים ביום</T>
             <Row style={{ flexWrap: 'wrap', gap: 6 }}>
               {[1, 2, 3, 5, 8, 10].map((n) => <Chip key={n} label={n === 1 ? 'פעם אחת' : String(n)} active={menu.target === n} onPress={() => patch({ target: n })} />)}
@@ -314,4 +344,5 @@ const s = StyleSheet.create({
   top: { flexDirection: 'row-reverse', alignItems: 'center', gap: 18, padding: 18, borderRadius: 22 },
   input: { backgroundColor: '#fff', borderRadius: 12, padding: 12, fontSize: 16, textAlign: 'right', writingDirection: 'rtl', borderWidth: 1, borderColor: colors.line },
   label: { fontSize: 12, fontWeight: '700', color: '#55525a' },
+  filledInput: { borderColor: GREEN, backgroundColor: '#F2FAF5' },
 });

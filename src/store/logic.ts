@@ -217,20 +217,42 @@ export function habitOk(h: import('./types').Habit, k: string) {
   return (h.log[k] ?? 0) >= h.target || (h.freezes ?? []).includes(k);
 }
 
-/** Whether a habit is on the list for a given day. Daily habits always; a few-times-a-week habit
- *  only on a day it was done, or (today) while the week's goal is still open. */
+/** Whether a fixed-days habit is scheduled on this day (always true for other habits). */
+export function habitScheduled(h: import('./types').Habit, k: string) {
+  if (!h.days || !h.days.length) return true;
+  return h.days.includes(new Date(k + 'T12:00:00').getDay());
+}
+
+/** Whether a habit is on the list for a given day. Daily habits always; fixed-days habits on their
+ *  days (or a day they were done anyway); a few-times-a-week habit only on a day it was done,
+ *  or (today) while the week's goal is still open. */
 export function habitDue(h: import('./types').Habit, k: string, today: string) {
   if (h.createdAt) {
     const c = new Date(h.createdAt);
     const ck = `${c.getFullYear()}-${String(c.getMonth() + 1).padStart(2, '0')}-${String(c.getDate()).padStart(2, '0')}`;
     if (ck > k) return false;
   }
+  if (h.days?.length) return habitScheduled(h, k) || habitOk(h, k);
   if (!h.perWeek) return true;
   return habitOk(h, k) || (k === today && habitWeek(h, today) < h.perWeek);
 }
 
+const DAY_NAMES = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+const DAY_LETTERS = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
+
+/** Short label for fixed weekdays: "כל יום שישי", "ימי חול", "ב׳, ד׳, ו׳". */
+export function daysLabel(days: number[]) {
+  const d = [...days].sort();
+  if (d.length === 7) return 'כל יום';
+  if (d.length === 1) return `כל יום ${DAY_NAMES[d[0]]}`;
+  if (d.join() === '0,1,2,3,4') return 'ימי חול (א׳–ה׳)';
+  if (d.join() === '5,6') return 'סופי שבוע';
+  return d.map((x) => DAY_LETTERS[x]).join(', ');
+}
+
 /** Short label for how often a habit repeats. */
-export function freqLabel(perWeek?: number) {
+export function freqLabel(perWeek?: number, days?: number[]) {
+  if (days?.length) return daysLabel(days);
   if (!perWeek) return 'כל יום';
   if (perWeek === 1) return 'פעם בשבוע';
   if (perWeek === 2) return 'פעמיים בשבוע';

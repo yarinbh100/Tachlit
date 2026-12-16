@@ -12,7 +12,7 @@ import { DayHeader, rainSoon, useWeather } from '../components/DayHeader';
 import { TaskRow } from '../components/TaskRow';
 import { Btn, Row, T } from '../components/ui';
 import { dayKey, fromKey, hebrewDayLetters, weekOf } from '../store/dates';
-import { habitDue, habitOk, habitWeek, dayLoad, freeWindows, heatByHour, minutesUntilNext, nextTask, sortTasks } from '../store/logic';
+import { habitDue, habitOk, habitScheduled, habitWeek, dayLoad, freeWindows, heatByHour, minutesUntilNext, nextTask, sortTasks } from '../store/logic';
 import { useStore } from '../store/store';
 import type { Task } from '../store/types';
 import { colors, habitColor, shadow, World, worlds } from '../theme';
@@ -88,7 +88,7 @@ export function TodayScreen({ onOpenHabits, onSummary, onOpenInbox, planSignal, 
 
   const holidays = holidaysOn(selected, state.settings.holidays ?? ['jewish']);
   const stuck = isToday ? day.filter((t) => !t.done && t.postponed >= 3).sort((a, b) => b.postponed - a.postponed) : [];
-  const remind = isToday ? state.habits.filter((h) => !habitPaused(h, state.settings, today) && h.remindAt !== undefined && now.getHours() >= h.remindAt && (h.log[today] ?? 0) < h.target && !(h.perWeek && habitWeek(h, today) >= h.perWeek)) : [];
+  const remind = isToday ? state.habits.filter((h) => !habitPaused(h, state.settings, today) && h.remindAt !== undefined && habitScheduled(h, today) && now.getHours() >= h.remindAt && (h.log[today] ?? 0) < h.target && !(h.perWeek && habitWeek(h, today) >= h.perWeek)) : [];
   const habitsDue = state.habits.filter((h) => habitDue(h, today, today) && !habitPaused(h, state.settings, today));
   const daysTo = (k: string) => Math.round((fromKey(k).getTime() - fromKey(today).getTime()) / 864e5);
   const renewSoon = isToday ? (state.renewals ?? []).filter((r) => daysTo(r.due) <= r.remindDays).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 2) : [];
