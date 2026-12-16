@@ -4,6 +4,7 @@ import { Platform, Pressable, View } from 'react-native';
 import { useHealth } from '../health/store';
 import { addDays, dayKey } from '../store/dates';
 import { habitScheduled, habitWeek } from '../store/logic';
+import { habitBody } from './habitText';
 import { useStore } from '../store/store';
 import type { State } from '../store/types';
 import { colors } from '../theme';
@@ -146,6 +147,9 @@ const at = (date: string, h: number, m = 0, minusMin = 0) => {
   const [y, mo, d] = date.split('-').map(Number);
   return new Date(y, mo - 1, d, h, m - minusMin);
 };
+const hm2 = (h: number, m = 0) => `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+const ddmm = (k: string) => k.split('-').reverse().slice(0, 2).join('/');
+
 const hm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
 /** Next 7 days of reminders, built on the device. Health items stay generic: no medicine names leave the phone. */
@@ -161,18 +165,22 @@ export function buildSchedule(s: State, medTimes: string[], now = new Date()): I
     if (t.done || t.hour == null || !days.includes(t.date)) continue;
     if (waitsForSeason(t, s.settings, t.date)) continue;
     let d = at(t.date, t.hour, t.minute ?? 0, 10);
+    let body = `בעוד 10 דקות, ב-${hm2(t.hour, t.minute ?? 0)}`;
     // Business stays quiet after hours; shift mode holds reminders until the shift ends.
     if (bizOf(t, s) && t.priority < 2 && !t.hard && bizQuietNow(s, d)) continue;
     if (seasonOn(s.settings, t.date)?.kind === 'shifts' && inShift(s, t.date, t.hour)) {
       const sh = s.events.find((e) => e.kind === 'shift' && e.date === t.date && t.hour! >= e.hour);
-      if (sh) d = at(t.date, sh.hour + Math.ceil((sh.minute + sh.minutes) / 60), 0);
+      if (sh) {
+        d = at(t.date, sh.hour + Math.ceil((sh.minute + sh.minutes) / 60), 0);
+        body = `היה לשעה ${hm2(t.hour, t.minute ?? 0)}, חיכה לסוף המשמרת`;
+      }
     }
-    push(d, t.title, `מתחיל ב-${t.hour}:${String(t.minute ?? 0).padStart(2, '0')}`, `task-${t.id}`);
+    push(d, t.title, body, `task-${t.id}`);
   }
   for (const e of s.events) {
     if (!days.includes(e.date)) continue;
     const d = at(e.date, e.hour, e.minute, 15);
-    push(d, e.title, `בעוד 15 דק׳${e.place ? ` · ${e.place}` : ''}`, `ev-${e.id}`);
+    push(d, e.title, `מתחיל בעוד 15 דקות${e.place ? ` · ${e.place}` : ''}`, `ev-${e.id}`);
   }
   if (f.habits !== false)
     for (const h of s.habits) {
@@ -182,22 +190,22 @@ export function buildSchedule(s: State, medTimes: string[], now = new Date()): I
         // a few-times-a-week habit stops reminding once the week's goal is met
         if (h.perWeek && habitWeek(h, day) >= h.perWeek) continue;
         if (!habitScheduled(h, day)) continue;
-        push(at(day, h.remindAt), h.name, h.perWeek ? 'עוד לא השבוע' : 'עוד לא היום', `habit-${h.id}-${day}`);
+        push(at(day, h.remindAt), h.name, habitBody(h, day), `habit-${h.id}-${day}`);
       }
     }
   for (const r of s.renewals ?? []) {
     const remind = addDays(r.due, -r.remindDays);
-    if (days.includes(remind)) push(at(remind, 9), `חידוש: ${r.name}`, `פג ב-${r.due.split('-').reverse().slice(0, 2).join('/')}`, `ren-${r.id}`);
-    if (days.includes(r.due)) push(at(r.due, 9), `היום פג: ${r.name}`, 'לא לשכוח לחדש', `ren-${r.id}-due`);
+    if (days.includes(remind)) push(at(remind, 9), `לחדש: ${r.name}`, `התוקף נגמר ב-${ddmm(r.due)}`, `ren-${r.id}`);
+    if (days.includes(r.due)) push(at(r.due, 9), `${r.name}: התוקף נגמר היום`, 'כדאי לחדש עוד היום', `ren-${r.id}-due`);
   }
   if (f.health !== false) for (const day of days)
     for (const tm of medTimes) {
       const [h, m] = tm.split(':').map(Number);
-      if (!isNaN(h)) push(at(day, h, m || 0), 'תרופה', 'הגיע הזמן', `med-${day}-${tm}`);
+      if (!isNaN(h)) push(at(day, h, m || 0), 'תרופה', `הגיע הזמן לתרופה של ${hm2(h, m || 0)}`, `med-${day}-${tm}`);
     }
   for (const day of days) {
     const open = s.tasks.filter((t) => t.date === day && !t.done).length;
-    push(at(day, 8), 'בוקר טוב', open ? `יש ${open} משימות להיום. במה מתחילים?` : 'היום פנוי. מה הכי חשוב?', `morning-${day}`);
+    push(at(day, 8), 'בוקר טוב', open ? `${open === 1 ? 'יש משימה אחת להיום' : `יש ${open} משימות להיום`}. במה מתחילים?` : 'היום פנוי. מה הכי חשוב?', `morning-${day}`);
     if (f.summary !== false) push(at(day, 21), 'סיכום ערב', 'מה הלך היום, ומה עובר למחר?', `eve-${day}`);
   }
   return out.sort((a, b) => a.at.localeCompare(b.at)).slice(0, 300);
