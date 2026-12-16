@@ -9,6 +9,7 @@ import type { State } from '../store/types';
 import type { NewTask } from '../store/store';
 import { useStore } from '../store/store';
 import { colors, priorities, World, worlds } from '../theme';
+import { markListening } from './AddMark';
 import { Sheet } from './Sheet';
 import { Btn, Row, T } from './ui';
 
@@ -52,6 +53,7 @@ export function QuickAdd({ visible, onClose, onMore, defaultHour, voice }: {
   const { state, today, dispatch } = useStore();
   const [text, setText] = useState('');
   const [listening, setListening] = useState(false);
+  useEffect(() => { markListening(listening); return () => markListening(false); }, [listening]);
   const [toInbox, setToInbox] = useState(false);
   const [over, setOver] = useState<Record<number, World>>({});
   const rec = useRef<any>(null);
@@ -117,7 +119,7 @@ export function QuickAdd({ visible, onClose, onMore, defaultHour, voice }: {
   };
 
   return (
-    <Sheet visible={visible} onClose={onClose} title="מה על הראש?">
+    <Sheet visible={visible} onClose={onClose} title="מה על הראש?" mark>
       <Row style={{ gap: 8 }}>
         <TextInput
           autoFocus={!voice}

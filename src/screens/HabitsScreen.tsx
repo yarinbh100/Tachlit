@@ -283,7 +283,7 @@ export function HabitsScreen() {
         <View style={{ height: 40 }} />
       </ScrollView>
 
-      <Sheet visible={adding} onClose={() => setAdding(false)} title="הרגל חדש">
+      <Sheet visible={adding} onClose={() => setAdding(false)} title="הרגל חדש" mark>
         <NameWithMic value={name} onChangeText={(t) => { setName(t); unfill('name'); }} onHeard={heard} filled={filled.includes('name')} />
         <FreqCard perWeek={perWeek} days={days} filled={filled.includes('freq')} onChange={(v) => { setPerWeek(v.perWeek); setDays(v.days); unfill('freq'); }} />
         {lbl('part', 'מתי ביום')}

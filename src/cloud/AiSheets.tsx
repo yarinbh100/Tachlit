@@ -68,7 +68,7 @@ export function BrainDump({ visible, onClose }: { visible: boolean; onClose: () 
   const { busy, err, run } = useRun();
   const close = () => { setTasks(undefined); setText(''); onClose(); };
   return (
-    <Sheet visible={visible} onClose={close} title="שפיכת מוח">
+    <Sheet visible={visible} onClose={close} title="שפיכת מוח" mark>
       {!tasks && (
         <>
           <T style={{ fontSize: 12, color: colors.muted }}>לכתוב הכול, בלי סדר. אני אפרק את זה למשימות ואשים כל אחת במקום שלה. אפשר גם להכתיב.</T>

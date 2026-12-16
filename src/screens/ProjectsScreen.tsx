@@ -101,7 +101,7 @@ function ProjectEditor({ p, onClose }: { p: Partial<Project> | null; onClose: ()
   React.useEffect(() => { if (p) setV(p); }, [p]);
   if (!p) return null;
   return (
-    <Sheet visible onClose={onClose} title={p.id ? 'עריכת פרויקט' : 'פרויקט חדש'}>
+    <Sheet visible onClose={onClose} title={p.id ? 'עריכת פרויקט' : 'פרויקט חדש'} mark={!p.id}>
       <TextInput value={v.name ?? ''} onChangeText={(name) => setV({ ...v, name })} placeholder="שם (Juice Lab, מבצע חנוכה...)" placeholderTextColor={colors.muted} style={s.input} autoFocus={!p.id} />
       <TextInput value={v.goal ?? ''} onChangeText={(goal) => setV({ ...v, goal })} placeholder="יעד (5 משרדים פעילים)" placeholderTextColor={colors.muted} style={s.input} />
       <TextInput value={v.deadline ?? ''} onChangeText={(deadline) => setV({ ...v, deadline: deadline || undefined })} placeholder="תאריך יעד YYYY-MM-DD (לא חובה)" placeholderTextColor={colors.muted} style={s.input} />

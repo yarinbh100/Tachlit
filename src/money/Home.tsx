@@ -141,7 +141,7 @@ export function QuickEntry({ visible, onClose }: { visible: boolean; onClose: ()
     setText(''); setMachine(undefined); setInst(1); onClose();
   };
   return (
-    <Sheet visible={visible} onClose={onClose} title="רישום מהיר">
+    <Sheet visible={visible} onClose={onClose} title="רישום מהיר" mark>
       <Field value={text} onChangeText={setText} placeholder='"45 דלק" או "קיבלתי 3000 משכורת"' autoFocus onSubmitEditing={save} />
       <T style={st.muted}>כותבים כמו בהודעה, והסכום והקטגוריה נקלטים לבד.</T>
       <T style={st.label}>תשלומים</T>

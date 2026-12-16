@@ -107,7 +107,7 @@ export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProjec
   );
 
   return (
-    <Sheet visible={visible} onClose={onClose} title={task ? 'עריכת משימה' : 'משימה חדשה'}>
+    <Sheet visible={visible} onClose={onClose} title={task ? 'עריכת משימה' : 'משימה חדשה'} mark={!task}>
       <NameWithMic value={title} onChangeText={setTitle} onHeard={heard} filled={filled.length > 0} placeholder="מה צריך לעשות?" label="שם המשימה" autoFocus={!task}
         hint="אפשר להגיד מה, מתי, באיזו שעה ועם מי" example="להתקשר לספק מחר בעשר, דחוף" />
       <Row style={s.wrap}>
