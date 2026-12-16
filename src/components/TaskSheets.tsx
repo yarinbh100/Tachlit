@@ -7,6 +7,7 @@ import { useStore } from '../store/store';
 import type { Task } from '../store/types';
 import { colors, priorities, Priority, World, worlds } from '../theme';
 import { Sheet } from './Sheet';
+import { NameWithMic } from '../habits/HabitBits';
 import { Btn, Chip, Row, T } from './ui';
 
 const MINUTES = [15, 30, 60, 90, 120];
@@ -32,6 +33,8 @@ export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProjec
   const [loop, setLoop] = useState<Task['loop']>();
   const [hard, setHard] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
+  // chips filled from speech, green until touched
+  const [filled, setFilled] = useState<string[]>([]);
 
   useEffect(() => {
     if (!visible) return;
@@ -46,6 +49,7 @@ export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProjec
     setLoop(task?.loop);
     setHard(!!task?.hard);
     setPanel(null);
+    setFilled([]);
   }, [visible]);
 
   // What the text itself says (new tasks only; an edit keeps the title as typed).
@@ -77,17 +81,30 @@ export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProjec
   const lighter = busy ? [...loads].filter((d) => d.key !== eff.date).sort((a, b) => a.min - b.min)[0] : undefined;
   const enabledWorlds = (Object.keys(worlds) as World[]).filter((w) => (w !== 'study' || state.settings.features.study) && (w !== 'dev' || state.settings.features.dev));
   const dayLabel = (k: string) => (k === today ? 'היום' : k === addDays(today, 1) ? 'מחר' : `${hebrewDayLetters[fromKey(k).getDay()]}׳ ${formatDM(k)}`);
-  const toggle = (p: Panel) => setPanel(panel === p ? null : p);
+  const toggle = (p: Panel) => { setPanel(panel === p ? null : p); if (p) setFilled((f) => f.filter((x) => x !== p)); };
+  // Spoken sentence: split it into the chips right away, so the title stays clean.
+  const heard = (text: string) => {
+    const p = parseQuick(text, today, state.people.map((x) => x.name), state.learned);
+    const f: string[] = [];
+    setTitle(p.title || text);
+    if (p.world) { setWorld(p.world); f.push('world'); }
+    if (p.date) { setDate(p.date); f.push('date'); }
+    if (p.hour !== undefined) { setHour(p.hour); f.push('hour'); }
+    if (p.priority) { setPriority(p.priority); f.push('priority'); }
+    if (p.minutes || p.personName) { if (p.minutes) setMinutes(p.minutes); if (p.personName) setPerson(p.personName); f.push('more'); }
+    setFilled(f);
+  };
 
   const Pill = ({ p, label, color, on }: { p: Panel; label: string; color?: string; on?: boolean }) => (
-    <Pressable onPress={() => toggle(p)} style={[s.pill, color ? { backgroundColor: color, borderColor: color } : null, panel === p && { borderColor: colors.ink, borderWidth: 2 }]} accessibilityRole="button" accessibilityState={{ expanded: panel === p }}>
+    <Pressable onPress={() => toggle(p)} style={[s.pill, color ? { backgroundColor: color, borderColor: color } : null, filled.includes(p as string) && { borderColor: '#1E8A4C', borderWidth: 2, backgroundColor: color ?? '#F2FAF5' }, panel === p && { borderColor: colors.ink, borderWidth: 2 }]} accessibilityRole="button" accessibilityState={{ expanded: panel === p }}>
       <T style={{ fontSize: 13, fontWeight: '700', color: color ? '#fff' : on ? colors.ink : colors.muted }}>{label}</T>
     </Pressable>
   );
 
   return (
     <Sheet visible={visible} onClose={onClose} title={task ? 'עריכת משימה' : 'משימה חדשה'}>
-      <TextInput autoFocus={!task} value={title} onChangeText={setTitle} placeholder="מה צריך לעשות?" placeholderTextColor={colors.muted} onSubmitEditing={save} style={s.input} accessibilityLabel="שם המשימה" />
+      <NameWithMic value={title} onChangeText={setTitle} onHeard={heard} filled={filled.length > 0} placeholder="מה צריך לעשות?" label="שם המשימה" autoFocus={!task}
+        hint="אפשר להגיד מה, מתי, באיזו שעה ועם מי" example="להתקשר לספק מחר בעשר, דחוף" />
       <Row style={s.wrap}>
         <Pill p="world" label={`${worlds[eff.world].label}`} color={worlds[eff.world].color} />
         <Pill p="date" label={dayLabel(eff.date)} on />
@@ -162,7 +179,8 @@ export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProjec
           })}
         </View>
       )}
-      {autoWorld && eff.title ? <T style={{ fontSize: 11, color: colors.muted }}>שייכתי לבד{parsed?.why ? ` (${parsed.why})` : ''}. אפשר ללחוץ ולשנות.</T> : null}
+      {filled.length > 0 && <T style={{ fontSize: 11, color: colors.muted }}>מה שמסומן בירוק מילאתי לפי מה שאמרת. נגיעה משנה.</T>}
+      {autoWorld && eff.title && !filled.length ? <T style={{ fontSize: 11, color: colors.muted }}>שייכתי לבד{parsed?.why ? ` (${parsed.why})` : ''}. אפשר ללחוץ ולשנות.</T> : null}
       <Btn label={task ? 'שמור' : 'הוסף'} onPress={save} style={{ marginTop: 6 }} />
     </Sheet>
   );
