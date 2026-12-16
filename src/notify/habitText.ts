@@ -1,6 +1,8 @@
 import { habitWeek } from '../store/logic';
 import type { Habit } from '../store/types';
 
+const daysWord = (n: number) => (n === 1 ? 'יום אחד' : n === 2 ? 'יומיים' : `${n} ימים`);
+
 /** What a habit reminder says: where you stand today, or this week for a few-times-a-week habit. */
 export function habitBody(h: Habit, day: string) {
   const lead = h.anchor ? `${h.anchor} · ` : '';
@@ -10,9 +12,9 @@ export function habitBody(h: Habit, day: string) {
     const need = h.perWeek - done;
     const where = done === 0 ? `עוד לא סימנת השבוע (0 מתוך ${h.perWeek})` : `השבוע: ${done} מתוך ${h.perWeek}`;
     const tail =
-      left === 1 ? 'השבוע נגמר היום'
-      : need >= left ? 'כדי להגיע ליעד צריך גם היום'
-      : `נשארו עוד ${left} ימים בשבוע, כולל היום`;
+      need === left ? (left === 1 ? 'השבוע נגמר היום, וחסרה עוד פעם אחת ליעד' : 'כדי להגיע ליעד צריך גם היום')
+      : left === 1 ? 'השבוע נגמר היום'
+      : `נשארו ${daysWord(left)} עד סוף השבוע, כולל היום`;
     return `${lead}${where}. ${tail}`;
   }
   const got = h.log[day] ?? 0;
