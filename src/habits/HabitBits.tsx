@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { MicIcon } from '../components/QuickAdd';
+import { useVoice } from '../components/voice';
+import { VoiceMic } from '../components/VoiceMic';
 import { T } from '../components/ui';
 import { freqLabel } from '../store/logic';
 import { colors } from '../theme';
@@ -85,32 +87,17 @@ export function NameWithMic({ value, onChangeText, onHeard, filled, placeholder 
   value: string; onChangeText: (t: string) => void; onHeard: (t: string) => void; filled?: boolean;
   placeholder?: string; hint?: string; example?: string; label?: string; autoFocus?: boolean;
 }) {
-  const Speech = speech();
-  const [listening, setListening] = useState(false);
   const [heard, setHeard] = useState('');
-  const rec = useRef<any>(null);
-  const last = useRef('');
-  useEffect(() => () => rec.current?.abort?.(), []);
-  const listen = () => {
-    if (!Speech) return;
-    if (listening) { rec.current?.stop(); return; }
-    const r = new Speech();
-    r.lang = 'he-IL';
-    r.interimResults = true;
-    r.continuous = false;
-    last.current = '';
-    setHeard('');
-    r.onresult = (e: any) => {
-      const t = Array.from(e.results).map((x: any) => x[0].transcript).join(' ');
-      last.current = t;
-      setHeard(t);
-    };
-    r.onend = () => { setListening(false); if (last.current.trim()) onHeard(last.current.trim()); };
-    r.onerror = () => setListening(false);
-    rec.current = r;
-    setListening(true);
-    r.start();
-  };
+  // The mic starts by itself when the form opens; when you stop talking, the fields fill from what you said.
+  const mic = useVoice({ open: true, auto: autoFocus, continuous: false, silence: false, onText: setHeard });
+  const Speech = mic.supported;
+  const listening = mic.listening;
+  const was = useRef(false);
+  useEffect(() => {
+    if (was.current && !listening && heard.trim()) onHeard(heard.trim());
+    if (listening && !was.current) setHeard('');
+    was.current = listening;
+  }, [listening]);
   return (
     <View style={{ gap: 10 }}>
       {listening && (
@@ -127,10 +114,9 @@ export function NameWithMic({ value, onChangeText, onHeard, filled, placeholder 
           accessibilityLabel={label} autoFocus={autoFocus && !Speech}
           style={[s.input, Speech && { paddingLeft: 58 }, filled && s.filledInput]} />
         {Speech && (
-          <Pressable onPress={listen} accessibilityRole="button" accessibilityLabel={listening ? 'לעצור' : 'להגיד בקול'}
-            style={[s.mic, listening && { backgroundColor: GREEN }]}>
-            <MicIcon size={20} color={listening ? '#fff' : GREEN_TEXT} />
-          </Pressable>
+          <View style={s.mic}>
+            <VoiceMic listening={listening} progress={0} pulse={mic.pulse} onPress={mic.toggle} size={40} />
+          </View>
         )}
       </View>
     </View>
@@ -148,7 +134,7 @@ const s = StyleSheet.create({
   chip: { minHeight: 40, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: colors.line, backgroundColor: '#fff', justifyContent: 'center' },
   input: { backgroundColor: '#fff', borderRadius: 12, padding: 12, minHeight: 52, fontSize: 16, textAlign: 'right', writingDirection: 'rtl', borderWidth: 1, borderColor: colors.line },
   filledInput: { borderColor: GREEN, backgroundColor: '#F2FAF5' },
-  mic: { position: 'absolute', left: 4, top: 4, width: 44, height: 44, borderRadius: 22, backgroundColor: '#E6F3EA', alignItems: 'center', justifyContent: 'center' },
+  mic: { position: 'absolute', left: 6, top: 0, bottom: 0, justifyContent: 'center' },
   listen: { backgroundColor: '#141418', borderRadius: 18, padding: 14, gap: 8 },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#4FD18B' },
 });

@@ -35,6 +35,12 @@ export function markListening(on: boolean) {
   listening = on;
   subs.forEach(f => f(on));
 }
+// The quiet countdown (0..1): the ring fills green and the window sends when it closes.
+const cdSubs = new Set<(p: number) => void>();
+export function markCountdown(p: number) { cdSubs.forEach(f => f(p)); }
+// Every heard word gives the glow a small swell.
+const pulseSubs = new Set<() => void>();
+export function markPulse() { pulseSubs.forEach(f => f()); }
 
 export function AddMark({ size = 58, live, word = true }: { size?: number; live?: boolean; word?: boolean }) {
   const tl = useRef(new Animated.Value(0)).current;
@@ -43,7 +49,20 @@ export function AddMark({ size = 58, live, word = true }: { size?: number; live?
   const breathe = useRef(new Animated.Value(0)).current;
   const [typing, setTyping] = useState(false);
   const [talking, setTalking] = useState(listening);
-  const awake = !!live || typing || talking;
+  const [cd, setCd] = useState(0);
+  const swell = useRef(new Animated.Value(0)).current;
+  const awake = !!live || typing || talking || cd > 0;
+  useEffect(() => {
+    const onPulse = () => {
+      swell.stopAnimation();
+      Animated.sequence([
+        Animated.timing(swell, { toValue: 1, duration: 140, easing: Easing.out(Easing.quad), useNativeDriver: false }),
+        Animated.timing(swell, { toValue: 0, duration: 520, easing: Easing.inOut(Easing.quad), useNativeDriver: false }),
+      ]).start();
+    };
+    cdSubs.add(setCd); pulseSubs.add(onPulse);
+    return () => { cdSubs.delete(setCd); pulseSubs.delete(onPulse); };
+  }, []);
 
   // Opening timeline.
   useEffect(() => {
@@ -82,7 +101,8 @@ export function AddMark({ size = 58, live, word = true }: { size?: number; live?
   const glowD = size * 0.87;
 
   const glowOpacity = Animated.multiply(glowIn, breathe.interpolate({ inputRange: [0, 1], outputRange: awake ? [0.55, 1] : [0.35, 0.65] }));
-  const glowScale = breathe.interpolate({ inputRange: [0, 1], outputRange: awake ? [1, 1.12] : [1, 1.05] });
+  const glowScale = Animated.add(breathe.interpolate({ inputRange: [0, 1], outputRange: awake ? [1, 1.12] : [1, 1.05] }), swell.interpolate({ inputRange: [0, 1], outputRange: [0, 0.12] }));
+  const showPill = talking || cd > 0;
 
   return (
     <View style={s.wrap} pointerEvents="none" accessibilityLabel="Tachlit">
@@ -96,11 +116,21 @@ export function AddMark({ size = 58, live, word = true }: { size?: number; live?
         <Svg width={size} height={size} viewBox="0 0 80 80">
           <Circle cx={40} cy={40} r={31} fill="none" stroke={grey2ink(fill)} strokeWidth={ringW} strokeLinecap="round"
             strokeDasharray={`${RING} ${RING}`} strokeDashoffset={RING * (1 - ring)} transform="rotate(-40 40 40)" />
+          {cd > 0 && (
+            <Circle cx={40} cy={40} r={31} fill="none" stroke={BRAND_GREEN} strokeWidth={7.5} strokeLinecap="round"
+              strokeDasharray={`${RING} ${RING}`} strokeDashoffset={RING * (1 - cd)} transform="rotate(-90 40 40)" />
+          )}
           <Path d={CHECK} fill="none" stroke={BRAND_GREEN} strokeWidth={9} strokeLinecap="round" strokeLinejoin="round"
             strokeDasharray={`${CHECK_LEN} ${CHECK_LEN}`} strokeDashoffset={CHECK_LEN * (1 - check)} />
         </Svg>
       </View>
-      {word && (
+      {word && showPill && (
+        <View style={s.pill} accessibilityLiveRegion="polite">
+          <View style={s.dot} />
+          <Text style={s.pillT}>{cd > 0 ? 'שולח בשקט...' : 'מקשיב'}</Text>
+        </View>
+      )}
+      {word && !showPill && (
         <View style={s.word}>
           {WORD.split('').map((c, i) => {
             const p = seg(t, [WORD_AT + i * WORD_STEP, WORD_AT + i * WORD_STEP + WORD_LEN]);
@@ -121,6 +151,9 @@ const s = StyleSheet.create({
     shadowColor: BRAND_GREEN, shadowOpacity: 0.7, shadowOffset: { width: 0, height: 0 },
   },
   word: { flexDirection: 'row', direction: 'ltr' } as any,
+  pill: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6, backgroundColor: '#E3F6EB', borderRadius: 20, paddingHorizontal: 10, paddingVertical: 3 },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: BRAND_GREEN },
+  pillT: { fontSize: 12.5, color: '#16794A', fontWeight: '600' },
   // Pressed into the white: light letters with a highlight above and a soft shade below.
   letter: {
     fontWeight: '800', color: '#E2E3E1', letterSpacing: 0.3,
