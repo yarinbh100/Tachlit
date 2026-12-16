@@ -102,7 +102,7 @@ function HoldingEditor({ h, onClose }: { h: Partial<Holding> | null; onClose: ()
   React.useEffect(() => { if (h) { setName(h.name ?? ''); setVal(h.value ? String(h.value) : ''); } }, [h]);
   if (!h) return null;
   return (
-    <Sheet visible onClose={onClose} title={h.id ? 'עדכון שווי' : 'אפיק חדש'}>
+    <Sheet visible onClose={onClose} title={h.id ? 'עדכון שווי' : 'אפיק חדש'} mark={!h.id}>
       <Field value={name} onChangeText={setName} placeholder="שם (מדד עולמי, קרן השתלמות...)" />
       <Field value={val} onChangeText={setVal} keyboardType="numeric" placeholder="שווי נוכחי" />
       <Btn label="שמור" onPress={() => {

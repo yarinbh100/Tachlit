@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { addDays, formatDM, fromKey, hebrewDayLetters } from '../store/dates';
 import { parseEvent } from '../store/parseEvent';
 import { route } from '../store/router';
@@ -9,8 +9,8 @@ import { parseQuick as parseMoney } from '../money/logic';
 import { useMoney } from '../money/store';
 import { categories, incomeCategories } from '../money/types';
 import { colors, worlds } from '../theme';
+import { AddMark } from './AddMark';
 import { MicIcon, speech, toTask } from './QuickAdd';
-import { Sheet } from './Sheet';
 import { Btn, Row, T } from './ui';
 
 export type Kind = 'task' | 'event' | 'money';
@@ -119,51 +119,68 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
   const go = k === 'event' ? 'להכניס ליומן' : k === 'money' ? (money?.kind === 'income' ? 'לרשום הכנסה' : 'לרשום הוצאה') : task?.date === today ? 'להכניס להיום' : 'להכניס למשימות';
 
   return (
-    <Sheet visible={visible} onClose={onClose} title="מה להוסיף?">
-      <Row style={{ gap: 8 }}>
-        <TextInput
-          autoFocus
-          value={text}
-          onChangeText={setText}
-          onSubmitEditing={save}
-          blurOnSubmit
-          placeholder="אירוע לג׳וני ב-5 בינואר ב-18:00"
-          placeholderTextColor={colors.muted}
-          style={s.input}
-          accessibilityLabel="מה להוסיף"
-          returnKeyType="done"
-        />
-        {Speech && (
-          <Pressable onPress={listen} style={[s.mic, listening && { backgroundColor: '#E5484D' }]} accessibilityRole="button" accessibilityLabel={listening ? 'לעצור הקלטה' : 'להגיד בקול'}>
-            <MicIcon color="#fff" />
+    <Modal visible={visible} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={s.screen}>
+        <View style={s.inner}>
+          <Pressable onPress={onClose} style={s.close} accessibilityRole="button" accessibilityLabel="סגירה" hitSlop={10}>
+            <T style={{ fontSize: 14, color: colors.ink }}>✕</T>
           </Pressable>
-        )}
-      </Row>
-      {listening && <T style={{ color: '#E5484D', fontSize: 12 }}>מקשיב...</T>}
-      {line ? (
-        <View style={s.preview}>
-          <T style={{ fontWeight: '700', fontSize: 16 }}>{title || '...'}</T>
-          <Row style={{ flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-            <Pressable onPress={() => setKind(KINDS[(KINDS.indexOf(k) + 1) % KINDS.length])} style={[s.chip, { backgroundColor: colors.ink }]} accessibilityRole="button" accessibilityLabel={`${KIND_LABEL[k]}, לשינוי`}>
-              <T style={{ fontSize: 12, fontWeight: '700', color: '#fff' }}>{KIND_LABEL[k]} ⇄</T>
-            </Pressable>
-            {chips.map((c, i) => <View key={c + i} style={[s.chip, i < 2 && { backgroundColor: '#E3F6EB' }]}><T style={{ fontSize: 12, fontWeight: '600', color: i < 2 ? '#0F5A36' : colors.ink }}>{c}</T></View>)}
+          <View style={{ paddingTop: 6, paddingBottom: 18 }}><AddMark live={listening} /></View>
+          <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
+            {line
+              ? <T style={s.big}>{text}</T>
+              : <T style={[s.big, { color: '#B9BCBF', fontSize: 24 }]}>מה להוסיף?</T>}
+            {!line && (
+              <T style={{ color: colors.muted, fontSize: 13, lineHeight: 20, marginTop: 10 }}>
+                כותבים או אומרים כמו לחבר: "אירוע לג׳וני ב-5 בינואר ב-18:00", "דלק 250", "להתקשר לספק מחר ב-9". הוא כבר יודע לאן זה הולך.
+              </T>
+            )}
+          </ScrollView>
+          {line ? (
+            <View style={{ marginBottom: 12 }}>
+              <Row style={{ flexWrap: 'wrap', gap: 6 }}>
+                <Pressable onPress={() => setKind(KINDS[(KINDS.indexOf(k) + 1) % KINDS.length])} style={[s.chip, { backgroundColor: colors.ink }]} accessibilityRole="button" accessibilityLabel={`${KIND_LABEL[k]}, לשינוי`}>
+                  <T style={{ fontSize: 12, fontWeight: '700', color: '#fff' }}>{KIND_LABEL[k]} ⇄</T>
+                </Pressable>
+                {chips.map((c, i) => <View key={c + i} style={[s.chip, i < 2 && { backgroundColor: '#E3F6EB' }]}><T style={{ fontSize: 12, fontWeight: '600', color: i < 2 ? '#0F5A36' : colors.ink }}>{c}</T></View>)}
+              </Row>
+              {title ? <T style={{ fontSize: 12, color: colors.muted, marginTop: 6 }}>יישמר בשם: {title}</T> : null}
+              {k === 'money' && !money && <T style={{ fontSize: 11, color: colors.muted, marginTop: 4 }}>חסר סכום</T>}
+            </View>
+          ) : null}
+          <Row style={{ gap: 8 }}>
+            <TextInput
+              autoFocus
+              value={text}
+              onChangeText={setText}
+              onSubmitEditing={save}
+              blurOnSubmit
+              placeholder="או לכתוב כאן"
+              placeholderTextColor={colors.muted}
+              style={s.input}
+              accessibilityLabel="מה להוסיף"
+              returnKeyType="done"
+            />
+            {Speech && (
+              <Pressable onPress={listen} style={[s.mic, listening && { backgroundColor: '#E5484D' }]} accessibilityRole="button" accessibilityLabel={listening ? 'לעצור הקלטה' : 'להגיד בקול'}>
+                <MicIcon color="#fff" />
+              </Pressable>
+            )}
           </Row>
-          {k === 'money' && !money && <T style={{ fontSize: 11, color: colors.muted, marginTop: 4 }}>חסר סכום</T>}
+          {listening && <T style={{ color: '#E5484D', fontSize: 12, marginTop: 6 }}>מקשיב...</T>}
+          <Btn label={ready ? go : 'להוסיף'} onPress={save} style={{ marginTop: 10, borderRadius: 16, paddingVertical: 15, opacity: ready ? 1 : 0.25 }} />
         </View>
-      ) : (
-        <T style={{ color: colors.muted, fontSize: 12, lineHeight: 18 }}>
-          כותבים או אומרים כמו לחבר: "אירוע לג׳וני ב-5 בינואר ב-18:00", "דלק 250", "להתקשר לספק מחר ב-9". הוא כבר יודע לאן זה הולך.
-        </T>
-      )}
-      <Btn label={ready ? go : 'להוסיף'} onPress={save} />
-    </Sheet>
+      </KeyboardAvoidingView>
+    </Modal>
   );
 }
 
 const s = StyleSheet.create({
-  input: { flex: 1, backgroundColor: '#fff', borderRadius: 14, padding: 14, fontSize: 16, textAlign: 'right', writingDirection: 'rtl', borderWidth: 1, borderColor: colors.line },
+  screen: { flex: 1, backgroundColor: '#fff' },
+  inner: { flex: 1, width: '100%', maxWidth: 520, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 54, paddingBottom: 24 },
+  close: { position: 'absolute', top: 48, left: 16, width: 34, height: 34, borderRadius: 17, backgroundColor: '#F2F2F0', alignItems: 'center', justifyContent: 'center', zIndex: 2 },
+  big: { fontSize: 28, lineHeight: 36, fontWeight: '800', color: colors.ink },
+  input: { flex: 1, backgroundColor: '#F5F5F3', borderRadius: 18, padding: 14, fontSize: 16, textAlign: 'right', writingDirection: 'rtl', outlineStyle: 'none' } as any,
   mic: { width: 50, height: 50, borderRadius: 25, backgroundColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
-  preview: { backgroundColor: '#fff', borderRadius: 14, padding: 12 },
   chip: { backgroundColor: colors.soft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
 });

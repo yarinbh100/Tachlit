@@ -510,7 +510,7 @@ function RoutinesSheet({ visible, onClose }: { visible: boolean; onClose: () => 
     setForm(null);
   };
   return (
-    <Sheet visible={visible} onClose={() => { setForm(null); onClose(); }} title={form ? (form.id ? 'עריכת שגרה' : 'שגרה חדשה') : 'שגרות ותבניות'}>
+    <Sheet visible={visible} onClose={() => { setForm(null); onClose(); }} title={form ? (form.id ? 'עריכת שגרה' : 'שגרה חדשה') : 'שגרות ותבניות'} mark={!!form && !form.id}>
       {!form && (
         <>
           {list.map((r) => (
@@ -594,7 +594,7 @@ function EventEditor({ e, onClose, onSave, onDelete }: { e: Partial<CalEvent> | 
     setFilled(f);
   };
   return (
-    <Sheet visible onClose={onClose} title={e.id ? 'אירוע' : 'אירוע חדש'}>
+    <Sheet visible onClose={onClose} title={e.id ? 'אירוע' : 'אירוע חדש'} mark={!e.id}>
       <NameWithMic value={v.title ?? ''} onChangeText={(title) => set({ title }, 'title')} onHeard={heard} filled={filled.includes('title')}
         placeholder="מה?" label="מה האירוע" autoFocus={!e.id} hint="אפשר להגיד מה, מתי, איפה וכמה זמן" example="פגישה עם דני מחר בשלוש וחצי בקפה ג׳ו לשעה" />
       <TextInput value={v.place ?? ''} onChangeText={(place: string) => set({ place }, 'place')} placeholder="איפה (לא חובה)" placeholderTextColor={colors.muted}

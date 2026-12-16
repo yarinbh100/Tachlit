@@ -106,7 +106,7 @@ function FixedEditor({ f, onClose, onSave, onDelete }: { f: Partial<Fixed> | nul
   if (!f) return null;
   const set = (p: Partial<Fixed>) => setV({ ...v, ...p });
   return (
-    <Sheet visible onClose={onClose} title={f.id ? 'עריכת קבועה' : 'הוצאה קבועה חדשה'}>
+    <Sheet visible onClose={onClose} title={f.id ? 'עריכת קבועה' : 'הוצאה קבועה חדשה'} mark={!f.id}>
       <Field value={v.name ?? ''} onChangeText={(name) => set({ name })} placeholder="שם (שכירות, ביטוח רכב, ספוטיפיי...)" />
       <Field value={amount} onChangeText={setAmount} keyboardType="numeric" placeholder="סכום חודשי" />
       <T style={st.label}>יום חיוב בחודש</T>

@@ -211,7 +211,7 @@ function PersonEditor({ visible, person, onClose }: { visible: boolean; person?:
   const green = (k: string) => filled.includes(k) && s.filledInput;
   const lbl = (k: string, text: string) => <T style={[s.label, filled.includes(k) && { color: '#16794A' }]}>{text}</T>;
   return (
-    <Sheet visible={visible} onClose={onClose} title={person ? 'עריכה' : 'אדם חדש'}>
+    <Sheet visible={visible} onClose={onClose} title={person ? 'עריכה' : 'אדם חדש'} mark={!person}>
       <NameWithMic value={v.name ?? ''} onChangeText={(name) => { setV({ ...v, name }); unfill('name'); }} onHeard={heard} filled={filled.includes('name')}
         placeholder="שם" label="שם" autoFocus={!person} hint="אפשר להגיד שם, מי זה, טלפון וכל כמה זמן לדבר" example="דנה, ספקית תפוזים, לדבר איתה פעם בשבועיים" />
       {lbl('kind', 'תבנית')}
