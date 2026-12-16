@@ -17,6 +17,7 @@ import { addDays, formatDM, fromKey, hebrewDayLetters, weekOf } from '../store/d
 import { holidaysOn } from '../store/holidays';
 import { heatByHour, loadByDay } from '../store/logic';
 import { useStore } from '../store/store';
+import { SwipeNav } from '../components/SwipeNav';
 import type { CalEvent, Task } from '../store/types';
 import { colors, shadow, World, worlds } from '../theme';
 
@@ -70,7 +71,9 @@ export function CalendarScreen() {
               <Pressable onPress={() => setAnchor(today)}><T style={{ fontWeight: '800' }}>{'\u2066'}{formatDM(gridDays[0])}{gridDays.length > 1 ? `–${formatDM(gridDays[gridDays.length - 1])}` : ''}{'\u2069'}{anchor !== today ? ' · להיום' : ''}</T></Pressable>
               <Pressable onPress={() => setAnchor(addDays(anchor, step))} style={s.pill} accessibilityLabel="הבא"><T style={s.pillT}>‹</T></Pressable>
             </Row>
-            <TimeGrid days={gridDays} onAdd={(k, h) => setEdit({ date: k, hour: h, minute: 0, minutes: 60 })} onEdit={setEdit} onOpenDay={setDayView} />
+            <SwipeNav onNext={() => setAnchor(addDays(anchor, step))} onPrev={() => setAnchor(addDays(anchor, -step))}>
+              <TimeGrid days={gridDays} onAdd={(k, h) => setEdit({ date: k, hour: h, minute: 0, minutes: 60 })} onEdit={setEdit} onOpenDay={setDayView} />
+            </SwipeNav>
           </>
         )}
         {view === 'sections' && <SectionsView anchor={anchor} setAnchor={setAnchor} onEditEvent={setEdit} onAddEvent={(k) => setEdit({ date: k, hour: 9, minute: 0, minutes: 60 })} />}
@@ -232,7 +235,8 @@ function SectionsView({ anchor, setAnchor, onEditEvent, onAddEvent }: { anchor: 
   const daysTo = nextExam ? Math.round((fromKey(nextExam.date).getTime() - d.getTime()) / 864e5) : undefined;
 
   return (
-    <View style={{ gap: 10 }}>
+    <>
+    <SwipeNav style={{ gap: 10 }} onNext={() => setAnchor(addDays(anchor, 7))} onPrev={() => setAnchor(addDays(anchor, -7))}>
       <Row style={{ gap: 5 }}>
         {week.map((k, i) => {
           const on = k === anchor;
@@ -298,8 +302,9 @@ function SectionsView({ anchor, setAnchor, onEditEvent, onAddEvent }: { anchor: 
           {daysTo !== undefined && <T style={{ fontSize: 12, color: '#55525a', marginTop: 4 }}>מבחן ב{examName} {daysTo === 0 ? 'היום' : `בעוד ${daysTo} ימים`}</T>}
         </View>
       </Row>
-      <TaskEditor visible={!!task} onClose={() => setTask(null)} task={task?.t} defaultWorld={task?.world} defaultDate={anchor} />
-    </View>
+    </SwipeNav>
+    <TaskEditor visible={!!task} onClose={() => setTask(null)} task={task?.t} defaultWorld={task?.world} defaultDate={anchor} />
+    </>
   );
 }
 
@@ -370,7 +375,7 @@ function MonthGrid({ anchor, setAnchor, onOpenDay }: { anchor: string; setAnchor
   const shiftMonth = (n: number) => { const x = new Date(d.getFullYear(), d.getMonth() + n, 1); setAnchor(`${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-01`); };
   const rel = state.settings.holidays ?? ['jewish'];
   return (
-    <View style={[s.card, { padding: 10 }]}>
+    <SwipeNav style={[s.card, { padding: 10 }]} onNext={() => shiftMonth(1)} onPrev={() => shiftMonth(-1)}>
       <Row style={{ justifyContent: 'space-between', marginBottom: 8 }}>
         <Pressable onPress={() => shiftMonth(-1)} style={s.pill}><T style={s.pillT}>›</T></Pressable>
         <T style={{ fontWeight: '800', fontSize: 16 }}>{d.toLocaleDateString('he-IL', { month: 'long', year: 'numeric' })}</T>
@@ -399,7 +404,7 @@ function MonthGrid({ anchor, setAnchor, onOpenDay }: { anchor: string; setAnchor
         </Row>
       ))}
       <T style={{ fontSize: 11, color: colors.muted, marginTop: 6 }}>● סגול: אירועים · ● צבע: עומס משימות · רקע צהוב: חג</T>
-    </View>
+    </SwipeNav>
   );
 }
 

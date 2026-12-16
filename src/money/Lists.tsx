@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Sheet } from '../components/Sheet';
+import { SwipeNav } from '../components/SwipeNav';
 import { Btn, Chip, Row, T } from '../components/ui';
 import { formatDM } from '../store/dates';
 import { colors } from '../theme';
@@ -37,6 +38,7 @@ export function TxList() {
         <Btn label="+ רישום" style={{ flex: 1 }} onPress={() => setAdd(true)} />
         <Btn dark={false} label="ייבוא מקובץ" style={{ flex: 1 }} onPress={() => setFile(true)} />
       </Row>
+      <SwipeNav style={{ gap: 10, minHeight: 160 }} onNext={() => setMonth(addMonths(month, 1))} onPrev={() => setMonth(addMonths(month, -1))}>
       {list.length === 0 && <T style={st.muted}>אין תנועות בחודש הזה.</T>}
       {list.map((t) => (
         <Card key={t.id} accent={wallets[t.wallet].color}>
@@ -50,6 +52,7 @@ export function TxList() {
           </Row>
         </Card>
       ))}
+      </SwipeNav>
       <QuickEntry visible={add} onClose={() => setAdd(false)} />
       <StatementImport visible={file} onClose={() => setFile(false)} />
     </View>
