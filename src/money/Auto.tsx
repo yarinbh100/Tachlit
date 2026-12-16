@@ -7,7 +7,7 @@ import { captureUrl, ensureCaptureToken } from '../notify/siri';
 import { formatDM } from '../store/dates';
 import { useStore } from '../store/store';
 import { colors } from '../theme';
-import { forecast, reviewQueue, weekly } from './forecast';
+import { forecast, fxPending, reviewQueue, weekly } from './forecast';
 import { seasonOn, SEASONS } from '../season/season';
 import { ils } from './logic';
 import { useMoney } from './store';
@@ -38,8 +38,8 @@ export function ReviewCards() {
               <T style={{ fontWeight: '800' }} numberOfLines={1}>{t.merchant ?? 'בית עסק לא ידוע'}</T>
               <T style={st.muted}>{formatDM(t.date)}{t.card ? ` · ${t.card}` : ''}</T>
             </Row>
-            <T style={[st.big, { fontSize: 22, color: t.kind === 'income' ? GRN : colors.ink }]}>{t.kind === 'income' ? '+' : ''}{t.note ? t.note.split(',')[0] : ils(t.amount)}</T>
-            {t.note && <T style={st.muted}>מטבע חוץ. ב"עוד" אפשר לכתוב כמה זה יצא בשקלים.</T>}
+            <T style={[st.big, { fontSize: 22, color: t.kind === 'income' ? GRN : colors.ink }]}>{t.kind === 'income' ? '+' : ''}{fxPending(t) ? t.note!.split(',')[0] : ils(t.amount)}</T>
+            {fxPending(t) ? <T style={st.muted}>מטבע חוץ. ב"עוד" אפשר לכתוב כמה זה יצא בשקלים.</T> : t.note ? <T style={st.muted}>{t.note}</T> : null}
             <Row style={{ gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
               {chips.map((c, i) => <Chip key={c} label={c} active={i === 0} color={M} onPress={() => md({ type: 'categorize', id: t.id, category: c })} />)}
               <Chip label="עוד" onPress={() => setMore(t)} />
@@ -67,7 +67,7 @@ function MoreCats({ tx, onClose }: { tx?: Tx; onClose: () => void }) {
   };
   return (
     <Sheet visible onClose={onClose} title={tx.merchant ?? 'עסקה'}>
-      {tx.note && (
+      {fxPending(tx) && (
         <>
           <T style={st.label}>כמה זה יצא בשקלים?</T>
           <Field value={amount} onChangeText={setAmount} keyboardType="numeric" />

@@ -2,6 +2,7 @@ import AsyncStorage from '../platform/secure';
 import React, { createContext, useContext, useEffect, useReducer, useRef } from 'react';
 import { uid } from '../store/logic';
 import { defaultMoney } from './logic';
+import { fxPending } from './forecast';
 import { guessCategory, merchantKey, type SmsTx } from './sms';
 import type { Challenge, Fixed, GiftEvent, Holding, Machine, MoneyState, Tx } from './types';
 
@@ -24,7 +25,8 @@ type A =
   | { type: 'delMachine'; id: string }
   | { type: 'setChallenge'; c?: Challenge }
   | { type: 'set'; patch: Partial<Pick<MoneyState, 'balance' | 'billingDay' | 'cushion' | 'cushionMonths' | 'salary' | 'weekCap' | 'saveMonthly'>> }
-  | { type: 'dismiss'; id: string };
+  | { type: 'dismiss'; id: string }
+  | { type: 'importTxs'; add: Omit<Tx, 'id'>[]; fix: { id: string; patch: Partial<Tx> }[]; balance?: number };
 
 function upsert<T extends { id: string }>(list: T[], item: Omit<T, 'id'> & { id?: string }, map?: (old: T | undefined, n: T) => T): T[] {
   if (item.id && list.some((x) => x.id === item.id)) return list.map((x) => (x.id === item.id ? (map ? map(x, { ...x, ...item } as T) : ({ ...x, ...item } as T)) : x));
@@ -65,7 +67,7 @@ function reducer(s: MoneyState, a: A): MoneyState {
       const wallet = a.wallet ?? t0.wallet;
       const learned = key ? { ...s.learned, [key]: { category: a.category, wallet } } : s.learned;
       // One answer covers every waiting charge from the same place.
-      const txs = s.txs.map((t) => (t.id === a.id || (key && t.review && merchantKey(t.merchant) === key && !t.note) ? { ...t, category: a.category, wallet, review: false } : t));
+      const txs = s.txs.map((t) => (t.id === a.id || (key && t.review && merchantKey(t.merchant) === key && !fxPending(t)) ? { ...t, category: a.category, wallet, review: false } : t));
       return { ...s, txs, learned };
     }
     case 'upsertFixed':
@@ -80,6 +82,11 @@ function reducer(s: MoneyState, a: A): MoneyState {
     case 'delMachine': return { ...s, machines: s.machines.filter((x) => x.id !== a.id) };
     case 'setChallenge': return { ...s, challenge: a.c };
     case 'set': return { ...s, ...a.patch };
+    case 'importTxs': {
+      const fix = new Map(a.fix.map((f) => [f.id, f.patch]));
+      const txs = s.txs.map((t) => (fix.has(t.id) ? { ...t, ...fix.get(t.id) } : t));
+      return { ...s, txs: [...txs, ...a.add.map((t) => ({ ...t, id: uid() }))], ...(a.balance !== undefined ? { balance: a.balance } : {}) };
+    }
     case 'dismiss': return { ...s, dismissed: [...s.dismissed, a.id] };
   }
 }

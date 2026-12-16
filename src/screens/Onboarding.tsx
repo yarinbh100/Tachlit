@@ -10,7 +10,7 @@ import { ROLES } from './MoreScreens';
 
 type Preset = 'simple' | 'balanced' | 'all';
 const SOURCES = [
-  { k: 'google', label: 'יומן Google', note: 'בקרוב' },
+  { k: 'google', label: 'יומן Google', note: 'מחברים בהגדרות, אחרי הפתיחה' },
   { k: 'apple', label: 'יומן Apple', note: 'בקרוב' },
   { k: 'whatsapp', label: 'וואטסאפ', note: 'פתיחת צ׳אט מתוך משימה' },
   { k: 'shifts', label: 'משמרות', note: 'העלאת קובץ או תמונה' },

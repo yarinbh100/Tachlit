@@ -10,11 +10,13 @@ import { categories, Fixed, wallets, Wallet } from './types';
 import { Card, Field, Line, M, RED, st } from './ui';
 import { useStore } from '../store/store';
 import { QuickEntry } from './Home';
+import { StatementImport } from './Import';
 
 export function TxList() {
   const { m, md } = useMoney();
   const [month, setMonth] = useState(monthKey(new Date().toISOString().slice(0, 10)));
   const [add, setAdd] = useState(false);
+  const [file, setFile] = useState(false);
   const [w, setW] = useState<Wallet | 'all'>('all');
   const list = m.txs.filter((t) => monthKey(t.date) === month && (w === 'all' || t.wallet === w)).sort((a, b) => (a.date < b.date ? 1 : -1));
   return (
@@ -31,7 +33,10 @@ export function TxList() {
         <Chip label="הכול" active={w === 'all'} onPress={() => setW('all')} />
         {(Object.keys(wallets) as Wallet[]).map((k) => <Chip key={k} label={wallets[k].label} active={w === k} color={wallets[k].color} onPress={() => setW(k)} />)}
       </Row>
-      <Btn label="+ רישום" onPress={() => setAdd(true)} />
+      <Row style={{ gap: 8 }}>
+        <Btn label="+ רישום" style={{ flex: 1 }} onPress={() => setAdd(true)} />
+        <Btn dark={false} label="ייבוא מקובץ" style={{ flex: 1 }} onPress={() => setFile(true)} />
+      </Row>
       {list.length === 0 && <T style={st.muted}>אין תנועות בחודש הזה.</T>}
       {list.map((t) => (
         <Card key={t.id} accent={wallets[t.wallet].color}>
@@ -46,6 +51,7 @@ export function TxList() {
         </Card>
       ))}
       <QuickEntry visible={add} onClose={() => setAdd(false)} />
+      <StatementImport visible={file} onClose={() => setFile(false)} />
     </View>
   );
 }
