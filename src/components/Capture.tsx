@@ -10,8 +10,8 @@ import { useMoney } from '../money/store';
 import { categories, incomeCategories } from '../money/types';
 import { colors, worlds } from '../theme';
 import { AddMark } from './AddMark';
-import { toTask } from './QuickAdd';
-import { useVoice } from './voice';
+import { toTask, toTasks } from './QuickAdd';
+import { secondsLeft, useVoice, VOICE_ERROR_TEXT } from './voice';
 import { VoiceMic } from './VoiceMic';
 import { Btn, Row, T } from './ui';
 
@@ -57,18 +57,20 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
   }, [visible]);
   useEffect(() => setKind(undefined), [text]);
 
-  // The mic starts by itself; after 8 quiet seconds what was said is sent.
+  // The mic starts by itself; after 3 quiet seconds what was said is sent.
   const voice = useVoice({ open: visible, onText: setText, onSilence: () => setAutoSend(true) });
   const listening = voice.listening;
 
   const line = text.trim();
   const k: Kind = kind ?? classify(line, today, state);
-  const task = k === 'task' && line ? toTask(line, today, state) : undefined;
-  const ev = k === 'event' && line ? parseEvent(line, today) : undefined;
+  // A long spoken message can hold a few tasks ("להתקשר לספק מחר ב-9 ואז לקנות חלב").
+  const many = k === 'task' && line ? toTasks(line, today, state) : [];
+  const task = many.length === 1 ? many[0] : undefined;
+  const ev = k === 'event' && line ? parseEvent(line, today, new Date()) : undefined;
   const evWorld = ev?.title ? route(ev.title, state.learned)?.world : undefined;
   const money = k === 'money' && line ? parseMoney(line, [...categories, ...incomeCategories]) : null;
   const title = task?.title || ev?.title || (money ? money.merchant || money.category : '');
-  const ready = !!line && (k === 'money' ? !!money : !!title);
+  const ready = !!line && (k === 'money' ? !!money : many.length > 1 ? many.every((t) => !!t.title) : !!title);
 
   const chips: string[] = [];
   if (task) {
@@ -76,7 +78,10 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
     chips.push(task.inbox ? 'איסוף' : dayLabel(task.date, today));
     if (task.hour !== undefined) chips.push(hm(task.hour, task.minute ?? 0));
     if (task.personName) chips.push(`עם ${task.personName}`);
+    if (task.place) chips.push(task.place);
+    if (task.minutes && task.minutes !== 30) chips.push(task.minutes >= 60 && task.minutes % 30 === 0 ? `${task.minutes / 60} שע׳` : `${task.minutes} דק׳`);
   }
+  if (many.length > 1) chips.push(`${many.length} משימות`);
   if (ev) {
     chips.push(dayLabel(ev.date ?? today, today));
     chips.push(ev.hour !== undefined ? hm(ev.hour, ev.minute ?? 0) : '09:00');
@@ -92,7 +97,10 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
 
   const save = () => {
     if (!ready) return;
-    if (k === 'task' && task) {
+    if (k === 'task' && many.length > 1) {
+      for (const { why, saidDate, ...t } of many) dispatch({ type: 'addTask', task: t });
+      onSaved(`נכנסו ${many.length} משימות`);
+    } else if (k === 'task' && task) {
       const { why, saidDate, ...t } = task;
       dispatch({ type: 'addTask', task: t });
       onSaved(`נכנס ל${t.inbox ? 'איסוף' : 'משימות'}, ${t.inbox ? 'בלי תאריך' : dayLabel(t.date, today)}${t.hour !== undefined ? ` ב-${hm(t.hour, t.minute ?? 0)}` : ''}`);
@@ -110,7 +118,7 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
 
   useEffect(() => { if (autoSend) { setAutoSend(false); save(); } }, [autoSend]);
 
-  const go = k === 'event' ? 'להכניס ליומן' : k === 'money' ? (money?.kind === 'income' ? 'לרשום הכנסה' : 'לרשום הוצאה') : task?.date === today ? 'להכניס להיום' : 'להכניס למשימות';
+  const go = many.length > 1 ? `להכניס ${many.length} משימות` : k === 'event' ? 'להכניס ליומן' : k === 'money' ? (money?.kind === 'income' ? 'לרשום הכנסה' : 'לרשום הוצאה') : task?.date === today ? 'להכניס להיום' : 'להכניס למשימות';
 
   return (
     <Modal visible={visible} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
@@ -138,7 +146,15 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
                 </Pressable>
                 {chips.map((c, i) => <View key={c + i} style={[s.chip, i < 2 && { backgroundColor: '#E3F6EB' }]}><T style={{ fontSize: 12, fontWeight: '600', color: i < 2 ? '#0F5A36' : colors.ink }}>{c}</T></View>)}
               </Row>
-              {title ? <T style={{ fontSize: 12, color: colors.muted, marginTop: 6 }}>יישמר בשם: {title}</T> : null}
+              {many.length > 1 ? (
+                <View style={{ marginTop: 6, gap: 2 }}>
+                  {many.map((t, i) => (
+                    <T key={i} style={{ fontSize: 12, color: colors.muted }}>
+                      {i + 1}. {t.title} · {t.inbox ? 'איסוף' : dayLabel(t.date, today)}{t.hour !== undefined ? ` ${hm(t.hour, t.minute ?? 0)}` : ''}{t.place ? ` · ${t.place}` : ''}
+                    </T>
+                  ))}
+                </View>
+              ) : title ? <T style={{ fontSize: 12, color: colors.muted, marginTop: 6 }}>יישמר בשם: {title}</T> : null}
               {k === 'money' && !money && <T style={{ fontSize: 11, color: colors.muted, marginTop: 4 }}>חסר סכום</T>}
             </View>
           ) : null}
@@ -158,7 +174,7 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
             {voice.supported && <VoiceMic listening={listening} progress={voice.progress} pulse={voice.pulse} onPress={voice.toggle} />}
           </Row>
           <T style={{ color: listening || voice.counting ? '#16794A' : colors.muted, fontSize: 12, marginTop: 6, textAlign: 'center' }}>
-            {voice.counting ? `שקט... נשלח בעוד ${Math.max(1, Math.ceil(8 * (1 - voice.progress)))}` : listening ? 'מקשיב...' : voice.supported ? 'המיקרופון כבוי' : ''}
+            {voice.counting ? `שקט... נשלח בעוד ${secondsLeft(voice.progress)}` : listening ? 'מקשיב...' : voice.error ? VOICE_ERROR_TEXT[voice.error] : voice.supported ? 'המיקרופון כבוי' : ''}
           </T>
           <Btn label={ready ? go : 'להוסיף'} onPress={save} style={{ marginTop: 10, borderRadius: 16, paddingVertical: 15, opacity: ready ? 1 : 0.25 }} />
         </View>

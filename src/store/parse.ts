@@ -1,7 +1,7 @@
-import { addDays, fromKey, HE_MONTHS, monthDayKey } from './dates';
 import type { Priority, World } from '../theme';
 import { route } from './router';
-import { cleanTitle, PART_HOUR, takeTime } from './spokenTime';
+import { cleanTitle } from './spokenTime';
+import { takePlace, takeWhen } from './spokenWhen';
 
 export type Parsed = {
   title: string;
@@ -12,13 +12,14 @@ export type Parsed = {
   world?: World;
   priority?: Priority;
   personName?: string;
+  /** Where, when it is clearly a place ("בסופר", "ברחוב הרצל 5", "בתל אביב"). */
+  place?: string;
   /** Why the router picked this section. */
   why?: string;
   /** "באיסוף" / "לאיסוף" said: goes to the inbox. */
   inbox?: boolean;
 };
 
-const DAYS = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 const WORLD_TAGS: Record<string, World> = { עבודה: 'work', אישי: 'personal', לימודים: 'study', פיתוח: 'dev' };
 const WORLD_WORDS: [RegExp, World][] = [
   [/(משמרת|חנות|סניף|ספק|עובד|לקוח|מלאי|ספירה|הזמנה|juice|ג'וס|מכונה|רלף|מותג)/i, 'work'],
@@ -33,8 +34,9 @@ const E = '(?=$|\\s|[.,!?])';
 /**
  * Free-text quick add, rule-based (no AI): "להתקשר ליוסי מחר ב-10 #עבודה !!" becomes
  * title, tomorrow, 10:00, work, top priority, person Yossi.
+ * With `now`, relative times work ("בעוד שעה") and a time that already passed today moves forward.
  */
-export function parseQuick(input: string, today: string, people: string[] = [], learned?: Record<string, Partial<Record<string, number>>>): Parsed {
+export function parseQuick(input: string, today: string, people: string[] = [], learned?: Record<string, Partial<Record<string, number>>>, now?: Date): Parsed {
   let t = ` ${input.trim()} `;
   const out: Parsed = { title: '' };
   const take = (re: RegExp, fn: (m: RegExpMatchArray) => void) => {
@@ -50,8 +52,8 @@ export function parseQuick(input: string, today: string, people: string[] = [], 
   // Priority
   take(/!!+/, () => (out.priority = 2));
   if (out.priority === undefined) take(/!/, () => (out.priority = 1));
-  take(new RegExp(`${B}(דחוף|דחוף מאוד)${E}`), () => (out.priority = 2));
-  if (out.priority === undefined) take(new RegExp(`${B}חשוב${E}`), () => (out.priority = 1));
+  take(new RegExp(`${B}(דחוף מאוד|דחוף|בדחיפות|קריטי|asap|ASAP|הכי חשוב)${E}`), () => (out.priority = 2));
+  if (out.priority === undefined) take(new RegExp(`${B}(חשוב מאוד|בהקדם האפשרי|בהקדם|חשוב)${E}`), (m) => (out.priority = m[1] === 'חשוב מאוד' ? 2 : 1));
 
   // World tag
   take(/#(\S+)/, (m) => {
@@ -62,46 +64,33 @@ export function parseQuick(input: string, today: string, people: string[] = [], 
   // Person: @name
   take(/@(\S+)/, (m) => (out.personName = m[1]));
 
-  // Duration
-  take(new RegExp(`${B}(\\d{1,3})\\s*(דק(?:ות|׳|')?|ד׳)${E}`), (m) => (out.minutes = Number(m[1])));
-  if (out.minutes === undefined) take(new RegExp(`${B}(?:של\\s+)?(שעתיים|שעה וחצי|חצי שעה|רבע שעה)${E}`), (m) => {
+  // Day and time (also ranges "מ-10 עד 12" and "בעוד שעה"), before durations so "בעוד 20 דקות" stays a time
+  const when = takeWhen(t, today, now);
+  t = when.text;
+  out.date = when.date;
+  if (when.hour !== undefined) { out.hour = when.hour; out.minute = when.minute ?? 0; }
+  if (when.minutes) out.minutes = when.minutes;
+
+  // Duration: "45 דקות", "למשך שעה", "של חצי שעה"
+  if (out.minutes === undefined) take(new RegExp(`${B}(?:(?:ל|ב)משך\\s+|של\\s+)?(\\d{1,3})\\s*(דק(?:ות|׳|')?|ד׳)${E}`), (m) => (out.minutes = Number(m[1])));
+  if (out.minutes === undefined) take(new RegExp(`${B}(?:(?:ל|ב)משך\\s+)?(\\d)\\s*שעות${E}`), (m) => (out.minutes = Number(m[1]) * 60));
+  if (out.minutes === undefined) take(new RegExp(`${B}(?:(?:ל|ב)משך\\s+|של\\s+)?(שעתיים|שעה וחצי|חצי שעה|רבע שעה)${E}`), (m) => {
     out.minutes = { שעתיים: 120, 'שעה וחצי': 90, 'חצי שעה': 30, 'רבע שעה': 15 }[m[1]];
   });
+  if (out.minutes === undefined) take(new RegExp(`${B}(?:ל|ב)משך\\s+שעה${E}`), () => (out.minutes = 60));
 
-  // Date with a month name first, so "ב-5 בינואר" is not read as five o'clock
-  take(new RegExp(`${B}(?:בתאריך\\s+|ב-?|ל-?|ה-?)?(\\d{1,2})\\s*(?:ב|ל|של\\s)?(${HE_MONTHS})${E}`), (m) => (out.date = monthDayKey(Number(m[1]), m[2], today)));
-  // Time (8:45, בשמונה ארבעים וחמש, רבע לתשע, בערב...)
-  const tm = takeTime(t);
-  t = tm.text;
-  if (tm.hour !== undefined) { out.hour = tm.hour; out.minute = tm.minute ?? 0; }
-  else if (tm.part) { out.hour = PART_HOUR[tm.part]; out.minute = 0; }
-
-  // Date
-  take(new RegExp(`${B}(?:ל|ב)?מחרתיים${E}`), () => (out.date = addDays(today, 2)));
-  if (!out.date) take(new RegExp(`${B}(?:ל|ב)?מחר${E}`), () => (out.date = addDays(today, 1)));
-  if (!out.date) take(new RegExp(`${B}(?:ל|ב)?היום${E}`), () => (out.date = today));
-  if (!out.date) take(new RegExp(`${B}בעוד\\s+(\\d+|יומיים|שבוע)\\s*(ימים)?${E}`), (m) => {
-    const n = m[1] === 'יומיים' ? 2 : m[1] === 'שבוע' ? 7 : Number(m[1]);
-    out.date = addDays(today, n);
-  });
-  if (!out.date) take(new RegExp(`${B}(?:ב?יום\\s+|ב)?(${DAYS.join('|')})${E}`), (m) => {
-    const target = DAYS.indexOf(m[1]);
-    const cur = fromKey(today).getDay();
-    out.date = addDays(today, ((target - cur + 7) % 7) || 7);
-  });
-  if (!out.date) take(new RegExp(`${B}(?:בתאריך\\s+|ב-?|ל-?)?(\\d{1,2})[/.](0?[1-9]|1[0-2])${E}`), (m) => {
-    const d = fromKey(today);
-    let y = d.getFullYear();
-    const month = Number(m[2]);
-    if (month < d.getMonth() + 1) y += 1;
-    out.date = `${y}-${String(month).padStart(2, '0')}-${String(Number(m[1])).padStart(2, '0')}`;
-  });
+  // Where
+  const pl = takePlace(t, 'task');
+  t = pl.text;
+  out.place = pl.place;
 
   // Known person mentioned with a Hebrew prefix (ל/ עם / את)
   if (!out.personName) {
+    const geresh = (x: string) => x.replace(/['׳`’]/g, '׳');
+    const said = geresh(t);
     for (const name of people) {
-      const re = new RegExp(`${B}(?:ל|ו|ש|עם\\s+|את\\s+)?${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}${E}`);
-      if (re.test(t)) {
+      const re = new RegExp(`${B}(?:ל|ו|ש|עם\\s+|את\\s+)?${geresh(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}${E}`);
+      if (re.test(said)) {
         out.personName = name;
         break;
       }

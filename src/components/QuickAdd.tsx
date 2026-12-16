@@ -9,7 +9,7 @@ import type { State } from '../store/types';
 import type { NewTask } from '../store/store';
 import { useStore } from '../store/store';
 import { colors, priorities, World, worlds } from '../theme';
-import { useVoice } from './voice';
+import { secondsLeft, useVoice, VOICE_ERROR_TEXT } from './voice';
 import { VoiceMic } from './VoiceMic';
 import { Sheet } from './Sheet';
 import { Btn, Row, T } from './ui';
@@ -34,14 +34,29 @@ const WORLD_ORDER: World[] = ['work', 'personal', 'study', 'dev'];
 const nextWorld = (w: World) => WORLD_ORDER[(WORLD_ORDER.indexOf(w) + 1) % WORLD_ORDER.length];
 
 /** Shared by quick add, the Siri link and the voice message: one line becomes a ready task. */
-export function toTask(line: string, today: string, state: State, opts: { inbox?: boolean; hour?: number; date?: string } = {}): NewTask & { why?: string; saidDate?: string } {
-  const p = parseQuick(line, today, state.people.map((x) => x.name), state.learned);
+export function toTask(line: string, today: string, state: State, opts: { inbox?: boolean; hour?: number; date?: string; now?: Date } = {}): NewTask & { why?: string; saidDate?: string } {
+  const p = parseQuick(line, today, state.people.map((x) => x.name), state.learned, opts.now ?? new Date());
   const inbox = opts.inbox || p.inbox;
   return {
     title: p.title, world: p.world ?? 'personal', priority: p.priority ?? 0,
     date: inbox && !p.date && !opts.date ? '' : p.date ?? opts.date ?? today, saidDate: p.date, hour: p.hour ?? opts.hour, minute: p.hour !== undefined ? p.minute : undefined, minutes: p.minutes ?? 30,
-    personName: p.personName, inbox: inbox && !p.date ? true : undefined, why: p.why,
+    personName: p.personName, place: p.place, inbox: inbox && !p.date ? true : undefined, why: p.why,
   };
+}
+
+/**
+ * A spoken message to tasks: one sentence is one task; "להתקשר לספק מחר ב-9 ואז לקנות חלב" is two.
+ * Later items keep the day said before them ("מחר ב-9 ... ובשתיים ...").
+ */
+export function toTasks(text: string, today: string, state: State, opts: { inbox?: boolean; hour?: number; now?: Date } = {}) {
+  const parts = splitMessage(text);
+  const lines = parts.length > 1 ? parts : text.trim() ? [text] : [];
+  let lastDate: string | undefined;
+  return lines.map((line) => {
+    const { saidDate, ...t } = toTask(line, today, state, { ...opts, hour: lines.length > 1 ? undefined : opts.hour, date: lastDate });
+    if (saidDate) lastDate = saidDate;
+    return { ...t, saidDate };
+  });
 }
 
 /**
@@ -62,25 +77,19 @@ export function QuickAdd({ visible, onClose, onMore, defaultHour, voice }: {
   }, [visible]);
   useEffect(() => setOver({}), [text]);
 
-  // The mic starts by itself when the window opens; 8 quiet seconds after speaking, it adds.
+  // The mic starts by itself when the window opens; 3 quiet seconds after speaking, it adds.
   const mic = useVoice({ open: visible, onText: setText, onSilence: () => setAutoSend(true) });
   const listening = mic.listening;
 
   const question = isQuestion(text) ? answer(text, state, today) : null;
-  const parts = question ? [] : splitMessage(text);
-  // In a long message "מחר ב-9 ... ובשתיים ..." the later items keep the day said before them.
-  let lastDate: string | undefined;
-  const items = (parts.length > 1 ? parts : text.trim() ? [text] : []).map((line, i) => {
-    const { saidDate, ...t } = toTask(line, today, state, { inbox: toInbox, hour: parts.length > 1 ? undefined : defaultHour, date: lastDate });
-    if (saidDate) lastDate = saidDate;
-    return { ...t, guess: t.world, world: over[i] ?? t.world };
-  });
+  const items = (question ? [] : toTasks(text, today, state, { inbox: toInbox, hour: defaultHour })).map(({ saidDate, ...t }, i) => ({ ...t, guess: t.world, world: over[i] ?? t.world }));
 
   const chipsFor = (t: (typeof items)[number]) => [
     t.inbox ? 'איסוף' : t.date === today ? 'היום' : `${hebrewDayLetters[fromKey(t.date).getDay()]}׳ ${formatDM(t.date)}`,
     t.hour !== undefined ? `${String(t.hour).padStart(2, '0')}:${String(t.minute ?? 0).padStart(2, '0')}` : '',
     t.priority ? priorities[t.priority].label : '',
     t.personName ? `עם ${t.personName}` : '',
+    t.place ?? '',
     t.minutes && t.minutes !== 30 ? `${t.minutes} דק׳` : '',
   ].filter(Boolean);
 
@@ -115,9 +124,10 @@ export function QuickAdd({ visible, onClose, onMore, defaultHour, voice }: {
         />
         {mic.supported && <VoiceMic listening={listening} progress={mic.progress} pulse={mic.pulse} onPress={mic.toggle} size={50} />}
       </Row>
+      {!listening && !mic.counting && mic.error ? <T style={{ color: colors.muted, fontSize: 12 }}>{VOICE_ERROR_TEXT[mic.error]}</T> : null}
       {(listening || mic.counting) && (
         <T style={{ color: '#16794A', fontSize: 12 }}>
-          {mic.counting ? `שקט... נכנס בעוד ${Math.max(1, Math.ceil(8 * (1 - mic.progress)))}` : 'מקשיב... אפשר להגיד כמה דברים ברצף'}
+          {mic.counting ? `שקט... נכנס בעוד ${secondsLeft(mic.progress)}` : 'מקשיב... אפשר להגיד כמה דברים ברצף'}
         </T>
       )}
       {question ? (
