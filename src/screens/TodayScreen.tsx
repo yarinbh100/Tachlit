@@ -11,7 +11,8 @@ import { MicIcon, QuickAdd } from '../components/QuickAdd';
 import { DayHeader, rainSoon, useWeather } from '../components/DayHeader';
 import { TaskRow } from '../components/TaskRow';
 import { Btn, Row, T } from '../components/ui';
-import { dayKey, fromKey, hebrewDayLetters, weekOf } from '../store/dates';
+import { addDays, dayKey, formatDM, fromKey, hebrewDayLetters, weekOf } from '../store/dates';
+import { SwipeNav } from '../components/SwipeNav';
 import { habitDue, habitOk, habitScheduled, habitWeek, dayLoad, freeWindows, heatByHour, minutesUntilNext, nextTask, sortTasks } from '../store/logic';
 import { useStore } from '../store/store';
 import type { Task } from '../store/types';
@@ -167,12 +168,12 @@ export function TodayScreen({ onOpenHabits, onSummary, onOpenInbox, planSignal, 
       <ScrollView contentContainerStyle={s.page}>
         <DayHeader
           now={now}
-          title={isToday ? 'היום' : `יום ${hebrewDayLetters[fromKey(selected).getDay()]}׳`}
+          title={isToday ? 'היום' : `יום ${hebrewDayLetters[fromKey(selected).getDay()]}׳${weekOf(today).includes(selected) ? '' : ` ${formatDM(selected)}`}`}
           load={load}
           right={f.ai ? <Pressable onPress={() => setDump(true)} style={[s.chip, { backgroundColor: colors.ink, borderColor: colors.ink }]}><T style={[s.chipT, { color: '#fff' }]}>שפיכת מוח</T></Pressable> : undefined}
         />
-        <View style={s.week}>
-          {weekOf(today).map((k) => {
+        <SwipeNav style={s.week} onNext={() => setSelected(addDays(selected, 7))} onPrev={() => setSelected(addDays(selected, -7))}>
+          {weekOf(selected).map((k) => {
             const d = fromKey(k);
             const active = k === selected;
             const n = state.tasks.filter((t) => t.date === k && !t.done).length;
@@ -188,7 +189,12 @@ export function TodayScreen({ onOpenHabits, onSummary, onOpenInbox, planSignal, 
               </Pressable>
             );
           })}
-        </View>
+        </SwipeNav>
+        {!weekOf(today).includes(selected) && (
+          <Pressable onPress={() => setSelected(today)} style={{ alignSelf: 'center', marginTop: -4 }} accessibilityRole="button">
+            <T style={{ fontSize: 12, color: '#B8501C', fontWeight: '700' }}>{'\u2066'}{formatDM(weekOf(selected)[0])}–{formatDM(weekOf(selected)[6])}{'\u2069'} · חזרה להיום</T>
+          </Pressable>
+        )}
 
         {isToday && onMorning && now.getHours() < 14 && (
           <Pressable onPress={onMorning} style={[s.note, { backgroundColor: '#FFF1E0' }]} accessibilityRole="button">
