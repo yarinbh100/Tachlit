@@ -11,6 +11,7 @@ export type BarTab = { key: string; label: string };
 export type QuickItem = { label: string; run: () => void };
 
 const RING = 40;
+const MAX_ROW = 560;
 const PAD_TOP = 6;
 
 /**
@@ -29,9 +30,11 @@ export function TabBar({ tabs, active, onSelect, urgent, compact, quick, onPlus 
 }) {
   const [w, setW] = useState(0);
   const idx = Math.max(0, tabs.findIndex((t) => t.key === active));
-  const slot = w / Math.max(1, tabs.length);
+  // On a tablet or a computer the tabs stay together in the middle instead of spreading over the whole width.
+  const side = Math.max(0, (w - MAX_ROW) / 2);
+  const slot = (w - side * 2) / Math.max(1, tabs.length);
   // The bar runs right to left: the first tab sits on the right.
-  const center = (i: number) => w - slot * (i + 0.5);
+  const center = (i: number) => w - side - slot * (i + 0.5);
   const x = useRef(new Animated.Value(0)).current;
   const squash = useRef(new Animated.Value(0)).current;
   const small = useRef(new Animated.Value(0)).current;
@@ -100,7 +103,7 @@ export function TabBar({ tabs, active, onSelect, urgent, compact, quick, onPlus 
           <Pressable style={StyleSheet.absoluteFill} onPress={() => closeMenu()} accessibilityLabel="סגירה" />
         </Animated.View>
       )}
-      <Animated.View style={[s.bar, { paddingBottom: padB }]} onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)}>
+      <Animated.View style={[s.bar, { paddingBottom: padB, paddingHorizontal: side }]} onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)}>
         {onPlus && <PlusBump show={!compact && !menu} onPress={onPlus} />}
         {menu && (
           <Animated.View style={[s.menu, { width: MENU_W, left: menuLeft, opacity: menuIn.interpolate({ inputRange: [0, 0.4], outputRange: [0, 1], extrapolate: 'clamp' }), transform: [{ scale: menuIn.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }], transformOrigin: 'bottom' } as any]}>
@@ -214,6 +217,9 @@ export function useScrollFold(reset: unknown) {
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     const last = new WeakMap<EventTarget, number>();
+    // Screens also scroll on their own (the calendar jumps to the current hour); only a finger or a wheel folds the bar.
+    let touched = 0;
+    const touch = () => { touched = Date.now(); };
     const on = (e: Event) => {
       const el = e.target as any;
       const top = el === document ? (document.scrollingElement?.scrollTop ?? 0) : el?.scrollTop;
@@ -221,11 +227,14 @@ export function useScrollFold(reset: unknown) {
       const prev = last.get(el) ?? top;
       last.set(el, top);
       if (top < 24) setFolded(false);
+      else if (Date.now() - touched > 1500) return;
       else if (top - prev > 6) setFolded(true);
       else if (prev - top > 10) setFolded(false);
     };
+    const kinds = ['touchmove', 'touchend', 'wheel', 'keydown'] as const;
+    kinds.forEach((k) => document.addEventListener(k, touch, { capture: true, passive: true }));
     document.addEventListener('scroll', on, true);
-    return () => document.removeEventListener('scroll', on, true);
+    return () => { document.removeEventListener('scroll', on, true); kinds.forEach((k) => document.removeEventListener(k, touch, true)); };
   }, []);
   return folded;
 }
