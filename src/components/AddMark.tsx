@@ -5,14 +5,14 @@ import { BRAND_GREEN } from './Logo';
 
 /**
  * The mark at the top of every "add" window, as picked on 16/12 (sketch B):
- * the green check writes itself first, a thin grey line closes the ring around it and slowly fills to black,
+ * the green check writes itself first, a thin grey line closes the ring around it and slowly fills to green,
  * "Tachlit" comes into focus letter by letter, and a thin green glow hugs the ring and breathes.
  * While typing or talking the glow wakes up and breathes faster.
  */
 
-const RING = 2 * Math.PI * 31; // r=31 in a 80 box
-const CHECK = 'M27 41l9 9 18-20';
-const CHECK_LEN = 40;
+const RING = 2 * Math.PI * 34; // r=34 in a 80 box
+const CHECK = 'M25 41l10 10 20-22';
+const CHECK_LEN = 46;
 const WORD = 'Tachlit';
 
 // Timeline, in ms from opening.
@@ -26,7 +26,8 @@ const END = WORD_AT + WORD_STEP * WORD.length + WORD_LEN;
 const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2); // ease in-out, like cubic-bezier(.65,0,.35,1)
 const seg = (t: number, [a, b]: readonly [number, number]) => ease(Math.min(1, Math.max(0, (t - a) / (b - a))));
 const mix = (a: number, b: number, p: number) => Math.round(a + (b - a) * p);
-const grey2ink = (p: number) => `rgb(${mix(0xc9, 0x14, p)},${mix(0xcb, 0x14, p)},${mix(0xc9, 0x18, p)})`;
+/** Thin grey line that fills to the brand green (same mark as Logo.tsx). */
+const grey2green = (p: number) => `rgb(${mix(0xc9, 0x4f, p)},${mix(0xcb, 0xd1, p)},${mix(0xc9, 0x8b, p)})`;
 
 // Voice input in other windows can tell the mark it is listening.
 let listening = false;
@@ -97,7 +98,7 @@ export function AddMark({ size = 58, live, word = true }: { size?: number; live?
   const check = seg(t, CHECK_AT);
   const ring = seg(t, RING_AT);
   const fill = seg(t, FILL_AT);
-  const ringW = 1.5 + 6 * fill;
+  const ringW = 1.5 + 3.5 * fill;
   const glowD = size * 0.87;
 
   const glowOpacity = Animated.multiply(glowIn, breathe.interpolate({ inputRange: [0, 1], outputRange: awake ? [0.55, 1] : [0.35, 0.65] }));
@@ -114,13 +115,13 @@ export function AddMark({ size = 58, live, word = true }: { size?: number; live?
           ...(Platform.OS === 'web' ? { boxShadow: awake ? '0 0 18px 5px rgba(79,209,139,0.5)' : '0 0 10px 2px rgba(79,209,139,0.35)' } : { shadowRadius: awake ? 16 : 9 }),
         } as any]} />
         <Svg width={size} height={size} viewBox="0 0 80 80">
-          <Circle cx={40} cy={40} r={31} fill="none" stroke={grey2ink(fill)} strokeWidth={ringW} strokeLinecap="round"
+          <Circle cx={40} cy={40} r={34} fill="none" stroke={grey2green(fill)} strokeWidth={ringW} strokeLinecap="round"
             strokeDasharray={`${RING} ${RING}`} strokeDashoffset={RING * (1 - ring)} transform="rotate(-40 40 40)" />
           {cd > 0 && (
-            <Circle cx={40} cy={40} r={31} fill="none" stroke={BRAND_GREEN} strokeWidth={7.5} strokeLinecap="round"
+            <Circle cx={40} cy={40} r={34} fill="none" stroke={BRAND_GREEN} strokeWidth={5} strokeLinecap="round"
               strokeDasharray={`${RING} ${RING}`} strokeDashoffset={RING * (1 - cd)} transform="rotate(-90 40 40)" />
           )}
-          <Path d={CHECK} fill="none" stroke={BRAND_GREEN} strokeWidth={9} strokeLinecap="round" strokeLinejoin="round"
+          <Path d={CHECK} fill="none" stroke={BRAND_GREEN} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round"
             strokeDasharray={`${CHECK_LEN} ${CHECK_LEN}`} strokeDashoffset={CHECK_LEN * (1 - check)} />
         </Svg>
       </View>
