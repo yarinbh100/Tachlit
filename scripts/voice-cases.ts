@@ -7,7 +7,8 @@ import { parseEvent } from '../src/store/parseEvent';
 import { parseHabit } from '../src/habits/parseHabit';
 import { splitMessage } from '../src/store/router';
 import { mergeSegments, withBase } from '../src/components/speechMerge';
-import { answer, lineOf, nextAsk, parseRemind, startTalk, type Ask, type Talk } from '../src/store/followUp';
+import { answer, lineOf, nextAsk, parseRemind, question, startTalk, type Ask, type Talk } from '../src/store/followUp';
+import { timeInTitle } from '../src/store/spokenTime';
 
 const today = '2026-12-16'; // Wednesday
 const tmr = '2026-12-17';
@@ -224,17 +225,62 @@ const talkNow = new Date(2026, 11, 16, 10, 0);
 const run = (kind: 'task' | 'event', first: string, replies: string[]) => {
   let t: Talk = startTalk(kind, first);
   const asked: Ask[] = [];
-  for (const r of replies) { const a = nextAsk(t, today, talkNow); if (!a) break; asked.push(a); t = answer(t, a, r); }
+  for (const r of replies) { const a = nextAsk(t, today, talkNow); if (!a) break; asked.push(a); t = answer(t, a, r, today, talkNow); }
   const q = parseQuick(lineOf(t), today, [], undefined, talkNow);
-  return { asked, more: nextAsk(t, today, talkNow) ?? null, date: t.noDate ? '' : q.date ?? today, time: hm(q.hour, q.minute), remind: t.remind ?? null };
+  return { asked, more: nextAsk(t, today, talkNow) ?? null, date: t.noDate ? '' : q.date ?? today, time: hm(q.hour, q.minute), remind: t.remind ?? null, title: q.title };
 };
-check('talk: trash, tomorrow 5:45, evening, quarter', run('task', 'לזרוק את הזבל', ['מחר ב-5:45', 'בערב', 'רבע שעה לפני']), { asked: ['when', 'part', 'remind'], more: null, date: tmr, time: '17:45', remind: 15 });
-check('talk: all said up front asks nothing', run('task', 'לזרוק את הזבל מחר ב-17:45', []), { asked: [], more: null, date: tmr, time: '17:45', remind: null });
-check('talk: a day alone is enough', run('task', 'לקנות חלב', ['מחר']), { asked: ['when'], more: null, date: tmr, time: '-', remind: null });
-check('talk: no date', run('task', 'לקנות חלב', ['בלי תאריך']), { asked: ['when'], more: null, date: '', time: '-', remind: null });
-check('talk: morning', run('task', 'להתקשר לספק מחר ב-9', ['בבוקר', 'לא צריך']), { asked: ['part', 'remind'], more: null, date: tmr, time: '9:00', remind: 0 });
+check('talk: trash, tomorrow 5:45, evening, quarter', run('task', 'לזרוק את הזבל', ['מחר ב-5:45', 'בערב', 'רבע שעה לפני']), { asked: ['when', 'part', 'remind'], more: null, date: tmr, time: '17:45', remind: 15, title: 'לזרוק את הזבל' });
+check('talk: all said up front asks nothing', run('task', 'לזרוק את הזבל מחר ב-17:45', []), { asked: [], more: null, date: tmr, time: '17:45', remind: null, title: 'לזרוק את הזבל' });
+check('talk: no date', run('task', 'לקנות חלב', ['בלי תאריך']), { asked: ['when'], more: null, date: '', time: '-', remind: null, title: 'לקנות חלב' });
+check('talk: morning', run('task', 'להתקשר לספק מחר ב-9', ['בבוקר', 'לא צריך']), { asked: ['part', 'remind'], more: null, date: tmr, time: '9:00', remind: 0, title: 'להתקשר לספק' });
+// 17/12: a day with no hour asks the hour; a part of the day alone asks the exact hour
+check('talk: tomorrow shopping asks the hour', run('task', 'מחר ללכת לקניות', ['בשש בערב', 'לא צריך']), { asked: ['hour', 'remind'], more: null, date: tmr, time: '18:00', remind: 0, title: 'ללכת לקניות' });
+check('talk: "אני רוצה מחר ללכת לקניות"', run('task', 'אני רוצה מחר ללכת לקניות', ['17:30', 'רבע שעה לפני']), { asked: ['hour', 'remind'], more: null, date: tmr, time: '17:30', remind: 15, title: 'ללכת לקניות' });
+check('talk: a day then the hour', run('task', 'לקנות חלב', ['מחר', 'בשמונה', 'בבוקר', 'לא']), { asked: ['when', 'hour', 'part', 'remind'], more: null, date: tmr, time: '8:00', remind: 0, title: 'לקנות חלב' });
+check('talk: evening asks which hour', run('task', 'מחר ללכת לקניות', ['בערב', '19:00', 'שעה לפני']), { asked: ['hour', 'exact', 'remind'], more: null, date: tmr, time: '19:00', remind: 60, title: 'ללכת לקניות' });
+check('talk: evening, said "שמונה"', run('task', 'מחר ללכת לקניות', ['בערב', 'שמונה', 'לא']), { asked: ['hour', 'exact', 'remind'], more: null, date: tmr, time: '20:00', remind: 0, title: 'ללכת לקניות' });
+check('talk: evening, said "שבע וחצי"', run('task', 'מחר ללכת לקניות', ['בערב', 'שבע וחצי', 'לא']).time, '19:30');
+check('talk: "מחר בערב" up front asks which hour', run('task', 'מחר בערב לקנות מתנה', ['20:00', 'לא']), { asked: ['exact', 'remind'], more: null, date: tmr, time: '20:00', remind: 0, title: 'לקנות מתנה' });
+check('talk: morning, "לא משנה" keeps 9', run('task', 'מחר ללכת לקניות', ['בבוקר', 'לא משנה', 'לא']), { asked: ['hour', 'exact', 'remind'], more: null, date: tmr, time: '9:00', remind: 0, title: 'ללכת לקניות' });
+check('talk: "בלי שעה" leaves no time and nothing in the name', run('task', 'מחר ללכת לקניות', ['בלי שעה']), { asked: ['hour'], more: null, date: tmr, time: '-', remind: null, title: 'ללכת לקניות' });
+check('talk: "לא משנה" to the hour', run('task', 'מחר ללכת לקניות', ['לא משנה']), { asked: ['hour'], more: null, date: tmr, time: '-', remind: null, title: 'ללכת לקניות' });
+check('talk: filler in an answer stays out of the name', run('task', 'מחר ללכת לקניות', ['בערך בשש בערב', 'לא']), { asked: ['hour', 'remind'], more: null, date: tmr, time: '18:00', remind: 0, title: 'ללכת לקניות' });
+check('talk: filler in the day answer', run('task', 'לקנות חלב', ['מחר אני חושב', '22:15', 'לא']), { asked: ['when', 'hour', 'remind'], more: null, date: tmr, time: '22:15', remind: 0, title: 'לקנות חלב' });
+check('talk: day and hour in one answer', run('task', 'לקנות חלב', ['מחר בשבע בערב', 'לא']), { asked: ['when', 'remind'], more: null, date: tmr, time: '19:00', remind: 0, title: 'לקנות חלב' });
+check('talk: punctuation from speech', run('task', 'לקנות חלב', ['מחר.', 'בשבע בערב.', 'לא, תודה.']), { asked: ['when', 'hour', 'remind'], more: null, date: tmr, time: '19:00', remind: 0, title: 'לקנות חלב' });
+check('talk: "08:45" with a zero is the morning', run('task', 'לקנות חלב', ['מחר', '08:45', 'לא']), { asked: ['when', 'hour', 'remind'], more: null, date: tmr, time: '8:45', remind: 0, title: 'לקנות חלב' });
+check('talk: inbox asks no hour', run('task', 'לקנות חלב לאיסוף', []).asked, []);
+check('talk: in an hour', run('task', 'מחר להתקשר לבנק', ['בעוד שעה', 'לא']).time, '11:00');
+check('talk: "שמונה" alone at 10:00, tomorrow, asks morning or evening', run('task', 'מחר לקנות חלב', ['שמונה', 'בערב', 'לא']), { asked: ['hour', 'part', 'remind'], more: null, date: tmr, time: '20:00', remind: 0, title: 'לקנות חלב' });
+check('talk: event evening asks which hour', run('event', 'פגישה עם דני מחר', ['בערב', '20:00']).asked, ['hour', 'exact']);
+{
+  const t = answer(startTalk('task', 'מחר ללכת לקניות'), 'hour', 'בערב', today, talkNow);
+  const q = question('exact', t, today, talkNow);
+  check('question: which hour in the evening', [q.text, q.options, q.clip], ['באיזו שעה בערב?', ['18:00', '19:00', '20:00', 'לא משנה'], 'exact-evening']);
+  const t2 = answer(startTalk('task', 'מחר ללכת לקניות'), 'hour', 'בבוקר', today, talkNow);
+  check('question: which hour in the morning', question('exact', t2, today, talkNow).clip, 'exact-morning');
+  check('question: hour options for a task', question('hour', startTalk('task', 'x'), today).options, ['בבוקר', 'בצהריים', 'בערב', 'בלי שעה']);
+  check('question: when, as recorded', question('when', startTalk('task', 'x'), today).text, 'מתי תרצה לבצע את זה?');
+  check('question: remind, as recorded', question('remind', startTalk('task', 'x'), today).text, 'להזכיר לך מראש?');
+}
 check('talk: event asks day and hour', run('event', 'פגישה עם דני', ['ביום ראשון', 'ב-14:00']).asked, ['when', 'hour']);
-for (const [said, min] of [['רבע שעה לפני', 15], ['שעה לפני', 60], ['עשר דקות', 10], ['לא צריך', 0], ['כן', 10], ['חצי שעה', 30], ['20 דקות לפני', 20]] as [string, number][]) check(`remind "${said}"`, parseRemind(said), min);
+for (const [said, min] of [['רבע שעה לפני', 15], ['שעה לפני', 60], ['עשר דקות', 10], ['לא צריך', 0], ['כן', 10], ['חצי שעה', 30], ['20 דקות לפני', 20], ['לא, תודה', 0], ['לא.', 0], ['יום לפני', 1440], ['שלושים דקות', 30], ['ארבעים וחמש דקות', 45], ['שעתיים לפני', 120]] as [string, number][]) check(`remind "${said}"`, parseRemind(said), min);
+
+// A clock time left in a task's name goes to its time (the edit window, and tasks already saved that way)
+const titled: [string, string, string][] = [
+  ['אוניברסיטת בר אילן 08:45', 'אוניברסיטת בר אילן', '8:45'],
+  ['פגישה בשעה 14:30', 'פגישה', '14:30'],
+  ['להתקשר בשעה 8.30 לאמא', 'להתקשר לאמא', '8:30'],
+  ['לצאת ב 10:00', 'לצאת', '10:00'],
+  ['הרצאה 9:15 בערב', 'הרצאה', '21:15'],
+  ['לקנות 2 חלב', 'לקנות 2 חלב', '-'],
+  ['ב-17.12 לשלם', 'ב-17.12 לשלם', '-'],
+  ['משמרת 08:00-16:00', 'משמרת 08:00-16:00', '-'],
+  ['משמרת 08:00 - 16:00', 'משמרת 08:00 - 16:00', '-'],
+  ['08:45', '08:45', '-'],
+  ['לקנות 3 ביצים', 'לקנות 3 ביצים', '-'],
+];
+for (const [s, title, time] of titled) { const x = timeInTitle(s); check(`title time "${s}"`, [x.title, hm(x.hour, x.minute)], [title, time]); }
 
 console.log(bad ? `${bad} of ${total} wrong` : `all good (${total})`);
 process.exit(bad ? 1 : 0);

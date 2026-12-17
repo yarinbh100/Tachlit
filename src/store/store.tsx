@@ -2,6 +2,7 @@ import AsyncStorage from '../platform/secure';
 import { learnFrom } from './router';
 import React, { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { addDays } from './dates';
+import { timeInTitle } from './spokenTime';
 import { defaultState, generateRoutines, planningDay, PRESETS, rollover, uid } from './logic';
 import type { CalEvent, DaySummary, Habit, Person, Project, Renewal, Routine, Settings, State, Task } from './types';
 import type { Priority, World } from '../theme';
@@ -48,10 +49,17 @@ type Action =
   | { type: 'applyPreset'; preset: 'simple' | 'balanced' | 'all' }
   | { type: 'finishOnboarding'; preset: 'simple' | 'balanced' | 'all'; sources: Record<string, boolean> };
 
+/** A time left inside a task's name goes to its time field. */
+function fixTitleTime(t: Task): Task {
+  const fx = timeInTitle(t.title);
+  return fx.hour === undefined ? t : { ...t, title: fx.title, hour: fx.hour, minute: fx.minute || undefined };
+}
+
 function reducer(state: State, a: Action): State {
   switch (a.type) {
     case 'load':
-      return a.state;
+      // Older saves could keep a typed time inside the title ("אוניברסיטת בר אילן 08:45"): move it to the time field.
+      return { ...a.state, tasks: (a.state.tasks ?? []).map(fixTitleTime) };
     case 'rollover':
       return rollover(state, a.today);
     case 'addTask': {
@@ -67,14 +75,16 @@ function reducer(state: State, a: Action): State {
           personId = p.id;
         }
       }
+      const fx = timeInTitle(a.task.title.trim());
+      const at = fx.hour !== undefined ? { hour: fx.hour, minute: fx.minute } : { hour: a.task.hour, minute: a.task.minute };
       const t: Task = {
         id: uid(),
-        title: a.task.title.trim(),
+        title: fx.title,
         world: a.task.world,
         priority: a.task.priority,
         date: a.task.date,
-        hour: a.task.hour,
-        minute: a.task.hour !== undefined && a.task.minute ? a.task.minute : undefined,
+        hour: at.hour,
+        minute: at.hour !== undefined && at.minute ? at.minute : undefined,
         minutes: a.task.minutes ?? 30,
         place: a.task.place?.trim() || undefined,
         remindBefore: a.task.remindBefore,
@@ -116,6 +126,11 @@ function reducer(state: State, a: Action): State {
     case 'updateTask': {
       let people = state.people;
       const patch = { ...a.patch };
+      if (patch.title !== undefined) {
+        // A time typed into the name while editing goes to the time field, not the name.
+        const fx = timeInTitle(patch.title);
+        if (fx.hour !== undefined) { patch.title = fx.title; patch.hour = fx.hour; patch.minute = fx.minute || undefined; }
+      }
       if (a.personName !== undefined) {
         const name = a.personName.trim();
         if (!name) patch.personId = undefined;

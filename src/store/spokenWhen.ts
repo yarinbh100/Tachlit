@@ -23,6 +23,8 @@ export type When = {
   part?: DayPart;
   /** A 1-11 o'clock said with no part of the day, where both readings are still ahead: worth asking "בבוקר או בערב?". */
   ambiguous?: boolean;
+  /** Only a part of the day was said ("מחר בערב"): the hour is a default, worth asking the exact one. */
+  partOnly?: boolean;
 };
 
 const S = '(?:^|\\s)';
@@ -203,7 +205,7 @@ export function takeWhen(input: string, today: string, now?: Date): When {
   }
 
   // A part of the day with no time ("מחר בערב")
-  if (out.hour === undefined && out.part) { out.hour = PART_HOUR[out.part]; out.minute = 0; }
+  if (out.hour === undefined && out.part) { out.hour = PART_HOUR[out.part]; out.minute = 0; out.partOnly = true; }
 
   // "ארוחת ערב בשמונה" is eight in the evening
   if (ambiguous && out.hour !== undefined && out.hour < 12 && /(ארוחת ערב|מסיבה|מסיבת|הופעה|בירה עם|דרינק)/.test(input)) { out.hour += 12; ambiguous = false; }
