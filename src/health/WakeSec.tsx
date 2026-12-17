@@ -7,7 +7,7 @@ import { FrankRuhlLibre_700Bold } from '@expo-google-fonts/frank-ruhl-libre/700B
 import { Assistant_600SemiBold } from '@expo-google-fonts/assistant/600SemiBold';
 import { Assistant_700Bold } from '@expo-google-fonts/assistant/700Bold';
 import { DrawingMark } from '../components/DayHeader';
-import { BRAND_GREEN } from '../components/Logo';
+import { BRAND_GREEN, Wordmark } from '../components/Logo';
 import { Sheet } from '../components/Sheet';
 import { Btn, Row, T } from '../components/ui';
 import { dayKey, hebrewDayLetters } from '../store/dates';
@@ -86,7 +86,7 @@ export function WakeSec() {
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingBottom: 4 }} accessibilityLabel="Tachlit">
           <DrawingMark size={26} kick={0} />
-          <T style={{ fontSize: 19, fontWeight: '800', letterSpacing: -0.3, color: INK }}>Tachlit</T>
+          <Wordmark size={19} color={INK} />
         </View>
       </Row>
 

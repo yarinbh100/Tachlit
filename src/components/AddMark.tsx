@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
-import { BRAND_GREEN } from './Logo';
+import { BRAND_GREEN, WORD_LETTERS, WordDot, WordLetter } from './Logo';
 
 /**
  * The mark at the top of every "add" window, as picked on 16/12 (sketch B):
@@ -13,7 +13,7 @@ import { BRAND_GREEN } from './Logo';
 const RING = 2 * Math.PI * 34; // r=34 in a 80 box
 const CHECK = 'M25 41l10 10 20-22';
 const CHECK_LEN = 46;
-const WORD = 'Tachlit';
+const WORD = WORD_LETTERS;
 
 // Timeline, in ms from opening.
 const CHECK_AT = [300, 1500] as const;
@@ -31,8 +31,6 @@ const mix = (a: number, b: number, p: number) => Math.round(a + (b - a) * p);
 /** The pen writes grey first, then the ink settles in. */
 const grey2ink = (p: number) => `rgb(${mix(0xc9, 0x14, p)},${mix(0xcb, 0x14, p)},${mix(0xc9, 0x18, p)})`;
 /** Thin grey line that fills to the brand green (same mark as Logo.tsx). */
-/** Grey to black ink, for the handwritten "Tachlit" word. */
-const grey2ink = (p: number) => `rgb(${mix(0xc9, 0x14, p)},${mix(0xcb, 0x14, p)},${mix(0xc9, 0x18, p)})`;
 const grey2green = (p: number) => `rgb(${mix(0xc9, 0x4f, p)},${mix(0xcb, 0xd1, p)},${mix(0xc9, 0x8b, p)})`;
 
 // Voice input in other windows can tell the mark it is listening.
@@ -145,14 +143,16 @@ export function AddMark({ size = 58, live, word = true, inline }: { size?: numbe
           <View style={{ height: fs * 1.3, justifyContent: 'center' }}>
             {/* measure the full word once, then reveal it from the left */}
             <View style={[s.word, { position: 'absolute', opacity: 0 }]} onLayout={(e) => setWordW(e.nativeEvent.layout.width)}>
-              {WORD.split('').map((c, i) => <Text key={i} style={[s.pen, { fontSize: fs }]}>{c}</Text>)}
+              {WORD.map((c, i) => <WordLetter key={i} c={c} fs={fs} style={s.pen} />)}
+              <WordDot fs={fs} />
             </View>
             <View style={{ width: wordW ? wordW * pen : 0, overflow: 'hidden', height: fs * 1.3, justifyContent: 'center' }}>
               <View style={[s.word, { width: wordW || undefined }]}>
-                {WORD.split('').map((c, i) => {
+                {WORD.map((c, i) => {
                   const ink = seg(t, [PEN_AT + 200 + i * INK_STEP, PEN_AT + 200 + i * INK_STEP + INK_LEN]);
-                  return <Text key={i} style={[s.pen, { fontSize: fs, color: grey2ink(ink) }]}>{c}</Text>;
+                  return <WordLetter key={i} c={c} fs={fs} style={[s.pen, { color: grey2ink(ink) }]} markOpacity={ink} />;
                 })}
+                <WordDot fs={fs} opacity={seg(t, [PEN_AT + 200 + WORD.length * INK_STEP, PEN_AT + 200 + WORD.length * INK_STEP + INK_LEN])} />
               </View>
             </View>
             {pen > 0 && pen < 1 && (
@@ -169,12 +169,13 @@ export function AddMark({ size = 58, live, word = true, inline }: { size?: numbe
       )}
       {!inline && word && !showPill && (
         <View style={s.word}>
-          {WORD.split('').map((c, i) => {
+          {WORD.map((c, i) => {
             const p = seg(t, [WORD_AT + i * WORD_STEP, WORD_AT + i * WORD_STEP + WORD_LEN]);
             return (
-              <Text key={i} style={[s.letter, { fontSize: size * 0.4, opacity: p, ...(Platform.OS === 'web' ? { filter: `blur(${(10 * (1 - p)).toFixed(1)}px)` } : null) } as any]}>{c}</Text>
+              <WordLetter key={i} c={c} fs={size * 0.4} markOpacity={p} style={[s.letter, { opacity: p, ...(Platform.OS === 'web' ? { filter: `blur(${(10 * (1 - p)).toFixed(1)}px)` } : null) } as any]} />
             );
           })}
+          <WordDot fs={size * 0.4} opacity={seg(t, [WORD_AT + WORD.length * WORD_STEP, WORD_AT + WORD.length * WORD_STEP + WORD_LEN])} />
         </View>
       )}
     </View>
@@ -190,7 +191,7 @@ const s = StyleSheet.create({
     position: 'absolute', borderColor: 'rgba(79,209,139,0.55)',
     shadowColor: BRAND_GREEN, shadowOpacity: 0.7, shadowOffset: { width: 0, height: 0 },
   },
-  word: { flexDirection: 'row', direction: 'ltr' } as any,
+  word: { flexDirection: 'row', direction: 'ltr', alignItems: 'flex-end' } as any,
   pill: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6, backgroundColor: '#E3F6EB', borderRadius: 20, paddingHorizontal: 10, paddingVertical: 3 },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: BRAND_GREEN },
   pillT: { fontSize: 12.5, color: '#16794A', fontWeight: '600' },
