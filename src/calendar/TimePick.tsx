@@ -4,6 +4,10 @@ import { Chip, Row, T } from '../components/ui';
 import { addDays, formatDM, fromKey, hebrewDayLetters } from '../store/dates';
 import type { CalEvent } from '../store/types';
 import { colors, shadow } from '../theme';
+import { DayStrip, FreeDayLine, dayLoads, lighterDay } from '../components/DayStrip';
+import { ON_GLASS } from '../components/Sheet';
+import { useStore } from '../store/store';
+import { loadByDay } from '../store/logic';
 
 const GREEN = '#16794A';
 const DAY_START = 8 * 60;
@@ -98,14 +102,15 @@ export function DayBar({ busy, start, len }: { busy: Busy[]; start?: number; len
 
 const ITEM = 40;
 /** A scroll wheel that snaps to rows. Five rows show, the middle one is picked. */
-export function Wheel<V>({ items, value, onChange, flex = 1, label }: { items: { v: V; t: string }[]; value: V; onChange: (v: V) => void; flex?: number; label: string }) {
+export function Wheel<V>({ items, value, onChange, flex = 1, label, rows = 5, itemH = ITEM, dim }: { items: { v: V; t: string }[]; value: V; onChange: (v: V) => void; flex?: number; label: string; rows?: 3 | 5; itemH?: number; dim?: boolean }) {
+  const ITEM_H = itemH, pad = (rows - 1) / 2;
   const ref = useRef<any>(null);
   const idx = Math.max(0, items.findIndex((i) => i.v === value));
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const settling = useRef(false);
   useEffect(() => {
     settling.current = true;
-    ref.current?.scrollTo({ y: idx * ITEM, animated: true });
+    ref.current?.scrollTo({ y: idx * ITEM_H, animated: true });
     const t = setTimeout(() => { settling.current = false; }, 350);
     return () => clearTimeout(t);
   }, [idx]);
@@ -113,20 +118,20 @@ export function Wheel<V>({ items, value, onChange, flex = 1, label }: { items: {
     if (settling.current) return;
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
-      const i = Math.min(items.length - 1, Math.max(0, Math.round(y / ITEM)));
+      const i = Math.min(items.length - 1, Math.max(0, Math.round(y / ITEM_H)));
       if (items[i] && items[i].v !== value) onChange(items[i].v);
-      else ref.current?.scrollTo({ y: i * ITEM, animated: true });
+      else ref.current?.scrollTo({ y: i * ITEM_H, animated: true });
     }, 120);
   };
   return (
-    <View style={{ flex, height: ITEM * 5 }} accessibilityLabel={label} accessibilityValue={{ text: items[idx]?.t }}>
-      <ScrollView ref={ref} showsVerticalScrollIndicator={false} snapToInterval={ITEM} decelerationRate="fast" scrollEventThrottle={16}
-        onScroll={(ev) => onScroll(ev.nativeEvent.contentOffset.y)} contentContainerStyle={{ paddingVertical: ITEM * 2 }}>
+    <View style={{ flex, height: ITEM_H * rows, opacity: dim ? 0.45 : 1 }} accessibilityLabel={label} accessibilityValue={{ text: items[idx]?.t }}>
+      <ScrollView ref={ref} showsVerticalScrollIndicator={false} snapToInterval={ITEM_H} decelerationRate="fast" scrollEventThrottle={16}
+        onScroll={(ev) => onScroll(ev.nativeEvent.contentOffset.y)} contentContainerStyle={{ paddingVertical: ITEM_H * pad }}>
         {items.map((it, i) => {
           const d = Math.abs(i - idx);
           return (
-            <Pressable key={String(it.v)} onPress={() => onChange(it.v)} style={s.item} accessibilityRole="button" accessibilityLabel={it.t}>
-              <T style={{ fontSize: d === 0 ? 22 : 17, fontWeight: d === 0 ? '800' : '500', color: d === 0 ? colors.ink : d === 1 ? '#6E6B75' : '#8A8791' }}>{it.t}</T>
+            <Pressable key={String(it.v)} onPress={() => onChange(it.v)} style={[s.item, { height: ITEM_H }]} accessibilityRole="button" accessibilityLabel={it.t}>
+              <T style={{ fontSize: d === 0 ? 22 : 17, fontWeight: d === 0 ? '800' : '500', color: d === 0 ? colors.ink : d === 1 ? '#6E6B75' : '#8A8791', fontVariant: ['tabular-nums'] }}>{it.t}</T>
             </Pressable>
           );
         })}
@@ -151,10 +156,11 @@ export function TimePick({ date, hour, minute, minutes, onChange, events, today,
   const clash = start !== undefined ? busy.find((b) => b.s < start + len && b.e > start) : undefined;
   const lbl = (on: boolean | undefined, t: string) => <T style={[s.label, on && { color: GREEN }]}>{t}</T>;
 
-  const dayItems = Array.from({ length: 60 }, (_, i) => addDays(today, i - 1)).map((k) => ({ v: k, t: dayName(k, today) }));
-  if (date && !dayItems.some((x) => x.v === date)) dayItems.push({ v: date, t: dayName(date, today) });
+  const { state } = useStore();
+  const loads = dayLoads(state, today, 30);
+  if (!loads.some((x) => x.key === d)) loads.unshift(...loadByDay(state, [d]));
   const hourItems = Array.from({ length: 24 }, (_, i) => ({ v: i, t: String(i).padStart(2, '0') }));
-  const mins = [0, 15, 30, 45];
+  const mins = Array.from({ length: 12 }, (_, i) => i * 5);
   if (!mins.includes(m)) mins.push(m), mins.sort((a, b) => a - b);
   const minItems = mins.map((x) => ({ v: x, t: String(x).padStart(2, '0') }));
 
@@ -191,12 +197,16 @@ export function TimePick({ date, hour, minute, minutes, onChange, events, today,
         </>
       )}
       {lbl(green?.date || green?.hour, 'מתי')}
-      <View style={[s.card, s.wheels]}>
+      <View>
+        <DayStrip loads={loads} value={d} onChange={(v) => onChange({ date: v, hour: h, minute: m })} free={lighterDay(loads, d)?.key} glass />
+        <FreeDayLine loads={loads} value={d} today={today} onMove={(v) => onChange({ date: v, hour: h, minute: m })} />
+      </View>
+      <View style={[s.card, s.wheels, ON_GLASS]}>
         <View style={s.band} pointerEvents="none" />
-        <Row>
-          <Wheel label="יום" flex={2} items={dayItems} value={d} onChange={(v) => onChange({ date: v, hour: h, minute: m })} />
-          <Wheel label="שעה" items={hourItems} value={h} onChange={(v) => onChange({ date: d, hour: v, minute: m })} />
-          <Wheel label="דקות" items={minItems} value={m} onChange={(v) => onChange({ date: d, hour: h, minute: v })} />
+        <Row style={{ justifyContent: 'center', gap: 6 }}>
+          <Wheel label="דקות" rows={3} itemH={36} items={minItems} value={m} onChange={(v) => onChange({ date: d, hour: h, minute: v })} />
+          <T style={{ fontSize: 20, fontWeight: '800' }}>:</T>
+          <Wheel label="שעה" rows={3} itemH={36} items={hourItems} value={h} onChange={(v) => onChange({ date: d, hour: v, minute: m })} />
         </Row>
       </View>
       {start !== undefined && (
@@ -224,8 +234,8 @@ const s = StyleSheet.create({
   barBusy: { position: 'absolute', top: 0, bottom: 0, backgroundColor: '#B9B6BE', borderRadius: 3 },
   barPick: { position: 'absolute', top: -2, bottom: -2, backgroundColor: '#1E8A4C', borderRadius: 4 },
   rule: { flex: 1, height: 1, backgroundColor: '#DAD7CF' },
-  wheels: { paddingHorizontal: 6, position: 'relative', overflow: 'hidden' },
-  band: { position: 'absolute', left: 6, right: 6, top: ITEM * 2, height: ITEM, borderRadius: 12, backgroundColor: '#EFEDE7' },
+  wheels: { paddingHorizontal: 40, position: 'relative', overflow: 'hidden', borderRadius: 22 },
+  band: { position: 'absolute', left: 40, right: 40, top: 36, height: 36, borderRadius: 11, backgroundColor: 'rgba(0,0,0,0.05)' },
   item: { height: ITEM, alignItems: 'center', justifyContent: 'center' },
   sum: { textAlign: 'center', fontSize: 15, fontWeight: '700' },
 });
