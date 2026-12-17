@@ -4,6 +4,8 @@ import { Platform } from 'react-native';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useMoney } from '../money/store';
 import { useStore } from '../store/store';
+import { useStudy } from '../study/store';
+import { useHealth } from '../health/store';
 import type { State } from '../store/types';
 import { decrypt, deriveKey, encrypt, hasCrypto, weakPassword } from '../platform/crypto';
 
@@ -65,6 +67,8 @@ function keepPrivate(remote: State, local: State): State {
 export function CloudProvider({ children }: { children: React.ReactNode }) {
   const { state, dispatch, ready } = useStore();
   const { m, md } = useMoney();
+  const { st, sd } = useStudy();
+  const { h, hd } = useHealth();
   const [config, setCfg] = useState<Config>();
   const [session, setSession] = useState<Session | null>(null);
   const [status, setStatus] = useState<SyncStatus>('off');
@@ -87,8 +91,8 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
   const open = async (v: any) => (v?.enc ? JSON.parse(await decrypt(ek.current!, v.d)) : v);
   const meta = useRef<Meta>({});
   const applyingRemote = useRef(false);
-  const latest = useRef({ state, m });
-  latest.current = { state, m };
+  const latest = useRef({ state, m, st, h });
+  latest.current = { state, m, st, h };
 
   const saveMeta = (patch: Meta) => {
     meta.current = { ...meta.current, ...patch };
@@ -135,7 +139,7 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
     if (!initial && !pulledOnce.current) return pullRef.current();
     setStatus('syncing');
     const { data, error: e } = await c.from('user_state')
-      .upsert({ user_id: uid, app: await seal(stripPrivate(latest.current.state)), money: await seal(latest.current.m), updated_at: new Date().toISOString() })
+      .upsert({ user_id: uid, app: await seal({ ...stripPrivate(latest.current.state), study: latest.current.st, health: latest.current.h }), money: await seal(latest.current.m), updated_at: new Date().toISOString() })
       .select('updated_at').single();
     if (e) { setStatus('error'); setError(e.message); return; }
     saveMeta({ syncedAt: data.updated_at, dirty: false });
@@ -172,7 +176,11 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
     const remoteNewer = firstSync || data.updated_at > meta.current.syncedAt!;
     if (remoteNewer && (firstSync || !meta.current.dirty) && data.app?.version) {
       applyingRemote.current = true;
-      dispatch({ type: 'load', state: keepPrivate(data.app as State, latest.current.state) });
+      const { study, health, ...app } = data.app;
+      dispatch({ type: 'load', state: keepPrivate(app as State, latest.current.state) });
+      // Study (syllabus, exams) and health ride along in the same backup; an older backup without them leaves this device's as is.
+      if (study?.courses) sd({ type: 'load', s: study });
+      if (health && typeof health === 'object') hd({ type: 'load', s: { ...latest.current.h, ...health } });
       if (data.money?.version) md({ type: 'load', s: data.money });
       saveMeta({ syncedAt: data.updated_at, dirty: false });
       setLastSync(data.updated_at);
@@ -207,7 +215,7 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
     if (!session) return;
     const t = setTimeout(() => { push(); }, 3000);
     return () => clearTimeout(t);
-  }, [state, m]);
+  }, [state, m, st, h]);
 
   const value = useMemo<Ctx>(() => ({
     config,
