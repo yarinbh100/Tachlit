@@ -25,7 +25,7 @@ export const hasBoot = !!bootEl();
 export function bootLeft() {
   const w = typeof window !== 'undefined' ? (window as any) : {};
   const start = typeof w.__bootT === 'number' ? w.__bootT : 0;
-  const full = isNight() ? 1500 : 1650;
+  const full = 2300; // the name and the line under the logo have written in (same timings as #boot in index.html)
   return Math.max(0, start + full - performance.now());
 }
 
@@ -39,7 +39,8 @@ export function hideBoot() {
 
 /** Put this next to any real screen: when it mounts, the opening screen goes away. */
 export function BootDone() {
-  useEffect(() => { hideBoot(); }, []);
+  // Waits for the opening animation to play out (the sign-in, onboarding and lock screens come up before it ends).
+  useEffect(() => { const t = setTimeout(hideBoot, bootLeft()); return () => clearTimeout(t); }, []);
   return null;
 }
 
