@@ -31,8 +31,6 @@ const mix = (a: number, b: number, p: number) => Math.round(a + (b - a) * p);
 /** The pen writes grey first, then the ink settles in. */
 const grey2ink = (p: number) => `rgb(${mix(0xc9, 0x14, p)},${mix(0xcb, 0x14, p)},${mix(0xc9, 0x18, p)})`;
 /** Thin grey line that fills to the brand green (same mark as Logo.tsx). */
-/** Grey to black ink, for the handwritten "Tachlit" word. */
-const grey2ink = (p: number) => `rgb(${mix(0xc9, 0x14, p)},${mix(0xcb, 0x14, p)},${mix(0xc9, 0x18, p)})`;
 const grey2green = (p: number) => `rgb(${mix(0xc9, 0x4f, p)},${mix(0xcb, 0xd1, p)},${mix(0xc9, 0x8b, p)})`;
 
 // Voice input in other windows can tell the mark it is listening.
