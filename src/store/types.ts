@@ -15,6 +15,8 @@ export type Task = {
   minute?: number;
   /** Where, when it was said ("לקנות חלב בסופר"). */
   place?: string;
+  /** Minutes before the start to remind; 0 = no reminder. Unset: 10 minutes. Set in the voice conversation. */
+  remindBefore?: number;
   /** Estimated minutes, feeds the load chip. */
   minutes: number;
   done: boolean;
