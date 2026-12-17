@@ -28,6 +28,8 @@ const END = Math.max(WORD_AT + WORD_STEP * WORD.length + WORD_LEN, PEN_AT + 200 
 const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2); // ease in-out, like cubic-bezier(.65,0,.35,1)
 const seg = (t: number, [a, b]: readonly [number, number]) => ease(Math.min(1, Math.max(0, (t - a) / (b - a))));
 const mix = (a: number, b: number, p: number) => Math.round(a + (b - a) * p);
+/** The pen writes grey first, then the ink settles in. */
+const grey2ink = (p: number) => `rgb(${mix(0xc9, 0x14, p)},${mix(0xcb, 0x14, p)},${mix(0xc9, 0x18, p)})`;
 /** Thin grey line that fills to the brand green (same mark as Logo.tsx). */
 /** Grey to black ink, for the handwritten "Tachlit" word. */
 const grey2ink = (p: number) => `rgb(${mix(0xc9, 0x14, p)},${mix(0xcb, 0x14, p)},${mix(0xc9, 0x18, p)})`;

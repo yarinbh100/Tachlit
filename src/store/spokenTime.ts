@@ -78,6 +78,7 @@ export function takeTime(input: string): TakenTime {
   const PART_TAIL = `(?:\\s+(${PART_RE}))?`;
 
   let m: RegExpMatchArray | null;
+  let zero = false;
   // 8:45, 08:45, 8.45 (dot only after a lead word), with an optional part of day
   if ((m = t.match(new RegExp(`${S}(?:${LEAD})?(\\d{1,2}):(\\d{2})${PART_TAIL}${E}`)))
     || (m = t.match(new RegExp(`${S}${LEAD}(\\d{1,2})\\.(\\d{2})${PART_TAIL}${E}`)))) {
@@ -89,6 +90,8 @@ export function takeTime(input: string): TakenTime {
       out.hour = out.part ? to24(h, out.part, false) : h;
       out.minute = min;
       out.exact = true;
+      // "08:45" written with a zero is the morning
+      zero = /^0\d/.test(m[1]);
       cut(m);
     }
   }
@@ -139,7 +142,7 @@ export function takeTime(input: string): TakenTime {
     }
   }
   out.text = t;
-  out.ambiguous = out.hour !== undefined && !out.part && out.hour >= 1 && out.hour <= 11;
+  out.ambiguous = out.hour !== undefined && !out.part && !zero && out.hour >= 1 && out.hour <= 11;
   return out;
 }
 
@@ -180,4 +183,20 @@ export function cleanTitle(s: string): string {
   const [first, ...rest] = t.split(' ');
   if (VERBS[first]) t = [VERBS[first], ...rest].join(' ');
   return t.replace(/\s+,/g, ',').replace(/^[\s,.:\-]+|[\s,.:\-]+$/g, '').replace(/\s+(עד|עד ל|עד יום|ל|ב|של|עם|ו|גם|את)$/, '').trim();
+}
+
+/**
+ * A clock time typed or left inside a title ("אוניברסיטת בר אילן 08:45", "פגישה בשעה 14:30").
+ * Only a written clock time (with ":" or "בשעה 8.30") counts, so "לקנות 2 חלב" or "ב-3 ילדים" stay as written.
+ * Returns the title without the time, and the time, so it can go to the time field.
+ */
+export function timeInTitle(title: string): { title: string; hour?: number; minute?: number } {
+  const tm = takeTime(title);
+  if (tm.hour === undefined || !tm.exact) return { title };
+  const rest = tm.text.replace(/\s+/g, ' ').trim();
+  // "08:00 - 16:00": a range is left for the person to read
+  if (/\d{1,2}:\d{2}/.test(rest) || /^[-–]|[-–]$/.test(rest)) return { title };
+  const clean = rest.replace(/\s+(בשעה|שעה|ב|ב-|ל|ל-|עד|מ|מ-)$/, '').replace(/^[\s,.:\-–]+|[\s,.:\-–]+$/g, '').trim();
+  if (!clean) return { title };
+  return { title: clean, hour: tm.hour, minute: tm.minute ?? 0 };
 }

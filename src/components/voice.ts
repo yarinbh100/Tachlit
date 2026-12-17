@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { markCountdown, markListening, markPulse } from './AddMark';
 import { mergeSegments, withBase } from './speechMerge';
+import { CLIPS, type Clip } from '../store/followUp';
 
 /**
  * One voice engine for every "add" window (16/12):
@@ -69,8 +70,6 @@ function primeSpeech() {
  * so the fixed lines of the voice conversation are recorded ahead in a male voice (BlueTTS, MIT; voice style from
  * LibriTTS-R, CC BY 4.0) and live in public/voice/. A line with no recording is said by the phone's voice.
  */
-export type Clip = 'when' | 'day' | 'hour' | 'part' | 'remind' | 'done';
-const CLIPS: Clip[] = ['when', 'day', 'hour', 'part', 'remind', 'done'];
 const clipUrl = (c: Clip) => `/voice/${c}.mp3`;
 let player: any = null;
 /** One audio element for every line: iPhone lets it play later only if a tap started it once. */
