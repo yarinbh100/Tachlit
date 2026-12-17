@@ -145,18 +145,18 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
     setTalk(t); setAsk(a); setReply(''); setPhase('ask');
     voice.stop(); voice.cancelCountdown();
     markListening(true);
-    const clip = a === 'when' ? (t.kind === 'event' ? 'day' : 'when') : a;
-    speak(question(a, t, today, new Date()).text, () => {
+    const q = question(a, t, today, new Date());
+    speak(q.text, () => {
       if (turn.current !== my) return;
       setPhase('listen');
       voice.start();
-    }, clip);
+    }, q.clip);
   };
 
   /** An answer, said or tapped: the next missing thing is asked, or it saves. */
   const onAnswer = (said: string) => {
     if (!talk || !ask) return;
-    const t2 = answer(talk, ask, said);
+    const t2 = answer(talk, ask, said, today, new Date());
     const a2 = nextAsk(t2, today, new Date());
     if (a2) askNow(t2, a2);
     else { turn.current += 1; voice.stop(); setTalk(t2); setAsk(undefined); setReply(''); setFinish(true); }
@@ -220,7 +220,7 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
         {talk ? (
           <TalkCard
             rows={talkRows(k, task, ev, talk, today)}
-            active={ask === 'when' ? 'מתי' : ask === 'hour' || ask === 'part' ? 'שעה' : ask === 'remind' ? 'תזכורת' : undefined}
+            active={ask === 'when' ? 'מתי' : ask === 'hour' || ask === 'exact' || ask === 'part' ? 'שעה' : ask === 'remind' ? 'תזכורת' : undefined}
             q={ask ? question(ask, talk, today, new Date()) : undefined}
             reply={reply}
             onPick={onAnswer}
@@ -282,7 +282,7 @@ function talkRows(k: Kind, task: ReturnType<typeof toTasks>[number] | undefined,
   ];
   const rows: TalkRowT[] = [
     { label: 'מתי', value: task?.inbox ? 'בלי תאריך' : task && (task.saidDate || task.hour !== undefined || talk.asked.includes('when')) ? dayLabel(task.date, today) : undefined },
-    { label: 'שעה', value: task?.hour !== undefined ? hm(task.hour, task.minute ?? 0) : task?.inbox || talk.asked.includes('when') ? 'בלי שעה' : undefined },
+    { label: 'שעה', value: task?.hour !== undefined ? hm(task.hour, task.minute ?? 0) : task?.inbox || talk.noTime ? 'בלי שעה' : undefined },
   ];
   if (task?.hour !== undefined) rows.push({ label: 'תזכורת', value: talk.remind === undefined ? undefined : talk.remind === 0 ? 'בלי' : `${aheadText(talk.remind)} לפני` });
   return rows;

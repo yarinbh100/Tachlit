@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { loadByDay } from '../store/logic';
 import { parseQuick } from '../store/parse';
+import { timeInTitle } from '../store/spokenTime';
 import { addDays, formatDM, fromKey, hebrewDayLetters } from '../store/dates';
 import { useStore } from '../store/store';
 import type { Task } from '../store/types';
@@ -64,13 +65,15 @@ export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProjec
 
   // What the text itself says (new tasks only; an edit keeps the title as typed).
   const parsed = task ? undefined : parseQuick(title, today, state.people.map((p) => p.name), state.learned, new Date());
+  // Editing: a clock time typed into the name ("... 08:45") moves to the time, and is cut from the name on save.
+  const typed = task ? timeInTitle(title) : undefined;
   const eff = {
-    title: (parsed?.title ?? title).trim(),
+    title: (parsed?.title ?? typed?.title ?? title).trim(),
     world: world ?? parsed?.world ?? 'personal',
     priority: priority ?? parsed?.priority ?? 0,
     date: date ?? parsed?.date ?? today,
-    hour: hour === null ? undefined : hour ?? parsed?.hour,
-    minute: hour === null ? undefined : hour !== undefined ? minute ?? 0 : parsed?.minute,
+    hour: typed?.hour ?? (hour === null ? undefined : hour ?? parsed?.hour),
+    minute: typed?.hour !== undefined ? typed.minute : hour === null ? undefined : hour !== undefined ? minute ?? 0 : parsed?.minute,
     minutes: minutes ?? parsed?.minutes ?? 30,
     person: person || parsed?.personName || '',
     place: place || parsed?.place || '',
@@ -107,7 +110,7 @@ export function TaskEditor({ visible, onClose, task, defaultWorld, defaultProjec
     setFilled(f);
   };
 
-  const setTime = (h: number | null, m?: number) => { setHour(h); setMinute(h === null ? undefined : m ?? 0); setFilled((f) => f.filter((x) => x !== 'hour')); };
+  const setTime = (h: number | null, m?: number) => { if (typed?.hour !== undefined) setTitle(typed.title); setHour(h); setMinute(h === null ? undefined : m ?? 0); setFilled((f) => f.filter((x) => x !== 'hour')); };
   const pickDay = (k: string) => { setDate(k); setFilled((f) => f.filter((x) => x !== 'date')); };
   const minuteItems = MIN5.includes(eff.minute ?? 0) ? MIN5 : [...MIN5, eff.minute!].sort((a, b) => a - b);
   const timed = eff.hour !== undefined;
