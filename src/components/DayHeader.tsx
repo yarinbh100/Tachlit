@@ -79,12 +79,12 @@ export function rainSoon(w: Weather | undefined, fromHour: number) {
 
 /**
  * The mark beside the title draws itself like the add window (16/12): the green check first,
- * a thin grey line closes the ring and fills to black. It holds about 3 seconds, fades, and draws again,
+ * a thin grey line closes the ring and fills to green. It holds about 3 seconds, fades, and draws again,
  * for as long as the app is open. Paused while the app is in the background; still under reduce motion.
  */
-const RING = 2 * Math.PI * 31;
-const CHECK = 'M27 41l9 9 18-20';
-const CHECK_LEN = 40;
+const RING = 2 * Math.PI * 34;
+const CHECK = 'M25 41l10 10 20-22';
+const CHECK_LEN = 46;
 const CHECK_AT = [300, 1500] as const;
 const RING_AT = [1100, 3100] as const;
 const FILL_AT = [2300, 3800] as const;
@@ -93,7 +93,8 @@ const CYCLE = DRAWN + HOLD + FADE;
 const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 const seg = (t: number, [a, b]: readonly [number, number]) => ease(Math.min(1, Math.max(0, (t - a) / (b - a))));
 const mix = (a: number, b: number, p: number) => Math.round(a + (b - a) * p);
-const grey2ink = (p: number) => `rgb(${mix(0xc9, 0x14, p)},${mix(0xcb, 0x14, p)},${mix(0xc9, 0x18, p)})`;
+/** Thin grey line that fills to the brand green (same mark as Logo.tsx). */
+const grey2green = (p: number) => `rgb(${mix(0xc9, 0x4f, p)},${mix(0xcb, 0xd1, p)},${mix(0xc9, 0x8b, p)})`;
 
 export function DrawingMark({ size, kick }: { size: number; kick: number }) {
   const tl = useRef(new Animated.Value(0)).current;
@@ -119,9 +120,9 @@ export function DrawingMark({ size, kick }: { size: number; kick: number }) {
   const opacity = at > DRAWN + HOLD ? 1 - (at - DRAWN - HOLD) / FADE : 1;
   return (
     <Svg width={size} height={size} viewBox="0 0 80 80" style={{ opacity }} accessibilityLabel="Tachlit">
-      <Circle cx={40} cy={40} r={31} fill="none" stroke={grey2ink(fill)} strokeWidth={1.5 + 7 * fill} strokeLinecap="round"
+      <Circle cx={40} cy={40} r={34} fill="none" stroke={grey2green(fill)} strokeWidth={1.5 + 3.5 * fill} strokeLinecap="round"
         strokeDasharray={`${RING} ${RING}`} strokeDashoffset={RING * (1 - seg(at, RING_AT))} transform="rotate(-40 40 40)" />
-      <Path d={CHECK} fill="none" stroke={BRAND_GREEN} strokeWidth={9.5} strokeLinecap="round" strokeLinejoin="round"
+      <Path d={CHECK} fill="none" stroke={BRAND_GREEN} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round"
         strokeDasharray={`${CHECK_LEN} ${CHECK_LEN}`} strokeDashoffset={CHECK_LEN * (1 - seg(at, CHECK_AT))} />
     </Svg>
   );
