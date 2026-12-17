@@ -24,7 +24,7 @@ const FEATURES: { key: string; label: string; desc: string; icon?: string }[] = 
   { key: 'projects', label: 'פרויקטים', desc: 'מעקב עם רמזור וצעד הבא' },
   { key: 'people', label: 'אנשים', desc: 'פרופילים, סגירת לולאה וקשר כהרגל' },
   { key: 'money', label: 'כסף', desc: 'כמה נשאר עד החיוב הבא, ולאן הולך הכסף' },
-  { key: 'health', label: 'בריאות וכושר', desc: 'תרופות, אימונים, שינה, תורים. נשמר רק במכשיר' },
+  { key: 'health', label: 'בריאות וכושר', desc: 'תרופות, אימונים, שינה, תורים' },
   { key: 'morning', label: 'הבוקר שלך', desc: 'מסך פתיחה פעם ביום: משפט אחד, ציר היום ודבר אחד' },
   { key: 'biz', label: 'עסקים', desc: 'Juice Lab ותומר לנדאו בדף נפרד, עם גבול אחרי שעות' },
   { key: 'summary', label: 'סיכום ערב', desc: 'כפתור סיכום במסך היום מ-18:00' },

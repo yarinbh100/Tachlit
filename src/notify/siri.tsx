@@ -13,7 +13,8 @@ import { useMoney } from '../money/store';
 import { isCardSms, parseCardSms } from '../money/sms';
 
 const FN = 'https://ysdnfthbmqysppusvxhi.supabase.co/functions/v1/push';
-const KEY = 'tachlit/capture/v1';
+export const CAPTURE_KEY = 'tachlit/capture/v1';
+const KEY = CAPTURE_KEY;
 const web = Platform.OS === 'web' && typeof window !== 'undefined';
 export const captureUrl = (token: string) => `${FN}?a=capture&t=${token}`;
 export async function ensureCaptureToken() {

@@ -169,7 +169,7 @@ function Profile({ id, onClose }: { id: string; onClose: () => void }) {
         )}
         {p.notes ? (
           <View style={[s.tile, { borderTopColor: '#7A55C8' }]}>
-            <T style={s.tileH}>הערות אישיות · רק במכשיר הזה</T>
+            <T style={s.tileH}>הערות אישיות</T>
             <T style={s.small}>{p.notes}</T>
           </View>
         ) : null}
@@ -229,7 +229,7 @@ function PersonEditor({ visible, person, onClose }: { visible: boolean; person?:
         {[7, 14, 30, 60].map((n) => <Chip key={n} label={EVERY[n]} active={v.contactEvery === n} onPress={() => { setV({ ...v, contactEvery: n }); unfill('every'); }} />)}
         {v.contactEvery && !EVERY[v.contactEvery] ? <Chip label={`כל ${v.contactEvery} ימים`} active /> : null}
       </Row>
-      <TextInput value={v.notes ?? ''} onChangeText={(notes) => setV({ ...v, notes })} placeholder="הערות אישיות (נשמרות רק במכשיר)" placeholderTextColor={colors.muted} style={[s.input, { minHeight: 70 }]} multiline />
+      <TextInput value={v.notes ?? ''} onChangeText={(notes) => setV({ ...v, notes })} placeholder="הערות אישיות" placeholderTextColor={colors.muted} style={[s.input, { minHeight: 70 }]} multiline />
       {filled.length > 0 && <T style={{ fontSize: 12, color: colors.muted }}>מה שירוק מילאתי לפי מה שאמרת. נגיעה משנה.</T>}
       <Btn label="שמור" onPress={() => { if (!v.name?.trim()) return; dispatch({ type: 'upsertPerson', p: { ...v, name: v.name.trim() } as any }); onClose(); }} />
       {person && <Btn dark={false} label="מחק" onPress={() => { dispatch({ type: 'deletePerson', id: person.id }); onClose(); }} />}
