@@ -68,7 +68,7 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
   useEffect(() => {
     if (visible) { setText(''); setKind(undefined); setAutoSend(false); }
     setTalk(undefined); setAsk(undefined); setReply(''); setFinish(false); turn.current += 1;
-    if (visible) preloadVoice(['מתי?', 'להזכיר לך לפני?', 'באיזה יום?', 'באיזו שעה?']);
+    if (visible) preloadVoice();
   }, [visible]);
   useEffect(() => { if (!talkOn.current) setKind(undefined); }, [text]);
 
@@ -124,13 +124,13 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
       const { why, saidDate, ...rest } = task;
       const t = { ...rest, remindBefore: rest.hour !== undefined ? talk?.remind : undefined };
       dispatch({ type: 'addTask', task: t });
-      if (talk) speak(`סגור, ${t.inbox ? 'בלי תאריך' : dayLabel(t.date, today)}${t.hour !== undefined ? ` ב-${hm(t.hour, t.minute ?? 0)}` : ''}`);
+      if (talk) speak(`סגור, ${t.inbox ? 'בלי תאריך' : dayLabel(t.date, today)}${t.hour !== undefined ? ` ב-${hm(t.hour, t.minute ?? 0)}` : ''}`, undefined, 'done');
       onSaved(`נכנס ל${t.inbox ? 'איסוף' : 'משימות'}, ${t.inbox ? 'בלי תאריך' : dayLabel(t.date, today)}${t.hour !== undefined ? ` ב-${hm(t.hour, t.minute ?? 0)}` : ''}`);
     } else if (k === 'event' && ev) {
       const date = ev.date ?? today, hour = ev.hour ?? 9, minute = ev.minute ?? 0;
       dispatch({ type: 'upsertEvent', e: { title: ev.title, date, hour, minute, minutes: ev.minutes ?? 60, place: ev.place, world: evWorld } });
       onSaved(`נכנס ליומן, ${dayLabel(date, today)} ב-${hm(hour, minute)}`);
-      if (talk) speak(`סגור, ${dayLabel(date, today)} ב-${hm(hour, minute)}`);
+      if (talk) speak(`סגור, ${dayLabel(date, today)} ב-${hm(hour, minute)}`, undefined, 'done');
     } else if (k === 'money' && money) {
       md({ type: 'addTx', tx: { kind: money.kind, amount: money.amount, category: money.category, wallet: money.wallet, merchant: money.merchant, date: today, hour: new Date().getHours() } });
       onSaved(`נרשם בכסף: ₪${money.amount.toLocaleString('he-IL')} ${money.merchant ?? money.category}`);
@@ -145,11 +145,12 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
     setTalk(t); setAsk(a); setReply(''); setPhase('ask');
     voice.stop(); voice.cancelCountdown();
     markListening(true);
+    const clip = a === 'when' ? (t.kind === 'event' ? 'day' : 'when') : a;
     speak(question(a, t, today, new Date()).text, () => {
       if (turn.current !== my) return;
       setPhase('listen');
       voice.start();
-    });
+    }, clip);
   };
 
   /** An answer, said or tapped: the next missing thing is asked, or it saves. */

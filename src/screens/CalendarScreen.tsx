@@ -11,7 +11,7 @@ import { TaskEditor } from '../components/TaskSheets';
 import { upcoming } from '../study/logic';
 import { useStudy } from '../study/store';
 import { academicOn } from '../study/academic';
-import { Sheet } from '../components/Sheet';
+import { ON_GLASS, Sheet } from '../components/Sheet';
 import { Btn, Chip, Row, T } from '../components/ui';
 import { addDays, formatDM, fromKey, hebrewDayLetters, weekOf } from '../store/dates';
 import { holidaysOn } from '../store/holidays';
@@ -600,11 +600,11 @@ function EventEditor({ e, onClose, onSave, onDelete }: { e: Partial<CalEvent> | 
     setFilled(f);
   };
   return (
-    <Sheet visible onClose={onClose} title={e.id ? 'אירוע' : 'אירוע חדש'} mark={!e.id}>
+    <Sheet visible onClose={onClose} title={e.id ? 'עריכת אירוע' : 'אירוע חדש'} glass>
       <NameWithMic value={v.title ?? ''} onChangeText={(title) => set({ title }, 'title')} onHeard={heard} filled={filled.includes('title')}
-        placeholder="מה?" label="מה האירוע" autoFocus={!e.id} hint="אפשר להגיד מה, מתי, איפה וכמה זמן" example="פגישה עם דני מחר בשלוש וחצי בקפה ג׳ו לשעה" />
+        placeholder="מה?" label="מה האירוע" autoFocus={!e.id} quiet inputStyle={[ON_GLASS, { borderRadius: 18 }]} hint="אפשר להגיד מה, מתי, איפה וכמה זמן" example="פגישה עם דני מחר בשלוש וחצי בקפה ג׳ו לשעה" />
       <TextInput value={v.place ?? ''} onChangeText={(place: string) => set({ place }, 'place')} placeholder="איפה (לא חובה)" placeholderTextColor={colors.muted}
-        style={[s.input, filled.includes('place') && s.filledInput]} />
+        style={[s.input, ON_GLASS, { borderRadius: 18 }, filled.includes('place') && s.filledInput]} />
       <TimePick date={v.date} hour={v.hour} minute={v.minute} minutes={v.minutes} events={state.events} today={today} skipId={e.id}
         green={{ date: filled.includes('date'), hour: filled.includes('hour'), minutes: filled.includes('minutes') }}
         onChange={(p) => { setV((x) => ({ ...x, ...p })); setFilled((f) => f.filter((k) => !(('date' in p && k === 'date') || ('hour' in p && k === 'hour') || ('minutes' in p && k === 'minutes')))); }} />

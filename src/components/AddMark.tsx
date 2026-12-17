@@ -21,7 +21,9 @@ const RING_AT = [1100, 3100] as const;
 const FILL_AT = [2300, 3800] as const;
 const WORD_AT = 2900, WORD_STEP = 90, WORD_LEN = 1800;
 const GLOW_AT = 3300;
-const END = WORD_AT + WORD_STEP * WORD.length + WORD_LEN;
+// Inline (edit windows, 17/12): "Tachlit" sits beside the mark and a green dot writes it left to right, grey to ink.
+const PEN_AT = 3200, PEN_LEN = 1600, INK_STEP = 200, INK_LEN = 900;
+const END = Math.max(WORD_AT + WORD_STEP * WORD.length + WORD_LEN, PEN_AT + 200 + INK_STEP * WORD.length + INK_LEN);
 
 const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2); // ease in-out, like cubic-bezier(.65,0,.35,1)
 const seg = (t: number, [a, b]: readonly [number, number]) => ease(Math.min(1, Math.max(0, (t - a) / (b - a))));
@@ -36,6 +38,12 @@ export function markListening(on: boolean) {
   listening = on;
   subs.forEach(f => f(on));
 }
+/** True while a voice input is listening (for a small "מקשיב" label beside the mark). */
+export function useMarkListening() {
+  const [on, setOn] = useState(listening);
+  useEffect(() => { subs.add(setOn); return () => { subs.delete(setOn); }; }, []);
+  return on;
+}
 // The quiet countdown (0..1): the ring fills green and the window sends when it closes.
 const cdSubs = new Set<(p: number) => void>();
 export function markCountdown(p: number) { cdSubs.forEach(f => f(p)); }
@@ -43,7 +51,8 @@ export function markCountdown(p: number) { cdSubs.forEach(f => f(p)); }
 const pulseSubs = new Set<() => void>();
 export function markPulse() { pulseSubs.forEach(f => f()); }
 
-export function AddMark({ size = 58, live, word = true }: { size?: number; live?: boolean; word?: boolean }) {
+export function AddMark({ size = 58, live, word = true, inline }: { size?: number; live?: boolean; word?: boolean; inline?: boolean }) {
+  const [wordW, setWordW] = useState(0);
   const tl = useRef(new Animated.Value(0)).current;
   const [t, setT] = useState(0);
   const glowIn = useRef(new Animated.Value(0)).current;
@@ -106,7 +115,7 @@ export function AddMark({ size = 58, live, word = true }: { size?: number; live?
   const showPill = talking || cd > 0;
 
   return (
-    <View style={s.wrap} pointerEvents="none" accessibilityLabel="Tachlit">
+    <View style={[s.wrap, inline && s.inline]} pointerEvents="none" accessibilityLabel="Tachlit">
       <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
         <Animated.View style={[s.glow, {
           width: glowD, height: glowD, borderRadius: glowD / 2,
@@ -125,13 +134,36 @@ export function AddMark({ size = 58, live, word = true }: { size?: number; live?
             strokeDasharray={`${CHECK_LEN} ${CHECK_LEN}`} strokeDashoffset={CHECK_LEN * (1 - check)} />
         </Svg>
       </View>
-      {word && showPill && (
+      {inline && (() => {
+        const pen = seg(t, [PEN_AT, PEN_AT + PEN_LEN]);
+        const fs = Math.round(size * 0.66);
+        return (
+          <View style={{ height: fs * 1.3, justifyContent: 'center' }}>
+            {/* measure the full word once, then reveal it from the left */}
+            <View style={[s.word, { position: 'absolute', opacity: 0 }]} onLayout={(e) => setWordW(e.nativeEvent.layout.width)}>
+              {WORD.split('').map((c, i) => <Text key={i} style={[s.pen, { fontSize: fs }]}>{c}</Text>)}
+            </View>
+            <View style={{ width: wordW ? wordW * pen : 0, overflow: 'hidden', height: fs * 1.3, justifyContent: 'center' }}>
+              <View style={[s.word, { width: wordW || undefined }]}>
+                {WORD.split('').map((c, i) => {
+                  const ink = seg(t, [PEN_AT + 200 + i * INK_STEP, PEN_AT + 200 + i * INK_STEP + INK_LEN]);
+                  return <Text key={i} style={[s.pen, { fontSize: fs, color: grey2ink(ink) }]}>{c}</Text>;
+                })}
+              </View>
+            </View>
+            {pen > 0 && pen < 1 && (
+              <View style={[s.penDot, { left: wordW * pen - 3.5 }, Platform.OS === 'web' ? ({ boxShadow: '0 0 10px 3px rgba(79,209,139,0.55)' } as any) : null]} />
+            )}
+          </View>
+        );
+      })()}
+      {!inline && word && showPill && (
         <View style={s.pill} accessibilityLiveRegion="polite">
           <View style={s.dot} />
           <Text style={s.pillT}>{cd > 0 ? 'שולח בשקט...' : 'מקשיב'}</Text>
         </View>
       )}
-      {word && !showPill && (
+      {!inline && word && !showPill && (
         <View style={s.word}>
           {WORD.split('').map((c, i) => {
             const p = seg(t, [WORD_AT + i * WORD_STEP, WORD_AT + i * WORD_STEP + WORD_LEN]);
@@ -147,6 +179,9 @@ export function AddMark({ size = 58, live, word = true }: { size?: number; live?
 
 const s = StyleSheet.create({
   wrap: { alignItems: 'center', gap: 6 },
+  inline: { flexDirection: 'row', direction: 'ltr', gap: 9 } as any,
+  pen: { fontWeight: '800', color: '#141418', letterSpacing: 0.3 },
+  penDot: { position: 'absolute', top: '50%', marginTop: -3.5, width: 7, height: 7, borderRadius: 4, backgroundColor: BRAND_GREEN, shadowColor: BRAND_GREEN, shadowOpacity: 0.8, shadowRadius: 6, shadowOffset: { width: 0, height: 0 } },
   glow: {
     position: 'absolute', borderColor: 'rgba(79,209,139,0.55)',
     shadowColor: BRAND_GREEN, shadowOpacity: 0.7, shadowOffset: { width: 0, height: 0 },
