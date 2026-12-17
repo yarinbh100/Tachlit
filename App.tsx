@@ -183,7 +183,7 @@ function Shell() {
       case 'study': return [{ label: 'סשן פוקוס', run: jump('study', 'study:focus') }, { label: 'מבחנים', run: jump('study', 'study:exams') }];
       case 'habits': return [{ label: 'הרגל חדש', run: jump('habits', 'habits:add') }];
       case 'money': return [{ label: 'הוצאה חדשה', run: jump('money', 'money:add') }, { label: 'תנועות', run: jump('money', 'money:tx') }];
-      case 'health': return [{ label: 'תרופות', run: jump('health', 'health:meds') }, { label: 'אימון', run: jump('health', 'health:work') }, { label: 'תור לרופא', run: jump('health', 'health:appt') }];
+      case 'health': return [{ label: 'תרופות', run: jump('health', 'health:meds') }, { label: 'אימון', run: jump('health', 'health:work') }, { label: 'תור לרופא', run: jump('health', 'health:appt') }, { label: 'שעון מעורר', run: jump('health', 'health:sleep') }];
       case 'more': return [{ label: 'תיבת איסוף', run: jump('inbox') }, { label: 'חיפוש בהיסטוריה', run: jump('search') }, { label: 'הגדרות', run: jump('settings') }].filter((q) => q.label !== 'תיבת איסוף' || more.some((m) => m.key === 'inbox'));
       default: return [];
     }

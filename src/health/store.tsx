@@ -18,7 +18,17 @@ export type HealthState = {
   sleepGoal: number; weeklyGoal: number;
   /** Daily numbers that arrived from Apple Health (through the iPhone shortcut). */
   apple?: Record<string, AppleDay>;
+  wake?: Wake;
+  /** Home, saved once from GPS. */
+  home?: Geo;
+  /** Places found for task and event addresses (address text → point). null = not found. */
+  geo?: Record<string, Geo | null>;
+  /** Driving minutes between two points ("lat,lon>lat,lon"), estimated or set by hand. */
+  drive?: Record<string, { min: number; hand?: boolean }>;
 };
+/** The wake-up alarm. Saved here, rung by the iPhone Clock app through a shortcut. */
+export type Wake = { on: boolean; hour: number; minute: number; days: number[]; clockLinked?: boolean; sentAt?: string };
+export type Geo = { lat: number; lon: number };
 export type AppleDay = { steps?: number; energy?: number; weight?: number; workout?: number; sleep?: number; hr?: number; at: number };
 
 const KEY = 'tachlit/health/v1';
@@ -43,7 +53,9 @@ type A =
   | { type: 'checkDone'; id: string; day: string }
   | { type: 'delCheckup'; id: string }
   | { type: 'appleDay'; date: string; v: Omit<AppleDay, 'at'> }
-  | { type: 'set'; patch: Partial<Pick<HealthState, 'sleepGoal' | 'weeklyGoal'>> };
+  | { type: 'set'; patch: Partial<Pick<HealthState, 'sleepGoal' | 'weeklyGoal' | 'wake' | 'home'>> }
+  | { type: 'geo'; key: string; g: Geo | null }
+  | { type: 'drive'; key: string; min: number; hand?: boolean };
 
 function reducer(s: HealthState, a: A): HealthState {
   switch (a.type) {
@@ -87,6 +99,11 @@ function reducer(s: HealthState, a: A): HealthState {
       return next;
     }
     case 'set': return { ...s, ...a.patch };
+    case 'geo': return { ...s, geo: Object.fromEntries(Object.entries({ ...s.geo, [a.key]: a.g }).slice(-200)) };
+    case 'drive': {
+      if (!a.hand && s.drive?.[a.key]?.hand) return s;
+      return { ...s, drive: Object.fromEntries(Object.entries({ ...s.drive, [a.key]: { min: a.min, hand: a.hand } }).slice(-300)) };
+    }
   }
 }
 

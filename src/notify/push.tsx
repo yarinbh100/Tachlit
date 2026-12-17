@@ -14,6 +14,7 @@ const KEY = 'tachlit/push/v1';
 
 type Saved = { token: string; endpoint: string; key?: string };
 import { buildSchedule, type Item } from './schedule';
+import { wakeItems } from '../health/wake';
 
 const web = Platform.OS === 'web' && typeof window !== 'undefined';
 export const pushSupported = () => web && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -151,7 +152,7 @@ export function PushScheduler() {
       saved = await refreshSubscription(saved).catch(() => saved!);
       saved = await ensureKey(saved).catch(() => saved!);
       if (!saved.key) return;
-      const items = buildSchedule(state, medTimes);
+      const items = [...buildSchedule(state, medTimes), ...wakeItems(state, h)].sort((a, b) => a.at.localeCompare(b.at)).slice(0, 320);
       const next = JSON.stringify(items);
       if (next === sig.current) return;
       try {
@@ -160,7 +161,7 @@ export function PushScheduler() {
       } catch {}
     }, 2500);
     return () => clearTimeout(id);
-  }, [state, ready, medTimes.join(',')]);
+  }, [state, ready, medTimes.join(','), h.wake, h.home, h.drive, h.geo, h.sleepGoal]);
   // Refresh the 7-day window once an hour while open.
   const [, tick] = useState(0);
   useEffect(() => { const i = setInterval(() => tick((x) => x + 1), 3600e3); return () => clearInterval(i); }, []);
