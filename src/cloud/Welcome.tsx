@@ -280,7 +280,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
         <Field label="סיסמה" value={pw} onChange={(v) => { setPw(v); setErr({}); }} secure={!show} error={err.pw} />
         <Field label="אישור הסיסמה" value={pw2} onChange={(v) => { setPw2(v); setErr({}); }} secure={!show} error={err.pw2} onSubmit={create} />
         <Check on={show} label="הצגת הסיסמה" onToggle={() => setShow(!show)} />
-        <T style={s.small}>הסיסמה גם מצפינה את הנתונים שלך. אם תשכח אותה, הגיבוי בענן לא ייפתח, אבל מה שבמכשיר נשאר.</T>
+        <T style={s.small}>הכל נשמר בחשבון שלך. מתחברים מכל מכשיר, והמשימות שם.</T>
         {actions(<Filled label="הבא" onPress={create} busy={busy} />, <Text_ label="יש לי חשבון" onPress={() => go('email')} />)}
       </>
     );
@@ -292,7 +292,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
           {cloud.session?.user.email ? <AccountChip email={cloud.session.user.email} onPress={() => {}} /> : null}
           <T style={s.sub}>{first
             ? 'כל מה שעולה לענן מוצפן, ורק אתה יכול לפתוח אותו. בחר סיסמה להצפנה. גוגל לא רואה אותה, וגם אנחנו לא.'
-            : 'הזן את סיסמת ההצפנה שבחרת, כדי לפתוח את הגיבוי במכשיר הזה.'}</T>
+            : 'הגיבוי הקודם נעול בסיסמת ההצפנה שבחרת. מזינים אותה פעם אחת, ומאז מספיק להתחבר.'}</T>
         </>)}
         <Field label={first ? 'סיסמת הצפנה' : 'הזן את סיסמת ההצפנה'} value={pw} onChange={(v) => { setPw(v); setErr({}); }} secure={!show} error={err.pw} autoFocus onSubmit={first ? undefined : savePass} />
         {first && <Field label="אישור הסיסמה" value={pw2} onChange={(v) => { setPw2(v); setErr({}); }} secure={!show} error={err.pw2} onSubmit={savePass} />}
@@ -306,7 +306,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
     body = (
       <>
         {head(sent ? 'בדוק את המייל' : 'כמעט סיימנו', sent ? `שלחנו קישור לאיפוס סיסמה ל-${email.trim()}.` : `שלחנו מייל אישור ל-${email.trim()}. לחץ על הקישור שבו וחזור לכאן כדי להיכנס.`)}
-        {sent && <T style={s.small}>שים לב: סיסמה חדשה לא פותחת גיבוי שהוצפן בסיסמה הישנה. מה שבמכשיר הזה נשמר.</T>}
+        
         {actions(<Filled label="לכניסה" onPress={() => { setPw(''); go('password'); }} />, <Text_ label="המשך בלי חשבון" onPress={onDone} />)}
       </>
     );

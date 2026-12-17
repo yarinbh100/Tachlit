@@ -9,7 +9,8 @@ import { decrypt, deriveKey, encrypt, hasCrypto, weakPassword } from '../platfor
 
 const CFG = 'tachlit/cloud/config';
 const META = 'tachlit/cloud/meta';
-/** End-to-end key, derived from the password on this device. The server stores only ciphertext. */
+/** Key of the old end-to-end encrypted backups (derived from a password). Only needed to open a backup saved that way:
+ *  new backups are stored as is, guarded by the account (RLS), so signing in alone brings everything back. */
 const EK = 'tachlit/cloud/ek';
 
 type Config = { url: string; anonKey: string };
@@ -82,7 +83,7 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
     ek.current = k; setHasKey(true);
     await AsyncStorage.setItem(EK, k);
   };
-  const seal = async (v: unknown) => ({ enc: 1, d: await encrypt(ek.current!, JSON.stringify(v)) });
+  const seal = async (v: unknown) => v;
   const open = async (v: any) => (v?.enc ? JSON.parse(await decrypt(ek.current!, v.d)) : v);
   const meta = useRef<Meta>({});
   const applyingRemote = useRef(false);
@@ -120,13 +121,18 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
   }, [config]);
 
   const pullRef = useRef<() => Promise<void>>(async () => {});
+  /** The cloud copy was read in this session (or there is none). Until then nothing is uploaded. */
+  const pulledOnce = useRef(false);
+  /** The cloud copy is an old encrypted backup this device can't open yet: never overwrite it. */
+  const [locked, setLocked] = useState(false);
+  useEffect(() => { pulledOnce.current = false; setLocked(false); }, [session?.user.id]);
   const push = useCallback(async (initial = false) => {
     const c = client.current;
     const uid = session?.user.id;
-    if (!c || !uid || !ek.current) return;
-    // A device that never synced (new install, cleared storage) must read the backup first,
-    // or its empty state would overwrite everything saved in the cloud.
-    if (!initial && !meta.current.syncedAt) return pullRef.current();
+    if (!c || !uid) return;
+    // Read the backup first (new install, cleared storage, signed in again),
+    // or this device's state could overwrite everything saved in the cloud.
+    if (!initial && !pulledOnce.current) return pullRef.current();
     setStatus('syncing');
     const { data, error: e } = await c.from('user_state')
       .upsert({ user_id: uid, app: await seal(stripPrivate(latest.current.state)), money: await seal(latest.current.m), updated_at: new Date().toISOString() })
@@ -141,11 +147,13 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
   const pull = useCallback(async () => {
     const c = client.current;
     const uid = session?.user.id;
-    if (!c || !uid || !ek.current) return;
+    if (!c || !uid) return;
     setStatus('syncing');
     const { data: row, error: e } = await c.from('user_state').select('app, money, updated_at').eq('user_id', uid).maybeSingle();
     if (e) { setStatus('error'); setError(e.message); return; }
-    if (!row) return push(true); // first device: upload
+    if (!row) { pulledOnce.current = true; return push(true); } // first device: upload
+    const sealed = !!row.app?.enc || !!row.money?.enc;
+    if (sealed && !ek.current) { setLocked(true); setHasBackup(true); setStatus('synced'); return; } // asks for the old password once
     let data: { app: any; money: any; updated_at: string };
     try { data = { ...row, app: await open(row.app), money: await open(row.money) }; }
     catch {
@@ -157,9 +165,8 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
       } else setError('הסיסמה לא פותחת את ההצפנה. התנתק והתחבר מחדש עם הסיסמה הנכונה');
       return;
     }
-    // A backup saved before end-to-end encryption is still readable on the server: re-upload it sealed.
-    const legacy = !row.app?.enc || !row.money?.enc;
-    if (legacy) setTimeout(() => { push(); }, 1500);
+    pulledOnce.current = true;
+    setLocked(false);
     // First sync on this device: the backup always wins over whatever the new install holds.
     const firstSync = !meta.current.syncedAt;
     const remoteNewer = firstSync || data.updated_at > meta.current.syncedAt!;
@@ -171,24 +178,21 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
       setLastSync(data.updated_at);
       setStatus('synced');
       setTimeout(() => { applyingRemote.current = false; }, 0);
+      // An old encrypted backup, now opened: store it as is, so the next sign-in needs nothing more.
+      if (sealed) setTimeout(() => { push(); }, 1500);
     } else if (meta.current.dirty && !firstSync) {
       // both changed: this device wins (last write wins), simple and predictable for one user
       await push();
-    } else setStatus('synced');
+    } else {
+      if (sealed) await push();
+      else setStatus('synced');
+    }
   }, [session, push]);
   pullRef.current = pull;
 
-  // signed in but no key yet: does a backup exist? (choose vs. enter the encryption password)
+  // pull on sign-in, after an old password is entered, and every 2 minutes
   useEffect(() => {
-    const c = client.current;
-    if (!c || !session || hasKey) return;
-    c.from('user_state').select('user_id').eq('user_id', session.user.id).maybeSingle()
-      .then(({ data }) => setHasBackup(!!data), () => setHasBackup(undefined));
-  }, [session, hasKey]);
-
-  // pull on sign-in and every 2 minutes
-  useEffect(() => {
-    if (!session || !ready || !hasKey) return;
+    if (!session || !ready) return;
     pull();
     const t = setInterval(() => { if (!meta.current.dirty) pull(); }, 120_000);
     return () => clearInterval(t);
@@ -249,8 +253,12 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
       setError(undefined);
       await saveKey(passphrase, email);
     },
-    signOut: async () => { await client.current?.auth.signOut(); ek.current = null; setHasKey(false); await AsyncStorage.removeItem(EK); },
-    needsKey: !!session && !hasKey,
+    signOut: async () => {
+      await client.current?.auth.signOut(); ek.current = null; setHasKey(false); await AsyncStorage.removeItem(EK);
+      // next sign-in reads the cloud first, whatever this device holds
+      saveMeta({ syncedAt: undefined });
+    },
+    needsKey: !!session && locked && !hasKey,
     unlock: async (password) => {
       const email = session?.user.email;
       if (!email) return 'צריך להתחבר';
@@ -266,7 +274,7 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
       if (e) throw new Error(e.message);
       return data;
     },
-  }), [config, session, status, error, lastSync, pull, hasKey, authReady, googleEnabled, hasBackup]);
+  }), [config, session, status, error, lastSync, pull, hasKey, locked, authReady, googleEnabled, hasBackup]);
 
   return <CloudCtx.Provider value={value}>{children}</CloudCtx.Provider>;
 }

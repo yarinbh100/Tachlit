@@ -1,5 +1,5 @@
 // Tachlit service worker: fast start from cache, offline shell, push notifications, and tap-to-open.
-const CACHE = 'tachlit-v3';
+const CACHE = 'tachlit-v4';
 
 self.addEventListener('install', (e) => {
   self.skipWaiting();
@@ -35,8 +35,8 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // The page itself: open the saved copy at once, and fetch the new one in the background for next time.
-  // The first time (nothing saved), wait for the network as usual.
+  // The page itself: the newest from the network, so an update is live on the next open.
+  // On a slow or missing connection (2.5 s), the saved copy opens instead.
   if (req.mode === 'navigate') {
     const key = new Request(new URL('./', self.registration.scope).href);
     const fresh = fetch(req).then(async (res) => {
@@ -47,7 +47,11 @@ self.addEventListener('fetch', (e) => {
       return res;
     });
     e.waitUntil(fresh.catch(() => {}));
-    e.respondWith(caches.match(key).then((hit) => (url.pathname === new URL(key.url).pathname || url.pathname.endsWith('/index.html')) && hit ? hit : fresh.catch(() => hit || caches.match(key))));
+    const slow = new Promise((ok) => setTimeout(ok, 2500));
+    e.respondWith(caches.match(key).then((hit) => {
+      if (!hit || !(url.pathname === new URL(key.url).pathname || url.pathname.endsWith('/index.html'))) return fresh.catch(() => hit || caches.match(key));
+      return Promise.race([fresh.then((res) => (res && res.ok ? res : hit)).catch(() => hit), slow.then(() => hit)]);
+    }));
     return;
   }
 
