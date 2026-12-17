@@ -83,9 +83,11 @@ function speech(): any {
 
 /** Name field with a mic inside it (habits, events).  While listening, a dark card shows what was heard;
  *  when speech ends, onHeard gets the full sentence. */
-export function NameWithMic({ value, onChangeText, onHeard, filled, placeholder = 'למשל: מים, קריאה, הליכה', hint = 'אפשר להגיד שם, ימים, שעה ותזכורת', example = 'לנקות את המטבח כל יום שישי בבוקר, תזכיר לי בתשע', label = 'שם ההרגל', autoFocus = true }: {
+export function NameWithMic({ value, onChangeText, onHeard, filled, placeholder = 'למשל: מים, קריאה, הליכה', hint = 'אפשר להגיד שם, ימים, שעה ותזכורת', example = 'לנקות את המטבח כל יום שישי בבוקר, תזכיר לי בתשע', label = 'שם ההרגל', autoFocus = true, quiet, inputStyle }: {
   value: string; onChangeText: (t: string) => void; onHeard: (t: string) => void; filled?: boolean;
   placeholder?: string; hint?: string; example?: string; label?: string; autoFocus?: boolean;
+  /** Glass edit windows: no black listening box, the mark above glows instead and the words show in the field. */
+  quiet?: boolean; inputStyle?: any;
 }) {
   const [heard, setHeard] = useState('');
   // The mic starts by itself when the form opens; when you stop talking, the fields fill from what you said.
@@ -100,7 +102,7 @@ export function NameWithMic({ value, onChangeText, onHeard, filled, placeholder 
   }, [listening]);
   return (
     <View style={{ gap: 10 }}>
-      {listening && (
+      {listening && !quiet && (
         <View style={s.listen} accessibilityLiveRegion="polite">
           <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 10 }}>
             <View style={s.dot} />
@@ -110,9 +112,9 @@ export function NameWithMic({ value, onChangeText, onHeard, filled, placeholder 
         </View>
       )}
       <View>
-        <TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={colors.muted}
+        <TextInput value={quiet && listening && heard ? heard : value} onChangeText={onChangeText} placeholder={quiet && listening ? `למשל: ${example}` : placeholder} placeholderTextColor={colors.muted}
           accessibilityLabel={label} autoFocus={autoFocus && !Speech}
-          style={[s.input, Speech && { paddingLeft: 58 }, filled && s.filledInput]} />
+          style={[s.input, inputStyle, Speech && { paddingLeft: 58 }, filled && s.filledInput]} />
         {Speech && (
           <View style={s.mic}>
             <VoiceMic listening={listening} progress={0} pulse={mic.pulse} onPress={mic.toggle} size={40} />
