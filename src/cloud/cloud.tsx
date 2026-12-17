@@ -6,6 +6,7 @@ import { useMoney } from '../money/store';
 import { useStore } from '../store/store';
 import { useStudy } from '../study/store';
 import { useHealth } from '../health/store';
+import { CAPTURE_KEY } from '../notify/siri';
 import type { State } from '../store/types';
 import { decrypt, deriveKey, encrypt, hasCrypto, weakPassword } from '../platform/crypto';
 
@@ -55,13 +56,10 @@ type Ctx = {
 
 const CloudCtx = createContext<Ctx | null>(null);
 
-/** Private notes stay on this device: strip them before upload, put local ones back after download. */
-function stripPrivate(s: State): State {
-  return { ...s, people: s.people.map(({ notes, ...p }) => p) };
-}
-function keepPrivate(remote: State, local: State): State {
+/** Notes on people go up too. A backup saved before that has none: keep this device's notes then. */
+function keepNotes(remote: State, local: State): State {
   const notes = new Map(local.people.map((p) => [p.id, p.notes]));
-  return { ...remote, people: remote.people.map((p) => ({ ...p, notes: notes.get(p.id) })) };
+  return { ...remote, people: remote.people.map((p) => ('notes' in p ? p : { ...p, notes: notes.get(p.id) })) };
 }
 
 export function CloudProvider({ children }: { children: React.ReactNode }) {
@@ -139,7 +137,7 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
     if (!initial && !pulledOnce.current) return pullRef.current();
     setStatus('syncing');
     const { data, error: e } = await c.from('user_state')
-      .upsert({ user_id: uid, app: await seal({ ...stripPrivate(latest.current.state), study: latest.current.st, health: latest.current.h }), money: await seal(latest.current.m), updated_at: new Date().toISOString() })
+      .upsert({ user_id: uid, app: await seal({ ...latest.current.state, study: latest.current.st, health: latest.current.h, capture: (await AsyncStorage.getItem(CAPTURE_KEY)) ?? undefined }), money: await seal(latest.current.m), updated_at: new Date().toISOString() })
       .select('updated_at').single();
     if (e) { setStatus('error'); setError(e.message); return; }
     saveMeta({ syncedAt: data.updated_at, dirty: false });
@@ -176,11 +174,13 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
     const remoteNewer = firstSync || data.updated_at > meta.current.syncedAt!;
     if (remoteNewer && (firstSync || !meta.current.dirty) && data.app?.version) {
       applyingRemote.current = true;
-      const { study, health, ...app } = data.app;
-      dispatch({ type: 'load', state: keepPrivate(app as State, latest.current.state) });
+      const { study, health, capture, ...app } = data.app;
+      dispatch({ type: 'load', state: keepNotes(app as State, latest.current.state) });
       // Study (syllabus, exams) and health ride along in the same backup; an older backup without them leaves this device's as is.
       if (study?.courses) sd({ type: 'load', s: study });
       if (health && typeof health === 'object') hd({ type: 'load', s: { ...latest.current.h, ...health } });
+      // the private Siri link comes back too, so the shortcut on the phone keeps working
+      if (typeof capture === 'string') AsyncStorage.getItem(CAPTURE_KEY).then((t) => { if (!t) AsyncStorage.setItem(CAPTURE_KEY, capture); }).catch(() => {});
       if (data.money?.version) md({ type: 'load', s: data.money });
       saveMeta({ syncedAt: data.updated_at, dirty: false });
       setLastSync(data.updated_at);

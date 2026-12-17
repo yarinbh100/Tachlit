@@ -55,7 +55,7 @@ export function CloudSettings() {
               <Btn label="פתח" onPress={async () => { setMsg(await (cloud.oauth ? cloud.setPassphrase(pw) : cloud.unlock(pw))); setPw(''); }} />
             </>
           ) : (
-            <T style={{ fontSize: 12, color: colors.muted }}>הכול מוצפן לפני שהוא עולה. השרת רואה רק ג׳יבריש, והמפתח נשאר אצלך. הערות על אנשים ונתוני בריאות לא עולים בכלל.</T>
+            <T style={{ fontSize: 12, color: colors.muted }}>הכול מגובה בחשבון שלך: משימות, לימודים, בריאות, כסף, אנשים והגדרות. מתחברים מכל מכשיר, והכול חוזר.</T>
           )}
           <Row style={{ gap: 8 }}>
             <Btn label="סנכרן עכשיו" style={{ flex: 1 }} onPress={cloud.syncNow} />

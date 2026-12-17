@@ -250,7 +250,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
           {err.email && step === 'start' && <T style={{ color: ERR, fontSize: 12, textAlign: 'center' }}>{err.email}</T>}
           <Text_ label="המשך בלי חשבון" onPress={onDone} />
         </Animated.View>
-        <T style={[s.small, { textAlign: 'center' }]}>עם חשבון, המשימות מגובות ומסונכרנות בין המכשירים, מוצפנות כך שרק אתה יכול לקרוא אותן. בלי חשבון, הכול נשמר רק במכשיר הזה.</T>
+        <T style={[s.small, { textAlign: 'center' }]}>עם חשבון, הכול מגובה ומסונכרן בין המכשירים. בלי חשבון, הכול נשמר רק במכשיר הזה.</T>
       </View>
     );
   } else if (step === 'email') {
