@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { T } from '../components/ui';
 import Svg, { Path } from 'react-native-svg';
-import { LogoMark } from '../components/Logo';
+import { LogoMark, Wordmark } from '../components/Logo';
 import { useCloud } from './cloud';
 import { weakPassword } from '../platform/crypto';
 import { isNight, NIGHT_BG } from '../components/Splash';
@@ -241,7 +241,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
       <View style={{ gap: 28, alignItems: 'center' }}>
         <Animated.View style={[logoStyle, night && s.tile]}><LogoMark size={night ? 64 : 88} /></Animated.View>
         <Animated.View style={[{ gap: 8, alignItems: 'center' }, riseStyle]}>
-          <T style={s.word}>Tachlit</T>
+          <Wordmark size={40} color={INK} letterSpacing={-0.5} />
           <T style={[s.sub, { textAlign: 'center', color: SUB }]}>לא רק לעשות. לדעת בשביל מה.</T>
         </Animated.View>
         <Animated.View style={[{ gap: 12, alignSelf: 'stretch' }, riseStyle]}>
