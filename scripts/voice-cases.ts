@@ -328,5 +328,17 @@ const titled: [string, string, string][] = [
 ];
 for (const [s, title, time] of titled) { const x = timeInTitle(s); check(`title time "${s}"`, [x.title, hm(x.hour, x.minute)], [title, time]); }
 
+// 17/12: a day picked on the board before the plus counts as the day: only the hour is asked, not "when".
+const mon = '2026-12-21';
+check('picked day, no day said', nextAsk(startTalk('task', 'לזרוק את הזבל', mon), today), 'hour');
+check('no picked day, no day said', nextAsk(startTalk('task', 'לזרוק את הזבל'), today), 'when');
+check('picked day, hour said', nextAsk(startTalk('task', 'לזרוק את הזבל ב-9 בבוקר', mon), today), undefined);
+// At 11:00, "ב-8 בבוקר" on a picked Monday stays Monday 8:00 (it moves to tomorrow only when the day is today).
+const at11 = new Date(2026, 11, 16, 11, 0);
+{ const p = parseQuick('לקנות חלב ב-8 בבוקר', today, [], undefined, at11, mon); check('picked day, passed hour', [p.date, hm(p.hour, p.minute)], [undefined, '8:00']); }
+{ const p = parseQuick('לקנות חלב ב-8 בבוקר', today, [], undefined, at11); check('no picked day, passed hour', [p.date, hm(p.hour, p.minute)], [tmr, '8:00']); }
+{ const p = parseQuick('לקנות חלב מחר', today, [], undefined, at11, mon); check('picked day, other day said', p.date, tmr); }
+check('picked day, event', nextAsk(startTalk('event', 'פגישה עם דני', mon), today), 'hour');
+
 console.log(bad ? `${bad} of ${total} wrong` : `all good (${total})`);
 process.exit(bad ? 1 : 0);

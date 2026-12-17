@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { HeatStrip } from '../components/HeatStrip';
 import { Ring } from '../components/Ring';
@@ -15,6 +15,7 @@ import { addDays, dayKey, formatDM, fromKey, hebrewDayLetters, weekOf } from '..
 import { SwipeNav } from '../components/SwipeNav';
 import { habitDue, habitOk, habitScheduled, habitWeek, dayLoad, freeWindows, heatByHour, minutesUntilNext, nextTask, sortTasks } from '../store/logic';
 import { useStore } from '../store/store';
+import { setPickedDay } from '../store/pickedDay';
 import type { Task } from '../store/types';
 import { colors, habitColor, shadow, World, worlds } from '../theme';
 import { BrainDump, Breakdown } from '../cloud/AiSheets';
@@ -35,6 +36,8 @@ export function TodayScreen({ onOpenHabits, onSummary, onOpenInbox, planSignal, 
   const { state, today, tomorrow, dispatch } = useStore();
   const { height: winH } = useWindowDimensions();
   const [selected, setSelected] = useState(today);
+  // The plus at the bottom adds to the day picked here.
+  useEffect(() => { setPickedDay(selected); return () => setPickedDay(undefined); }, [selected]);
   const [editor, setEditor] = useState<{ open: boolean; task?: Task; world?: World; title?: string; hour?: number }>({ open: false });
   const [quick, setQuick] = useState<{ open: boolean; voice?: boolean; hour?: number }>({ open: false });
   const [menuTask, setMenuTask] = useState<Task>();
@@ -342,7 +345,7 @@ export function TodayScreen({ onOpenHabits, onSummary, onOpenInbox, planSignal, 
       </View>}
 
       <WeeklyPlan visible={planWeek} onClose={() => setPlanWeek(false)} />
-      <QuickAdd visible={quick.open} voice={quick.voice} defaultHour={quick.hour} onClose={() => setQuick({ open: false })}
+      <QuickAdd visible={quick.open} voice={quick.voice} defaultHour={quick.hour} defaultDate={selected} onClose={() => setQuick({ open: false })}
         onMore={(title) => { const h = quick.hour; setQuick({ open: false }); setEditor({ open: true, title, hour: h }); }} />
       <TaskEditor visible={editor.open} task={editor.task} defaultWorld={editor.world} defaultTitle={editor.title} defaultHour={editor.hour} defaultDate={selected} onClose={() => setEditor({ open: false })} />
       <RoundMenu task={menuTask} onClose={() => setMenuTask(undefined)}

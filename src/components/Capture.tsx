@@ -48,9 +48,11 @@ const hm = (h: number, m = 0) => `${String(h).padStart(2, '0')}:${String(m).padS
  * The plus above the bar: one line, typed or said, goes to the right place by itself:
  * an event into the calendar, an amount into money, anything else into tasks with its section, day and time.
  */
-export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClose: () => void; onSaved: (msg: string) => void }) {
+export function Capture({ visible, onClose, onSaved, day }: { visible: boolean; onClose: () => void; onSaved: (msg: string) => void; day?: string }) {
   const { state, today, dispatch } = useStore();
   const { md } = useMoney();
+  // The day picked on the board before the plus: what is said without a day goes there.
+  const onDay = day && day > today ? day : undefined;
   const [text, setText] = useState('');
   const [kind, setKind] = useState<Kind>();
   const [autoSend, setAutoSend] = useState(false);
@@ -84,9 +86,9 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
   const src = talk ? lineOf(talk) : line;
   const k: Kind = talk?.kind ?? kind ?? classify(line, today, state);
   // A long spoken message can hold a few tasks ("להתקשר לספק מחר ב-9 ואז לקנות חלב").
-  const many = k === 'task' && src ? toTasks(src, today, state, { inbox: talk?.noDate }) : [];
+  const many = k === 'task' && src ? toTasks(src, today, state, { inbox: talk?.noDate, date: onDay }) : [];
   const task = many.length === 1 ? many[0] : undefined;
-  const ev = k === 'event' && src ? parseEvent(src, today, new Date()) : undefined;
+  const ev = k === 'event' && src ? parseEvent(src, today, new Date(), onDay) : undefined;
   const evWorld = ev?.title ? route(ev.title, state.learned)?.world : undefined;
   const money = k === 'money' && line ? parseMoney(line, [...categories, ...incomeCategories]) : null;
   const title = task?.title || ev?.title || (money ? money.merchant || money.category : '');
@@ -103,7 +105,7 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
   }
   if (many.length > 1) chips.push(`${many.length} משימות`);
   if (ev) {
-    chips.push(dayLabel(ev.date ?? today, today));
+    chips.push(dayLabel(ev.date ?? onDay ?? today, today));
     chips.push(ev.hour !== undefined ? hm(ev.hour, ev.minute ?? 0) : '09:00');
     if (ev.minutes) chips.push(ev.minutes >= 60 ? `${ev.minutes / 60} שע׳` : `${ev.minutes} דק׳`);
     if (ev.place) chips.push(ev.place);
@@ -127,7 +129,7 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
       if (talk) speak(`סגור, ${t.inbox ? 'בלי תאריך' : dayLabel(t.date, today)}${t.hour !== undefined ? ` ב-${hm(t.hour, t.minute ?? 0)}` : ''}`, undefined, 'done');
       onSaved(`נכנס ל${t.inbox ? 'איסוף' : 'משימות'}, ${t.inbox ? 'בלי תאריך' : dayLabel(t.date, today)}${t.hour !== undefined ? ` ב-${hm(t.hour, t.minute ?? 0)}` : ''}`);
     } else if (k === 'event' && ev) {
-      const date = ev.date ?? today, hour = ev.hour ?? 9, minute = ev.minute ?? 0;
+      const date = ev.date ?? onDay ?? today, hour = ev.hour ?? 9, minute = ev.minute ?? 0;
       dispatch({ type: 'upsertEvent', e: { title: ev.title, date, hour, minute, minutes: ev.minutes ?? 60, place: ev.place, world: evWorld } });
       onSaved(`נכנס ליומן, ${dayLabel(date, today)} ב-${hm(hour, minute)}`);
       if (talk) speak(`סגור, ${dayLabel(date, today)} ב-${hm(hour, minute)}`, undefined, 'done');
@@ -169,7 +171,7 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
     if (!autoSend) return;
     setAutoSend(false);
     const conv = (k === 'task' && many.length === 1) || (k === 'event' && !!ev?.title);
-    const t0 = conv ? startTalk(k as 'task' | 'event', line) : undefined;
+    const t0 = conv ? startTalk(k as 'task' | 'event', line, onDay) : undefined;
     const a0 = t0 && nextAsk(t0, today, new Date());
     if (t0 && a0) askNow(t0, a0);
     else save();

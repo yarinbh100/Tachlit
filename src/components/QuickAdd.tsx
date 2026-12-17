@@ -35,7 +35,7 @@ const nextWorld = (w: World) => WORLD_ORDER[(WORLD_ORDER.indexOf(w) + 1) % WORLD
 
 /** Shared by quick add, the Siri link and the voice message: one line becomes a ready task. */
 export function toTask(line: string, today: string, state: State, opts: { inbox?: boolean; hour?: number; date?: string; now?: Date } = {}): NewTask & { why?: string; saidDate?: string } {
-  const p = parseQuick(line, today, state.people.map((x) => x.name), state.learned, opts.now ?? new Date());
+  const p = parseQuick(line, today, state.people.map((x) => x.name), state.learned, opts.now ?? new Date(), opts.date);
   const inbox = opts.inbox || p.inbox;
   return {
     title: p.title, world: p.world ?? 'personal', priority: p.priority ?? 0,
@@ -48,12 +48,12 @@ export function toTask(line: string, today: string, state: State, opts: { inbox?
  * A spoken message to tasks: one sentence is one task; "להתקשר לספק מחר ב-9 ואז לקנות חלב" is two.
  * Later items keep the day said before them ("מחר ב-9 ... ובשתיים ...").
  */
-export function toTasks(text: string, today: string, state: State, opts: { inbox?: boolean; hour?: number; now?: Date } = {}) {
+export function toTasks(text: string, today: string, state: State, opts: { inbox?: boolean; hour?: number; date?: string; now?: Date } = {}) {
   const parts = splitMessage(text);
   const lines = parts.length > 1 ? parts : text.trim() ? [text] : [];
   let lastDate: string | undefined;
   return lines.map((line) => {
-    const { saidDate, ...t } = toTask(line, today, state, { ...opts, hour: lines.length > 1 ? undefined : opts.hour, date: lastDate });
+    const { saidDate, ...t } = toTask(line, today, state, { ...opts, hour: lines.length > 1 ? undefined : opts.hour, date: lastDate ?? opts.date });
     if (saidDate) lastDate = saidDate;
     return { ...t, saidDate };
   });
@@ -63,8 +63,8 @@ export function toTasks(text: string, today: string, state: State, opts: { inbox
  * Capture: type or speak. One sentence becomes a task; a long voice message becomes several;
  * a question gets an answer from your own data. The section is routed on the device and learns from you.
  */
-export function QuickAdd({ visible, onClose, onMore, defaultHour, voice }: {
-  visible: boolean; onClose: () => void; onMore: (text: string) => void; defaultHour?: number; voice?: boolean;
+export function QuickAdd({ visible, onClose, onMore, defaultHour, defaultDate, voice }: {
+  visible: boolean; onClose: () => void; onMore: (text: string) => void; defaultHour?: number; defaultDate?: string; voice?: boolean;
 }) {
   const { state, today, dispatch } = useStore();
   const [text, setText] = useState('');
@@ -82,7 +82,7 @@ export function QuickAdd({ visible, onClose, onMore, defaultHour, voice }: {
   const listening = mic.listening;
 
   const question = isQuestion(text) ? answer(text, state, today) : null;
-  const items = (question ? [] : toTasks(text, today, state, { inbox: toInbox, hour: defaultHour })).map(({ saidDate, ...t }, i) => ({ ...t, guess: t.world, world: over[i] ?? t.world }));
+  const items = (question ? [] : toTasks(text, today, state, { inbox: toInbox, hour: defaultHour, date: defaultDate && defaultDate > today ? defaultDate : undefined })).map(({ saidDate, ...t }, i) => ({ ...t, guess: t.world, world: over[i] ?? t.world }));
 
   const chipsFor = (t: (typeof items)[number]) => [
     t.inbox ? 'איסוף' : t.date === today ? 'היום' : `${hebrewDayLetters[fromKey(t.date).getDay()]}׳ ${formatDM(t.date)}`,

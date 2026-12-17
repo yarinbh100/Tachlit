@@ -21,9 +21,11 @@ export type Talk = {
   noTime?: boolean;
   /** Minutes before to remind; 0 = no reminder. */
   remind?: number;
+  /** The day picked on the board before the plus was tapped: the task goes there unless another day is said. */
+  day?: string;
 };
 
-export const startTalk = (kind: TalkKind, base: string): Talk => ({ kind, base: base.trim(), adds: [], asked: [] });
+export const startTalk = (kind: TalkKind, base: string, day?: string): Talk => ({ kind, base: base.trim(), adds: [], asked: [], day });
 export const lineOf = (t: Talk) => [t.base, ...t.adds].join(' ').replace(/\s+/g, ' ').trim();
 
 const INBOX = /(^|\s)(לאיסוף|באיסוף|לתיבה)(?=$|\s)/;
@@ -35,7 +37,8 @@ const INBOX = /(^|\s)(לאיסוף|באיסוף|לתיבה)(?=$|\s)/;
  */
 export function nextAsk(t: Talk, today: string, now?: Date): Ask | undefined {
   const line = lineOf(t);
-  const w = takeWhen(line, today, now);
+  const said = takeWhen(line, today, now, t.day);
+  const w = { ...said, date: said.date ?? t.day };
   const open = (a: Ask) => !t.asked.includes(a);
   const inbox = t.noDate || INBOX.test(line);
   if (t.kind === 'task') {
@@ -71,11 +74,11 @@ export function question(a: Ask, t: Talk, today: string, now?: Date): { text: st
     : { text: 'באיזה יום?', options: ['היום', 'מחר'], clip: 'day' };
   if (a === 'hour') return { text: 'באיזו שעה?', options: t.kind === 'task' ? ['בבוקר', 'בצהריים', 'בערב', 'בלי שעה'] : ['בבוקר', 'בצהריים', 'בערב'], clip: 'hour' };
   if (a === 'exact') {
-    const part = takeWhen(lineOf(t), today, now).part ?? 'morning';
+    const part = takeWhen(lineOf(t), today, now, t.day).part ?? 'morning';
     return { text: `באיזו שעה ${PART_WORD[part]}?`, options: [...PART_HOURS[part], 'לא משנה'], clip: `exact-${part}` as Clip };
   }
   if (a === 'part') {
-    const w = takeWhen(lineOf(t), today, now);
+    const w = takeWhen(lineOf(t), today, now, t.day);
     const h = (w.hour ?? 0) % 12 || 12;
     const said = w.minute ? `${h}:${pad(w.minute)}` : `${h}`;
     return { text: `${said} בבוקר או בערב?`, options: ['בבוקר', 'בערב'], clip: 'part' };
