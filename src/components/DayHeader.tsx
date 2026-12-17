@@ -164,8 +164,11 @@ function SwapChip({ a, b, label, children }: { a: string; b: string; label?: str
   );
 }
 
-/** Today header (sketch 3, serif): same layout as before, Frank Ruhl Libre title with the self-drawing mark, hairline day line. */
-export function DayHeader({ now, title, load, right }: { now: Date; title: string; load: number; right?: React.ReactNode }) {
+/**
+ * Today header (sketch 3, serif): same layout as before, Frank Ruhl Libre title with the self-drawing mark, hairline day line.
+ * After the rollover hour (22:00) `ahead` adds a small line: the list below is already tomorrow's, the date above is still today's.
+ */
+export function DayHeader({ now, title, load, right, ahead }: { now: Date; title: string; load: number; right?: React.ReactNode; ahead?: boolean }) {
   useFonts({ FrankRuhlLibre_900Black, Assistant_600SemiBold, Assistant_700Bold });
   const w = useWeather();
   const [kick, setKick] = useState(0);
@@ -182,6 +185,12 @@ export function DayHeader({ now, title, load, right }: { now: Date; title: strin
             <DrawingMark size={30} kick={kick} />
           </Pressable>
           <T style={{ fontSize: 13, color: '#7E7B84', fontFamily: 'Assistant_600SemiBold' }} numberOfLines={1}>{hebrewLongDate(now)}{jd ? ` · ${jd}` : ''}</T>
+          {ahead && (
+            <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 6, marginTop: 3 }} accessibilityRole="text" accessibilityLabel="מתכננים כבר למחר">
+              <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: BRAND_GREEN }} />
+              <T style={{ fontSize: 14, lineHeight: 18, color: '#1F7A4A', fontFamily: 'FrankRuhlLibre_900Black', fontWeight: Platform.OS === 'web' ? '900' : undefined }}>מתכננים כבר למחר</T>
+            </View>
+          )}
         </View>
         <Row style={{ gap: 6, paddingBottom: 1 }}>
           {right}
