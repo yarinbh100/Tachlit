@@ -13,6 +13,8 @@ const at = (date: string, h: number, m = 0, minusMin = 0) => {
 };
 const hm2 = (h: number, m = 0) => `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 const ddmm = (k: string) => k.split('-').reverse().slice(0, 2).join('/');
+/** "רבע שעה", "שעה", "10 דקות" */
+export const aheadText = (min: number) => min === 15 ? 'רבע שעה' : min === 30 ? 'חצי שעה' : min === 60 ? 'שעה' : min === 120 ? 'שעתיים' : min % 60 === 0 ? `${min / 60} שעות` : `${min} דקות`;
 const many = (n: number, one: string, word: string) => (n === 1 ? one : `${n} ${word}`);
 /** A reminder that would fall in the past (the item was added at the last minute) goes out at the start time instead. */
 const orAt = (d: Date, start: Date, now: Date) => (d <= now && start > now ? start : d);
@@ -30,9 +32,11 @@ export function buildSchedule(s: State, medTimes: string[], now = new Date()): I
   for (const t of s.tasks) {
     if (t.done || t.hour == null || !days.includes(t.date)) continue;
     if (waitsForSeason(t, s.settings, t.date)) continue;
+    if (t.remindBefore === 0) continue;
+    const before = t.remindBefore ?? 10;
     const start = at(t.date, t.hour, t.minute ?? 0);
-    let d = orAt(at(t.date, t.hour, t.minute ?? 0, 10), start, now);
-    let body = d === start ? `עכשיו, ב-${hm2(t.hour, t.minute ?? 0)}` : `בעוד 10 דקות, ב-${hm2(t.hour, t.minute ?? 0)}`;
+    let d = orAt(at(t.date, t.hour, t.minute ?? 0, before), start, now);
+    let body = d === start ? `עכשיו, ב-${hm2(t.hour, t.minute ?? 0)}` : `בעוד ${aheadText(before)}, ב-${hm2(t.hour, t.minute ?? 0)}`;
     // Business stays quiet after hours; shift mode holds reminders until the shift ends.
     if (bizOf(t, s) && t.priority < 2 && !t.hard && bizQuietNow(s, d)) continue;
     if (seasonOn(s.settings, t.date)?.kind === 'shifts' && inShift(s, t.date, t.hour)) {

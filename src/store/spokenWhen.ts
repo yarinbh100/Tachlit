@@ -21,6 +21,8 @@ export type When = {
   /** Length, from a range ("מ-10 עד 12"). */
   minutes?: number;
   part?: DayPart;
+  /** A 1-11 o'clock said with no part of the day, where both readings are still ahead: worth asking "בבוקר או בערב?". */
+  ambiguous?: boolean;
 };
 
 const S = '(?:^|\\s)';
@@ -226,6 +228,14 @@ export function takeWhen(input: string, today: string, now?: Date): When {
     }
   }
 
+  if (ambiguous && out.hour !== undefined && out.hour < 24) {
+    // both readings must still be ahead (at 15:00, "היום ב-9" can only be the evening)
+    const eff = out.date ?? today;
+    const real = now ? dayKey(now) : today;
+    const nowMin = now ? now.getHours() * 60 + now.getMinutes() : 0;
+    const am = (out.hour % 12) * 60 + (out.minute ?? 0);
+    out.ambiguous = !(eff === real && now && am <= nowMin);
+  }
   out.text = st.t;
   return out;
 }

@@ -9,10 +9,12 @@ import { parseQuick as parseMoney } from '../money/logic';
 import { useMoney } from '../money/store';
 import { categories, incomeCategories } from '../money/types';
 import { colors, worlds } from '../theme';
-import { AddMark } from './AddMark';
+import { AddMark, markListening } from './AddMark';
+import { answer, Ask, lineOf, nextAsk, question, startTalk, Talk } from '../store/followUp';
+import { aheadText } from '../notify/schedule';
 import { BRAND_GREEN } from './Logo';
 import { toTask, toTasks } from './QuickAdd';
-import { secondsLeft, useVoice, VOICE_ERROR_TEXT } from './voice';
+import { hush, secondsLeft, speak, useVoice, VOICE_ERROR_TEXT } from './voice';
 import { VoiceMic } from './VoiceMic';
 import { Row, T } from './ui';
 
@@ -52,22 +54,39 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
   const [text, setText] = useState('');
   const [kind, setKind] = useState<Kind>();
   const [autoSend, setAutoSend] = useState(false);
+  // The voice conversation: only what is missing is asked, then it saves by itself.
+  const [talk, setTalk] = useState<Talk>();
+  const [ask, setAsk] = useState<Ask>();
+  const [phase, setPhase] = useState<'ask' | 'listen'>('ask');
+  const [reply, setReply] = useState('');
+  const [heard, setHeard] = useState<{ t: string }>();
+  const [finish, setFinish] = useState(false);
+  const talkOn = useRef(false);
+  talkOn.current = !!talk;
+  const turn = useRef(0);
 
   useEffect(() => {
     if (visible) { setText(''); setKind(undefined); setAutoSend(false); }
+    setTalk(undefined); setAsk(undefined); setReply(''); setFinish(false); turn.current += 1;
+    if (!visible) hush();
   }, [visible]);
-  useEffect(() => setKind(undefined), [text]);
+  useEffect(() => { if (!talkOn.current) setKind(undefined); }, [text]);
 
-  // The mic starts by itself; after 3 quiet seconds what was said is sent.
-  const voice = useVoice({ open: visible, onText: setText, onSilence: () => setAutoSend(true) });
+  // The mic starts by itself; after 3 quiet seconds what was said is sent (or answers the question).
+  const voice = useVoice({
+    open: visible,
+    onText: (t) => (talkOn.current ? setReply(t) : setText(t)),
+    onSilence: (t) => (talkOn.current ? setHeard({ t }) : setAutoSend(true)),
+  });
   const listening = voice.listening;
 
   const line = text.trim();
-  const k: Kind = kind ?? classify(line, today, state);
+  const src = talk ? lineOf(talk) : line;
+  const k: Kind = talk?.kind ?? kind ?? classify(line, today, state);
   // A long spoken message can hold a few tasks ("להתקשר לספק מחר ב-9 ואז לקנות חלב").
-  const many = k === 'task' && line ? toTasks(line, today, state) : [];
+  const many = k === 'task' && src ? toTasks(src, today, state, { inbox: talk?.noDate }) : [];
   const task = many.length === 1 ? many[0] : undefined;
-  const ev = k === 'event' && line ? parseEvent(line, today, new Date()) : undefined;
+  const ev = k === 'event' && src ? parseEvent(src, today, new Date()) : undefined;
   const evWorld = ev?.title ? route(ev.title, state.learned)?.world : undefined;
   const money = k === 'money' && line ? parseMoney(line, [...categories, ...incomeCategories]) : null;
   const title = task?.title || ev?.title || (money ? money.merchant || money.category : '');
@@ -102,13 +121,16 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
       for (const { why, saidDate, ...t } of many) dispatch({ type: 'addTask', task: t });
       onSaved(`נכנסו ${many.length} משימות`);
     } else if (k === 'task' && task) {
-      const { why, saidDate, ...t } = task;
+      const { why, saidDate, ...rest } = task;
+      const t = { ...rest, remindBefore: rest.hour !== undefined ? talk?.remind : undefined };
       dispatch({ type: 'addTask', task: t });
+      if (talk) speak(`סגור, ${t.inbox ? 'בלי תאריך' : dayLabel(t.date, today)}${t.hour !== undefined ? ` ב-${hm(t.hour, t.minute ?? 0)}` : ''}`);
       onSaved(`נכנס ל${t.inbox ? 'איסוף' : 'משימות'}, ${t.inbox ? 'בלי תאריך' : dayLabel(t.date, today)}${t.hour !== undefined ? ` ב-${hm(t.hour, t.minute ?? 0)}` : ''}`);
     } else if (k === 'event' && ev) {
       const date = ev.date ?? today, hour = ev.hour ?? 9, minute = ev.minute ?? 0;
       dispatch({ type: 'upsertEvent', e: { title: ev.title, date, hour, minute, minutes: ev.minutes ?? 60, place: ev.place, world: evWorld } });
       onSaved(`נכנס ליומן, ${dayLabel(date, today)} ב-${hm(hour, minute)}`);
+      if (talk) speak(`סגור, ${dayLabel(date, today)} ב-${hm(hour, minute)}`);
     } else if (k === 'money' && money) {
       md({ type: 'addTx', tx: { kind: money.kind, amount: money.amount, category: money.category, wallet: money.wallet, merchant: money.merchant, date: today, hour: new Date().getHours() } });
       onSaved(`נרשם בכסף: ₪${money.amount.toLocaleString('he-IL')} ${money.merchant ?? money.category}`);
@@ -117,13 +139,46 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
     onClose();
   };
 
-  useEffect(() => { if (autoSend) { setAutoSend(false); save(); } }, [autoSend]);
+  /** Asks one question aloud, then listens for the answer. */
+  const askNow = (t: Talk, a: Ask) => {
+    const my = ++turn.current;
+    setTalk(t); setAsk(a); setReply(''); setPhase('ask');
+    voice.stop(); voice.cancelCountdown();
+    markListening(true);
+    speak(question(a, t, today, new Date()).text, () => {
+      if (turn.current !== my) return;
+      setPhase('listen');
+      voice.start();
+    });
+  };
+
+  /** An answer, said or tapped: the next missing thing is asked, or it saves. */
+  const onAnswer = (said: string) => {
+    if (!talk || !ask) return;
+    const t2 = answer(talk, ask, said);
+    const a2 = nextAsk(t2, today, new Date());
+    if (a2) askNow(t2, a2);
+    else { turn.current += 1; voice.stop(); setTalk(t2); setAsk(undefined); setReply(''); setFinish(true); }
+  };
+  useEffect(() => { if (heard) onAnswer(heard.t); }, [heard]);
+  useEffect(() => { if (finish) { setFinish(false); save(); } }, [finish]);
+
+  // Said in one breath and quiet: if something is missing (when, morning or evening), ask; otherwise save.
+  useEffect(() => {
+    if (!autoSend) return;
+    setAutoSend(false);
+    const conv = (k === 'task' && many.length === 1) || (k === 'event' && !!ev?.title);
+    const t0 = conv ? startTalk(k as 'task' | 'event', line) : undefined;
+    const a0 = t0 && nextAsk(t0, today, new Date());
+    if (t0 && a0) askNow(t0, a0);
+    else save();
+  }, [autoSend]);
 
   const go = many.length > 1 ? `להכניס ${many.length} משימות` : k === 'event' ? 'להכניס ליומן' : k === 'money' ? (money?.kind === 'income' ? 'לרשום הכנסה' : 'לרשום הוצאה') : task?.date === today ? 'להכניס להיום' : 'להכניס למשימות';
 
   // A real example types itself in grey, only while nothing has been said or typed and after 3 quiet seconds.
   const hint = useHint(visible && !line);
-  const status = voice.counting ? `נשלח בעוד ${secondsLeft(voice.progress)}` : listening ? 'מקשיב' : voice.error ? VOICE_ERROR_TEXT[voice.error] : '';
+  const status = talk ? (phase === 'ask' ? 'שואל' : listening ? 'מקשיב' : '') : voice.counting ? `נשלח בעוד ${secondsLeft(voice.progress)}` : listening ? 'מקשיב' : voice.error ? VOICE_ERROR_TEXT[voice.error] : '';
 
   // Grow out of the plus, from the bottom.
   const grow = useRef(new Animated.Value(0)).current;
@@ -161,7 +216,15 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
               ? <T style={[s.big, { color: '#C4C7CA', fontWeight: '600' }]}>{hint}<T style={{ color: BRAND_GREEN }}>|</T></T>
               : <T style={[s.big, { color: '#B9BCBF', fontWeight: '600' }]}>מה להוסיף?</T>}
         </ScrollView>
-        {line ? (
+        {talk ? (
+          <TalkCard
+            rows={talkRows(k, task, ev, talk, today)}
+            active={ask === 'when' ? 'מתי' : ask === 'hour' || ask === 'part' ? 'שעה' : ask === 'remind' ? 'תזכורת' : undefined}
+            q={ask ? question(ask, talk, today, new Date()) : undefined}
+            reply={reply}
+            onPick={onAnswer}
+          />
+        ) : line ? (
           <View style={{ marginTop: 8 }}>
             <Row style={{ flexWrap: 'wrap', gap: 6 }}>
               <Pressable onPress={() => setKind(KINDS[(KINDS.indexOf(k) + 1) % KINDS.length])} style={[s.chip, { backgroundColor: colors.ink }]} accessibilityRole="button" accessibilityLabel={`${KIND_LABEL[k]}, לשינוי`}>
@@ -185,19 +248,19 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
           <View style={s.field}>
             <TextInput
               autoFocus={!voice.supported}
-              value={text}
-              onChangeText={(t) => { voice.cancelCountdown(); if (voice.listening) voice.stop(); setText(t); }}
-              onSubmitEditing={save}
+              value={talk ? reply : text}
+              onChangeText={(t) => { voice.cancelCountdown(); if (voice.listening) voice.stop(); if (talk) { turn.current += 1; hush(); setReply(t); } else setText(t); }}
+              onSubmitEditing={() => (talk ? onAnswer(reply) : save())}
               blurOnSubmit
-              placeholder="או לכתוב כאן"
+              placeholder={talk ? 'או לכתוב תשובה' : 'או לכתוב כאן'}
               placeholderTextColor={colors.muted}
               style={s.input}
               accessibilityLabel="מה להוסיף"
               returnKeyType="send"
             />
-            {ready && !voice.counting && (
-              <Pressable onPress={save} style={s.send} accessibilityRole="button" accessibilityLabel={go} hitSlop={6}>
-                <T style={{ color: '#fff', fontSize: 12.5, fontWeight: '700' }}>{go}</T>
+            {ready && (talk || !voice.counting) && (
+              <Pressable onPress={() => { turn.current += 1; hush(); save(); }} style={s.send} accessibilityRole="button" accessibilityLabel={talk ? 'לשמור כך' : go} hitSlop={6}>
+                <T style={{ color: '#fff', fontSize: 12.5, fontWeight: '700' }}>{talk ? 'לשמור כך' : go}</T>
               </Pressable>
             )}
           </View>
@@ -207,6 +270,67 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
     </Modal>
   );
 }
+
+type TalkRowT = { label: string; value?: string };
+
+/** The card of the conversation: when, hour, reminder. What is filled shows; what is asked now glows green. */
+function talkRows(k: Kind, task: ReturnType<typeof toTasks>[number] | undefined, ev: ReturnType<typeof parseEvent> | undefined, talk: Talk, today: string): TalkRowT[] {
+  if (k === 'event') return [
+    { label: 'מתי', value: ev?.date ? dayLabel(ev.date, today) : undefined },
+    { label: 'שעה', value: ev?.hour !== undefined ? hm(ev.hour, ev.minute ?? 0) : undefined },
+  ];
+  const rows: TalkRowT[] = [
+    { label: 'מתי', value: task?.inbox ? 'בלי תאריך' : task && (task.saidDate || task.hour !== undefined || talk.asked.includes('when')) ? dayLabel(task.date, today) : undefined },
+    { label: 'שעה', value: task?.hour !== undefined ? hm(task.hour, task.minute ?? 0) : task?.inbox || talk.asked.includes('when') ? 'בלי שעה' : undefined },
+  ];
+  if (task?.hour !== undefined) rows.push({ label: 'תזכורת', value: talk.remind === undefined ? undefined : talk.remind === 0 ? 'בלי' : `${aheadText(talk.remind)} לפני` });
+  return rows;
+}
+
+function TalkCard({ rows, active, q, reply, onPick }: { rows: TalkRowT[]; active?: string; q?: { text: string; options: string[] }; reply: string; onPick: (s: string) => void }) {
+  const glow = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(Animated.sequence([
+      Animated.timing(glow, { toValue: 1, duration: 900, useNativeDriver: false }),
+      Animated.timing(glow, { toValue: 0.25, duration: 900, useNativeDriver: false }),
+    ]));
+    loop.start();
+    return () => loop.stop();
+  }, []);
+  return (
+    <View style={{ marginTop: 8 }}>
+      <View style={s.card}>
+        {rows.map((r, i) => {
+          const on = r.label === active;
+          return (
+            <View key={r.label} style={[s.row, i > 0 && s.rowLine]}>
+              {on && <Animated.View pointerEvents="none" style={[s.rowGlow, GLOW, { opacity: glow }]} />}
+              <T style={s.rowLabel}>{r.label}</T>
+              <View style={{ flex: 1 }} />
+              {on
+                ? <T style={[s.rowVal, { color: '#16794A' }]}>{reply || r.value || '...'}</T>
+                : <T style={[s.rowVal, !r.value && { color: '#C4C7CA' }]}>{r.value ?? '—'}</T>}
+            </View>
+          );
+        })}
+      </View>
+      {q ? (
+        <View style={{ marginTop: 10 }}>
+          <T style={{ fontSize: 16, fontWeight: '800', color: colors.ink }}>{q.text}</T>
+          <Row style={{ flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+            {q.options.map((o) => (
+              <Pressable key={o} onPress={() => onPick(o)} style={[s.chip, { backgroundColor: '#fff', borderWidth: 1, borderColor: '#E3E5E7' }]} accessibilityRole="button" accessibilityLabel={o}>
+                <T style={{ fontSize: 13, fontWeight: '600', color: colors.ink }}>{o}</T>
+              </Pressable>
+            ))}
+          </Row>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const GLOW: any = Platform.OS === 'web' ? { boxShadow: '0 0 0 1.5px #4FD18B, 0 0 18px rgba(79,209,139,0.55)' } : { borderWidth: 1.5, borderColor: BRAND_GREEN };
 
 const EXAMPLES = ['מחר ב-9 להתקשר לספק', 'דלק 250', 'אירוע לג׳וני ב-5 בינואר', 'לקנות חלב בדרך הביתה'];
 
@@ -266,5 +390,11 @@ const s = StyleSheet.create({
   field: { flex: 1, flexDirection: 'row-reverse', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.7)', borderRadius: 18, paddingLeft: 6 },
   input: { flex: 1, padding: 13, fontSize: 16, textAlign: 'right', writingDirection: 'rtl', outlineStyle: 'none' } as any,
   send: { backgroundColor: colors.ink, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8 },
+  card: { backgroundColor: 'rgba(255,255,255,0.75)', borderRadius: 18, paddingHorizontal: 12 },
+  row: { flexDirection: 'row-reverse', alignItems: 'center', paddingVertical: 10 },
+  rowLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#E3E5E7' },
+  rowGlow: { position: 'absolute', left: -8, right: -8, top: 3, bottom: 3, borderRadius: 12 },
+  rowLabel: { fontSize: 13, color: colors.muted, fontWeight: '600' },
+  rowVal: { fontSize: 15, fontWeight: '700', color: colors.ink },
   chip: { backgroundColor: colors.soft, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
 });

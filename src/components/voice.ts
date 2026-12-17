@@ -53,8 +53,40 @@ function make(continuous: boolean) {
 
 const join = (e: any) => mergeSegments(Array.from(e.results as ArrayLike<any>).map((x: any) => x[0]?.transcript ?? ''));
 
+/** Speaking back, for the questions of the voice conversation (the phone's own voice, he-IL). */
+const synth = (): any => (Platform.OS === 'web' && typeof window !== 'undefined' ? (window as any).speechSynthesis : null);
+export const canSpeak = () => !!synth();
+
+/** iPhone lets a page talk only after a tap: a silent word inside the tap opens it. */
+function primeSpeech() {
+  const s = synth();
+  if (!s) return;
+  try { const u = new (window as any).SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'he-IL'; s.speak(u); } catch {}
+}
+
+/** Says a line and calls done when it ends (or after a fair time, if the browser never says so). */
+export function speak(text: string, done?: () => void) {
+  const s = synth();
+  let called = false;
+  const fin = () => { if (!called) { called = true; done?.(); } };
+  if (!s) { fin(); return; }
+  try {
+    s.cancel();
+    const u = new (window as any).SpeechSynthesisUtterance(text);
+    u.lang = 'he-IL';
+    u.rate = 1.05;
+    const he = s.getVoices?.().find((v: any) => /^he|iw/i.test(v.lang));
+    if (he) u.voice = he;
+    u.onend = fin; u.onerror = fin;
+    s.speak(u);
+    setTimeout(fin, 1200 + text.length * 110);
+  } catch { fin(); }
+}
+export const hush = () => { try { synth()?.cancel(); } catch {} };
+
 /** Call inside a tap that opens an add window, so iPhone lets the mic start. */
 export function primeVoice() {
+  primeSpeech();
   try {
     primed?.r?.abort?.();
     const r = make(true);
