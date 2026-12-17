@@ -38,25 +38,9 @@ export function EveningSummary({ visible, onClose }: { visible: boolean; onClose
   const plannedDone = planned.filter((t) => t.done).length;
   const radar = state.tasks.filter((t) => !t.done && t.postponed >= 3).sort((a, b) => b.postponed - a.postponed).slice(0, 4);
   const perWorld = (Object.keys(worlds) as World[]).map((w) => ({ w, done: doneToday.filter((t) => t.world === w).length, all: doneToday.filter((t) => t.world === w).length + openToday.filter((t) => t.world === w).length })).filter((x) => x.all > 0);
-  const speakText = () => {
-    const parts = [
-      `היום סגרת ${doneToday.length} משימות`,
-      openToday.length ? `ו-${openToday.length} עוברות למחר` : 'ולא נשאר כלום פתוח',
-      habitsDue.length ? `. הרגלים: ${habitsDone} מתוך ${habitsDue.length}` : '',
-      radar.length ? `. שים לב: ${radar[0].title} נדחתה כבר ${radar[0].postponed} פעמים` : '',
-    ];
-    return parts.join(' ');
-  };
-  const canSpeak = Platform.OS === 'web' && typeof window !== 'undefined' && 'speechSynthesis' in window;
-  const speak = () => {
-    const u = new (window as any).SpeechSynthesisUtterance(speakText());
-    u.lang = 'he-IL';
-    (window as any).speechSynthesis.cancel();
-    (window as any).speechSynthesis.speak(u);
-  };
+  // 17/12: the read-aloud button is off: it used the phone's female voice, and the app speaks only in the recorded male voice.
   return (
     <Sheet visible={visible} onClose={onClose} title="סיכום היום">
-      {canSpeak && <Btn dark={false} label="להקריא לי" onPress={speak} />}
       <Row style={{ gap: 8 }}>
         {[['בוצעו', doneToday.length], ['יעברו למחר', openToday.length], ['הרגלים', `${habitsDone}/${state.habits.length}`], ...(state.settings.features.money ? [['הוצאת', ils(spent)]] : [])].map(([l, v]) => (
           <View key={String(l)} style={{ flex: 1, backgroundColor: '#fff', borderRadius: 12, padding: 8 }}>

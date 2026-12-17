@@ -53,9 +53,9 @@ function make(continuous: boolean) {
 
 const join = (e: any) => mergeSegments(Array.from(e.results as ArrayLike<any>).map((x: any) => x[0]?.transcript ?? ''));
 
-/** Speaking back, for the questions of the voice conversation (the phone's own voice, he-IL). */
+/** The phone's speech engine: only cancelled, never used to talk (the app speaks in the recorded male voice only). */
 const synth = (): any => (Platform.OS === 'web' && typeof window !== 'undefined' ? (window as any).speechSynthesis : null);
-export const canSpeak = () => !!synth();
+export const canSpeak = () => !!audio();
 
 /** iPhone lets a page talk only after a tap: a silent word inside the tap opens it. */
 function primeSpeech() {
@@ -67,7 +67,7 @@ function primeSpeech() {
 /**
  * 17/12: Yarin wanted a clear, formal male voice, free for commercial use. The phone has only a female Hebrew voice,
  * so the fixed lines of the voice conversation are recorded ahead in a male voice (BlueTTS, MIT; voice style from
- * LibriTTS-R, CC BY 4.0) and live in public/voice/. A line with no recording is said by the phone's voice.
+ * LibriTTS-R, CC BY 4.0) and live in public/voice/. A line with no recording is not said aloud.
  */
 export type Clip = 'when' | 'day' | 'hour' | 'part' | 'remind' | 'done';
 const CLIPS: Clip[] = ['when', 'day', 'hour', 'part', 'remind', 'done'];
@@ -92,42 +92,36 @@ export function preloadVoice() {
   CLIPS.forEach((c) => { fetch(clipUrl(c)).catch(() => {}); });
 }
 
-/** Says a line: the recorded male voice when there is one, else the phone's voice. done is called when it ends. */
-export function speak(text: string, done?: () => void, clip?: Clip) {
-  const a = audio();
-  if (!a || !clip) { speakPhone(text, done); return; }
+/**
+ * Says a line, always in the recorded male voice (17/12: Yarin heard the phone's female voice slip in).
+ * There is no fallback to the phone's voice anymore: if a clip can't play (iPhone still holding the mic for a moment,
+ * a slow network), it tries once more after a short pause, and otherwise stays quiet; the question is on screen anyway.
+ * A call with no clip says nothing. done is called when it ends.
+ */
+export function speak(_text: string, done?: () => void, clip?: Clip) {
   let called = false;
   const fin = () => { if (!called) { called = true; done?.(); } };
-  ++speakTurn;
+  const a = audio();
+  if (!a || !clip) { fin(); return; }
+  const my = ++speakTurn;
   try { synth()?.cancel(); } catch {}
-  try {
-    a.onended = fin; a.onerror = () => speakPhone(text, fin);
-    a.src = clipUrl(clip); a.volume = 1;
-    const p = a.play();
-    p?.catch?.(() => speakPhone(text, fin));
-    setTimeout(fin, 6000);
-  } catch { speakPhone(text, fin); }
+  let tries = 0;
+  const play = () => {
+    if (my !== speakTurn) { fin(); return; }
+    tries += 1;
+    const retry = () => { if (tries < 2) setTimeout(play, 350); else fin(); };
+    try {
+      a.onended = fin; a.onerror = retry;
+      a.src = clipUrl(clip); a.volume = 1; a.currentTime = 0;
+      const p = a.play();
+      p?.catch?.(retry);
+    } catch { retry(); }
+  };
+  play();
+  setTimeout(fin, 7000);
 }
 let speakTurn = 0;
 
-/** The phone's own voice. */
-function speakPhone(text: string, done?: () => void) {
-  const s = synth();
-  let called = false;
-  const fin = () => { if (!called) { called = true; done?.(); } };
-  if (!s) { fin(); return; }
-  try {
-    s.cancel();
-    const u = new (window as any).SpeechSynthesisUtterance(text);
-    u.lang = 'he-IL';
-    u.rate = 1.05;
-    const he = s.getVoices?.().find((v: any) => /^he|iw/i.test(v.lang));
-    if (he) u.voice = he;
-    u.onend = fin; u.onerror = fin;
-    s.speak(u);
-    setTimeout(fin, 1200 + text.length * 110);
-  } catch { fin(); }
-}
 export const hush = () => { speakTurn++; try { synth()?.cancel(); } catch {} try { player?.pause?.(); } catch {} };
 
 /** Call inside a tap that opens an add window, so iPhone lets the mic start. */

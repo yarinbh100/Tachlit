@@ -26,7 +26,8 @@ async function prune(html) {
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
-  if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/gcal')) return;
+  if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/gcal') || url.pathname.startsWith('/voice/')) return;
+  // /voice/: the recorded voice lines go straight to the network, so iPhone gets the partial (range) answers audio needs.
 
   // App code files have a fingerprint in their name and never change: straight from the cache.
   if (url.pathname.includes('/_expo/static/')) {
