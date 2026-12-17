@@ -170,6 +170,7 @@ export function TodayScreen({ onOpenHabits, onSummary, onOpenInbox, planSignal, 
           now={now}
           title={isToday ? 'היום' : `יום ${hebrewDayLetters[fromKey(selected).getDay()]}׳${weekOf(today).includes(selected) ? '' : ` ${formatDM(selected)}`}`}
           load={load}
+          ahead={isToday && dayKey(now) !== today}
           right={f.ai ? <Pressable onPress={() => setDump(true)} style={[s.chip, { backgroundColor: colors.ink, borderColor: colors.ink }]}><T style={[s.chipT, { color: '#fff' }]}>שפיכת מוח</T></Pressable> : undefined}
         />
         <SwipeNav style={s.week} onNext={() => setSelected(addDays(selected, 7))} onPrev={() => setSelected(addDays(selected, -7))}>
