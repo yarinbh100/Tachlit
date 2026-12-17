@@ -85,8 +85,9 @@ export function normalizeSpoken(input: string): string {
 /**
  * Reads the day and time out of a sentence.
  * `today` is the planning day (it moves to tomorrow late at night); `now` is the real clock.
+ * `day` is the day a time without a day belongs to (the day picked on the board); a passed hour moves forward only on today.
  */
-export function takeWhen(input: string, today: string, now?: Date): When {
+export function takeWhen(input: string, today: string, now?: Date, day?: string): When {
   const st = { t: normalizeSpoken(input) };
   const take = taker(st);
   const out: When = { text: '' };
@@ -225,7 +226,7 @@ export function takeWhen(input: string, today: string, now?: Date): When {
   // With the clock: a time that already passed today moves forward
   if (now && out.hour !== undefined && !relative) {
     const real = dayKey(now);
-    const eff = out.date ?? today;
+    const eff = out.date ?? day ?? today;
     const nowMin = now.getHours() * 60 + now.getMinutes();
     const at = out.hour * 60 + (out.minute ?? 0);
     if (eff === real && at <= nowMin) {
@@ -236,7 +237,7 @@ export function takeWhen(input: string, today: string, now?: Date): When {
 
   if (ambiguous && out.hour !== undefined && out.hour < 24) {
     // both readings must still be ahead (at 15:00, "היום ב-9" can only be the evening)
-    const eff = out.date ?? today;
+    const eff = out.date ?? day ?? today;
     const real = now ? dayKey(now) : today;
     const nowMin = now ? now.getHours() * 60 + now.getMinutes() : 0;
     const am = (out.hour % 12) * 60 + (out.minute ?? 0);

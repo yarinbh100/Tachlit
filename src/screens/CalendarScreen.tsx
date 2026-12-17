@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useQuick } from '../components/quick';
 import { NameWithMic } from '../habits/HabitBits';
 import { TimePick } from '../calendar/TimePick';
@@ -17,6 +17,7 @@ import { addDays, formatDM, fromKey, hebrewDayLetters, weekOf } from '../store/d
 import { holidaysOn } from '../store/holidays';
 import { heatByHour, loadByDay } from '../store/logic';
 import { useStore } from '../store/store';
+import { setPickedDay } from '../store/pickedDay';
 import { SwipeNav } from '../components/SwipeNav';
 import type { CalEvent, Task } from '../store/types';
 import { colors, shadow, World, worlds } from '../theme';
@@ -28,6 +29,8 @@ export function CalendarScreen() {
   const { state, today, dispatch } = useStore();
   const [edit, setEdit] = useState<Partial<CalEvent> | null>(null);
   const [dayView, setDayView] = useState<string>();
+  // While a day is open here, the plus at the bottom adds to it.
+  useEffect(() => { if (!dayView) return; setPickedDay(dayView); return () => setPickedDay(undefined); }, [dayView]);
   const [shifts, setShifts] = useState(false);
   const [routines, setRoutines] = useState(false);
   useQuick('cal:add', () => setEdit({ date: today, hour: Math.min(23, new Date().getHours() + 1), minute: 0, minutes: 60 }));

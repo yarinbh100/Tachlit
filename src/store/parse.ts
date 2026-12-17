@@ -36,7 +36,7 @@ const E = '(?=$|\\s|[.,!?])';
  * title, tomorrow, 10:00, work, top priority, person Yossi.
  * With `now`, relative times work ("בעוד שעה") and a time that already passed today moves forward.
  */
-export function parseQuick(input: string, today: string, people: string[] = [], learned?: Record<string, Partial<Record<string, number>>>, now?: Date): Parsed {
+export function parseQuick(input: string, today: string, people: string[] = [], learned?: Record<string, Partial<Record<string, number>>>, now?: Date, day?: string): Parsed {
   let t = ` ${input.trim()} `;
   const out: Parsed = { title: '' };
   const take = (re: RegExp, fn: (m: RegExpMatchArray) => void) => {
@@ -65,7 +65,7 @@ export function parseQuick(input: string, today: string, people: string[] = [], 
   take(/@(\S+)/, (m) => (out.personName = m[1]));
 
   // Day and time (also ranges "מ-10 עד 12" and "בעוד שעה"), before durations so "בעוד 20 דקות" stays a time
-  const when = takeWhen(t, today, now);
+  const when = takeWhen(t, today, now, day);
   t = when.text;
   out.date = when.date;
   if (when.hour !== undefined) { out.hour = when.hour; out.minute = when.minute ?? 0; }

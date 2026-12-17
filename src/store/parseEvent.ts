@@ -7,7 +7,7 @@ const S = '(?:^|\\s)';
 const E = '(?=$|\\s|[.,!?])';
 
 /** With `now`, "בעוד שעה" works and a time that already passed today moves forward ("בשמונה" at 15:00 is 20:00). */
-export function parseEvent(input: string, today: string, now?: Date): ParsedEvent {
+export function parseEvent(input: string, today: string, now?: Date, day?: string): ParsedEvent {
   let t = ` ${input.replace(/[״"]/g, '').replace(/\s+/g, ' ').trim()} `;
   const out: ParsedEvent = { title: '' };
   const take = (re: RegExp, fn: (m: RegExpMatchArray) => void) => {
@@ -24,7 +24,7 @@ export function parseEvent(input: string, today: string, now?: Date): ParsedEven
   out.place = pl.place;
 
   // Day and time, also ranges ("מ-10 עד 18") and "בעוד שעה"; before durations so "בעוד 20 דקות" stays a time
-  const when = takeWhen(t, today, now);
+  const when = takeWhen(t, today, now, day);
   t = when.text;
   out.date = when.date;
   if (when.hour !== undefined) { out.hour = when.hour; out.minute = when.minute ?? 0; }
