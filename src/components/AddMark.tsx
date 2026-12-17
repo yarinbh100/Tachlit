@@ -29,6 +29,8 @@ const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 
 const seg = (t: number, [a, b]: readonly [number, number]) => ease(Math.min(1, Math.max(0, (t - a) / (b - a))));
 const mix = (a: number, b: number, p: number) => Math.round(a + (b - a) * p);
 /** Thin grey line that fills to the brand green (same mark as Logo.tsx). */
+/** Grey to black ink, for the handwritten "Tachlit" word. */
+const grey2ink = (p: number) => `rgb(${mix(0xc9, 0x14, p)},${mix(0xcb, 0x14, p)},${mix(0xc9, 0x18, p)})`;
 const grey2green = (p: number) => `rgb(${mix(0xc9, 0x4f, p)},${mix(0xcb, 0xd1, p)},${mix(0xc9, 0x8b, p)})`;
 
 // Voice input in other windows can tell the mark it is listening.
