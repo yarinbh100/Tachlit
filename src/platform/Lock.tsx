@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { Btn, Row, T } from '../components/ui';
 import { colors } from '../theme';
-import { LogoMark } from '../components/Logo';
+import { Wordmark } from '../components/Logo';
 import { BootDone } from '../components/Splash';
 import { encryptionOn, hasCode, lockNow, lockState, onLockChange, removeCode, setCode, unlock } from './secure';
 
@@ -30,8 +30,8 @@ function LockScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', gap: 16, padding: 24 }}>
       <BootDone />
-      <LogoMark size={64} />
-      <T style={{ fontSize: 22, fontWeight: '800' }}>Tachlit נעולה</T>
+      <Wordmark size={40} />
+      <T style={{ fontSize: 22, fontWeight: '800' }}>נעולה</T>
       <T style={{ color: colors.muted, textAlign: 'center' }}>הנתונים שלך מוצפנים. הזן את הקוד כדי לפתוח.</T>
       <TextInput
         value={code}
