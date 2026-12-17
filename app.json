@@ -25,6 +25,9 @@
     },
     "experiments": {
       "baseUrl": "."
-    }
+    },
+    "plugins": [
+      "expo-font"
+    ]
   }
 }
