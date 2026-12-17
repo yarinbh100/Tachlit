@@ -155,18 +155,13 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
     if (e) { setStatus('error'); setError(e.message); return; }
     if (!row) { pulledOnce.current = true; return push(true); } // first device: upload
     const sealed = !!row.app?.enc || !!row.money?.enc;
-    if (sealed && !ek.current) { setLocked(true); setHasBackup(true); setStatus('synced'); return; } // asks for the old password once
-    let data: { app: any; money: any; updated_at: string };
-    try { data = { ...row, app: await open(row.app), money: await open(row.money) }; }
-    catch {
-      setStatus('error');
-      if (session?.user.app_metadata?.provider && session.user.app_metadata.provider !== 'email') {
-        // wrong encryption password: forget the key so the person is asked again
-        ek.current = null; setHasKey(false); await AsyncStorage.removeItem(EK);
-        setError('סיסמת ההצפנה לא פותחת את הגיבוי. נסה שוב');
-      } else setError('הסיסמה לא פותחת את ההצפנה. התנתק והתחבר מחדש עם הסיסמה הנכונה');
-      return;
+    // An old encrypted backup that this device can't open is set aside: never ask for a password,
+    // just keep backing up what this device holds (the server keeps a copy of the old one).
+    let data: { app: any; money: any; updated_at: string } | null = null;
+    if (!sealed || ek.current) {
+      try { data = { ...row, app: await open(row.app), money: await open(row.money) }; } catch { data = null; }
     }
+    if (!data) { pulledOnce.current = true; return push(true); }
     pulledOnce.current = true;
     setLocked(false);
     // First sync on this device: the backup always wins over whatever the new install holds.
@@ -266,7 +261,7 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
       // next sign-in reads the cloud first, whatever this device holds
       saveMeta({ syncedAt: undefined });
     },
-    needsKey: !!session && locked && !hasKey,
+    needsKey: false,
     unlock: async (password) => {
       const email = session?.user.email;
       if (!email) return 'צריך להתחבר';
