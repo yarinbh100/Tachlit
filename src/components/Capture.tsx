@@ -14,7 +14,7 @@ import { answer, Ask, lineOf, nextAsk, question, startTalk, Talk } from '../stor
 import { aheadText } from '../notify/schedule';
 import { BRAND_GREEN } from './Logo';
 import { toTask, toTasks } from './QuickAdd';
-import { hush, secondsLeft, speak, useVoice, VOICE_ERROR_TEXT } from './voice';
+import { hush, preloadVoice, secondsLeft, speak, useVoice, VOICE_ERROR_TEXT } from './voice';
 import { VoiceMic } from './VoiceMic';
 import { Row, T } from './ui';
 
@@ -68,7 +68,7 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
   useEffect(() => {
     if (visible) { setText(''); setKind(undefined); setAutoSend(false); }
     setTalk(undefined); setAsk(undefined); setReply(''); setFinish(false); turn.current += 1;
-    if (!visible) hush();
+    if (visible) preloadVoice(['מתי?', 'להזכיר לך לפני?', 'באיזה יום?', 'באיזו שעה?']);
   }, [visible]);
   useEffect(() => { if (!talkOn.current) setKind(undefined); }, [text]);
 
@@ -188,8 +188,8 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
   const lift = useKeyboardLift(visible);
 
   return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="סגירה" />
+    <Modal visible={visible} transparent animationType="none" onRequestClose={() => { hush(); onClose(); }} statusBarTranslucent>
+      <Pressable style={StyleSheet.absoluteFill} onPress={() => { hush(); onClose(); }} accessibilityLabel="סגירה" />
       <Animated.View style={[s.bubble, GLASS, {
         bottom: BAR_GAP,
         opacity: grow.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 1] }),
@@ -205,7 +205,7 @@ export function Capture({ visible, onClose, onSaved }: { visible: boolean; onClo
             </View>
           ) : null}
           <View style={{ flex: 1 }} />
-          <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="סגירה" style={s.close}>
+          <Pressable onPress={() => { hush(); onClose(); }} hitSlop={10} accessibilityRole="button" accessibilityLabel="סגירה" style={s.close}>
             <T style={{ fontSize: 12, color: colors.muted }}>✕</T>
           </Pressable>
         </Row>
