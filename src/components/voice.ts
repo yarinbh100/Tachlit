@@ -64,8 +64,73 @@ function primeSpeech() {
   try { const u = new (window as any).SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'he-IL'; s.speak(u); } catch {}
 }
 
-/** Says a line and calls done when it ends (or after a fair time, if the browser never says so). */
+/**
+ * 17/12: Yarin wanted a clear, formal male voice. The phone has only a female Hebrew voice,
+ * so the line is said by Google's male Hebrew voice through our "tts" function; if it can't be reached, the phone's voice says it.
+ */
+const TTS = 'https://ysdnfthbmqysppusvxhi.supabase.co/functions/v1/tts';
+let remoteOff = false;
+const clips = new Map<string, Promise<string | null>>();
+let player: any = null;
+/** One audio element for every line: iPhone lets it play later only if a tap started it once. */
+const audio = () => {
+  if (Platform.OS !== 'web' || typeof window === 'undefined' || typeof (window as any).Audio === 'undefined') return null;
+  if (!player) player = new (window as any).Audio();
+  return player;
+};
+const SILENT = 'data:audio/mp3;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4LjI5LjEwMAAAAAAAAAAAAAAA//tQAAAAAAAAAAAAAAAAAAAAAAAASW5mbwAAAA8AAAACAAABhgC7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7//////////////////////////////////////////////////////////////////8AAAAATGF2YzU4LjU0AAAAAAAAAAAAAAAAJAAAAAAAAAAAAYYoRBqpAAAAAAD/+xDEAAPAAAGkAAAAIAAANIAAAARMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/+xDEDwPAAAGkAAAAIAAANIAAAARVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV';
+function primeAudio() {
+  const a = audio();
+  if (!a) return;
+  try { a.src = SILENT; a.volume = 0; const p = a.play(); p?.catch?.(() => {}); } catch {}
+}
+
+/** Fetches a line once and keeps it; null when the male voice can't be had. */
+function clip(text: string): Promise<string | null> {
+  if (remoteOff || typeof fetch === 'undefined') return Promise.resolve(null);
+  let c = clips.get(text);
+  if (!c) {
+    c = (async () => {
+      const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const t = setTimeout(() => ctl?.abort(), 3500);
+      try {
+        const r = await fetch(TTS, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }), signal: ctl?.signal });
+        if (!r.ok) { if (r.status === 503 || r.status === 404 || r.status === 403) remoteOff = true; return null; }
+        return URL.createObjectURL(await r.blob());
+      } catch { return null; } finally { clearTimeout(t); }
+    })();
+    clips.set(text, c);
+    c.then((u) => { if (!u) clips.delete(text); });
+  }
+  return c;
+}
+
+/** Fetches lines ahead, so the first question is heard right away. */
+export function preloadVoice(lines: string[]) { lines.forEach((l) => { clip(l); }); }
+
+/** Says a line in the male voice, or the phone's voice if it can't; done is called when it ends. */
 export function speak(text: string, done?: () => void) {
+  const a = audio();
+  if (!a || remoteOff) { speakPhone(text, done); return; }
+  let called = false;
+  const fin = () => { if (!called) { called = true; done?.(); } };
+  const my = ++speakTurn;
+  clip(text).then((url) => {
+    if (my !== speakTurn) return;
+    if (!url) { speakPhone(text, fin); return; }
+    try {
+      a.onended = fin; a.onerror = () => speakPhone(text, fin);
+      a.src = url; a.volume = 1;
+      const p = a.play();
+      p?.catch?.(() => speakPhone(text, fin));
+      setTimeout(fin, 9000);
+    } catch { speakPhone(text, fin); }
+  });
+}
+let speakTurn = 0;
+
+/** The phone's own voice. */
+function speakPhone(text: string, done?: () => void) {
   const s = synth();
   let called = false;
   const fin = () => { if (!called) { called = true; done?.(); } };
@@ -82,11 +147,12 @@ export function speak(text: string, done?: () => void) {
     setTimeout(fin, 1200 + text.length * 110);
   } catch { fin(); }
 }
-export const hush = () => { try { synth()?.cancel(); } catch {} };
+export const hush = () => { speakTurn++; try { synth()?.cancel(); } catch {} try { player?.pause?.(); } catch {} };
 
 /** Call inside a tap that opens an add window, so iPhone lets the mic start. */
 export function primeVoice() {
   primeSpeech();
+  primeAudio();
   try {
     primed?.r?.abort?.();
     const r = make(true);
