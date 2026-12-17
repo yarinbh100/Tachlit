@@ -24,12 +24,13 @@ export const secondsLeft = (progress: number) => Math.max(1, Math.ceil(((SILENCE
 /** How many times a recognizer that ended by itself is started again while the window is open. */
 const MAX_RESTARTS = 6;
 
-export type VoiceError = 'denied' | 'no-mic' | 'network' | undefined;
+export type VoiceError = 'denied' | 'no-mic' | 'network' | 'stuck' | undefined;
 /** What to tell when the mic can't work, in plain words. */
 export const VOICE_ERROR_TEXT: Record<Exclude<VoiceError, undefined>, string> = {
   denied: 'אין גישה למיקרופון. אפשר לאשר אותו בהגדרות הדפדפן, או לכתוב',
   'no-mic': 'לא מצאתי מיקרופון, אפשר לכתוב',
   network: 'הזיהוי צריך אינטרנט, אפשר לכתוב',
+  stuck: 'המיקרופון לא נפתח. נגיעה בו תפתח אותו, או אפשר לכתוב',
 };
 
 export function speechCtor(): any {
@@ -38,7 +39,7 @@ export function speechCtor(): any {
   return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 }
 
-type Primed = { r: any; text: string; ended: boolean; at: number; err?: string; onText?: (t: string) => void; onEnd?: (err?: string) => void };
+type Primed = { r: any; text: string; ended: boolean; at: number; err?: string; alive?: boolean; onText?: (t: string) => void; onEnd?: (err?: string) => void };
 let primed: Primed | null = null;
 
 function make(continuous: boolean) {
@@ -52,93 +53,126 @@ function make(continuous: boolean) {
   return r;
 }
 
+/**
+ * 17/12: Yarin found the voice conversation went deaf after the first answer, and after closing and opening again.
+ * iPhone runs one recognizer at a time: a new start() while an older one is still stopping can hang with no event at all.
+ * So there is one live recognizer for the whole app: starting one first silences and aborts the one before it,
+ * and an old recognizer's late events are ignored.
+ */
+let live: any = null;
+function kill(r: any) {
+  if (!r) return;
+  try { r.onresult = null; r.onerror = null; r.onend = null; r.onstart = null; r.onaudiostart = null; } catch {}
+  try { r.abort?.(); } catch {}
+  if (live === r) live = null;
+}
+function launch(r: any) {
+  if (live && live !== r) kill(live);
+  live = r;
+  r.start();
+}
+
 const join = (e: any) => mergeSegments(Array.from(e.results as ArrayLike<any>).map((x: any) => x[0]?.transcript ?? ''));
 
-/** The phone's speech engine: only cancelled, never used to talk (the app speaks in the recorded male voice only). */
-const synth = (): any => (Platform.OS === 'web' && typeof window !== 'undefined' ? (window as any).speechSynthesis : null);
-export const canSpeak = () => !!audio();
-
-/** iPhone lets a page talk only after a tap: a silent word inside the tap opens it. */
-function primeSpeech() {
-  const s = synth();
-  if (!s) return;
-  try { const u = new (window as any).SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'he-IL'; s.speak(u); } catch {}
-}
-
 /**
- * 17/12: Yarin wanted a clear, formal male voice, free for commercial use. The phone has only a female Hebrew voice,
- * so the fixed lines of the voice conversation are recorded ahead in a male voice (BlueTTS, MIT; voice style from
- * LibriTTS-R, CC BY 4.0) and live in public/voice/. A line with no recording is not said aloud.
+ * Speaking back, always in the recorded male voice ("רשמי 1", BlueTTS, MIT; voice style from LibriTTS-R, CC BY 4.0),
+ * never the phone's female voice. Every line lives in public/voice/; a line with no recording is not said aloud.
+ * 17/12: played through Web Audio, not an <audio> element. On iPhone, after an <audio> element played, the next
+ * SpeechRecognition.start() hangs with no event at all (the audio element does not hand the audio session back to
+ * recording), which is why the conversation went deaf after its first question. Web Audio, unlocked by the tap on
+ * the plus, leaves the mic free.
  */
-const clipUrl = (c: Clip) => `/voice/${c}.mp3`;
-let player: any = null;
-/** One audio element for every line: iPhone lets it play later only if a tap started it once. */
-const audio = () => {
-  if (Platform.OS !== 'web' || typeof window === 'undefined' || typeof (window as any).Audio === 'undefined') return null;
-  if (!player) player = new (window as any).Audio();
-  return player;
+const clipUrl = (c: string) => `/voice/${c}.mp3`;
+const web = () => Platform.OS === 'web' && typeof window !== 'undefined';
+let ctx: any = null;
+const ac = () => {
+  if (!web()) return null;
+  if (!ctx) { const C = (window as any).AudioContext || (window as any).webkitAudioContext; if (C) { try { ctx = new C(); } catch { ctx = null; } } }
+  return ctx;
 };
-const SILENT = 'data:audio/mp3;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4LjI5LjEwMAAAAAAAAAAAAAAA//tQAAAAAAAAAAAAAAAAAAAAAAAASW5mbwAAAA8AAAACAAABhgC7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7//////////////////////////////////////////////////////////////////8AAAAATGF2YzU4LjU0AAAAAAAAAAAAAAAAJAAAAAAAAAAAAYYoRBqpAAAAAAD/+xDEAAPAAAGkAAAAIAAANIAAAARMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/+xDEDwPAAAGkAAAAIAAANIAAAARVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV';
-function primeAudio() {
-  const a = audio();
-  if (!a) return;
-  try { a.src = SILENT; a.volume = 0; const p = a.play(); p?.catch?.(() => {}); } catch {}
+const buffers = new Map<string, Promise<any>>();
+function load(c: string): Promise<any> {
+  let p = buffers.get(c);
+  if (!p) {
+    const a = ac();
+    p = !a || typeof fetch === 'undefined' ? Promise.resolve(null) : fetch(clipUrl(c))
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('clip'))))
+      .then((b) => new Promise((res) => { try { const q = a.decodeAudioData(b, res, () => res(null)); q?.catch?.(() => res(null)); } catch { res(null); } }))
+      .catch(() => null);
+    // a failed load is tried again next time
+    p.then((b) => { if (!b) buffers.delete(c); });
+    buffers.set(c, p);
+  }
+  return p;
 }
+function primeAudio() {
+  const a = ac();
+  if (!a) return;
+  try {
+    a.resume?.();
+    // a silent sound inside the tap unlocks playback on iPhone
+    const src = a.createBufferSource(); src.buffer = a.createBuffer(1, 1, 22050); src.connect(a.destination); src.start(0);
+  } catch {}
+}
+export const canSpeak = () => !!ac();
 
 /** Warms the cache, so the first question is heard right away. */
 export function preloadVoice() {
-  if (Platform.OS !== 'web' || typeof fetch === 'undefined') return;
-  CLIPS.forEach((c) => { fetch(clipUrl(c)).catch(() => {}); });
+  if (!web()) return;
+  CLIPS.forEach((c) => { load(c); });
 }
+
+let speakTurn = 0;
+let playing: any = null;
 
 /**
- * Says a line, always in the recorded male voice (17/12: Yarin heard the phone's female voice slip in).
- * There is no fallback to the phone's voice anymore: if a clip can't play (iPhone still holding the mic for a moment,
- * a slow network), it tries once more after a short pause, and otherwise stays quiet; the question is on screen anyway.
- * A call with no clip says nothing. done is called when it ends.
+ * Says a line by its recording. done is called when it ends, or right away when it can't play
+ * (the question is on screen anyway). A call with no clip says nothing.
  */
 export function speak(_text: string, done?: () => void, clip?: Clip) {
-  let called = false;
-  const fin = () => { if (!called) { called = true; done?.(); } };
-  const a = audio();
-  if (!a || !clip) { fin(); return; }
   const my = ++speakTurn;
-  try { synth()?.cancel(); } catch {}
-  let tries = 0;
-  const play = () => {
-    if (my !== speakTurn) { fin(); return; }
-    tries += 1;
-    const retry = () => { if (tries < 2) setTimeout(play, 350); else fin(); };
+  try { playing?.stop?.(); } catch {}
+  let called = false;
+  const fin = () => { if (!called) { called = true; if (my === speakTurn) done?.(); } };
+  const a = ac();
+  if (!clip || !a) { setTimeout(fin, 0); return; }
+  load(clip).then(async (buf) => {
+    if (my !== speakTurn) return fin();
+    if (!buf) return fin();
     try {
-      a.onended = fin; a.onerror = retry;
-      a.src = clipUrl(clip); a.volume = 1; a.currentTime = 0;
-      const p = a.play();
-      p?.catch?.(retry);
-    } catch { retry(); }
-  };
-  play();
+      if (a.state !== 'running') await a.resume?.();
+      const src = a.createBufferSource(); src.buffer = buf; src.connect(a.destination);
+      src.onended = fin; playing = src; src.start(0);
+      setTimeout(fin, buf.duration * 1000 + 700);
+    } catch { fin(); }
+  });
+  // never wait forever for a clip
   setTimeout(fin, 7000);
 }
-let speakTurn = 0;
 
-export const hush = () => { speakTurn++; try { synth()?.cancel(); } catch {} try { player?.pause?.(); } catch {} };
+export const hush = () => { speakTurn++; try { playing?.stop?.(); } catch {} };
 
 /** Call inside a tap that opens an add window, so iPhone lets the mic start. */
 export function primeVoice() {
-  primeSpeech();
   primeAudio();
   try {
-    primed?.r?.abort?.();
+    if (primed) kill(primed.r);
+    primed = null;
     const r = make(true);
     if (!r) return;
     const p: Primed = { r, text: '', ended: false, at: Date.now() };
-    r.onresult = (e: any) => { p.text = join(e); p.onText?.(p.text); };
+    r.onresult = (e: any) => { p.alive = true; p.text = join(e); p.onText?.(p.text); };
+    r.onstart = () => { p.alive = true; };
+    r.onaudiostart = () => { p.alive = true; };
     r.onend = () => { p.ended = true; p.onEnd?.(p.err); };
     r.onerror = (e: any) => { p.err = e?.error; };
-    r.start();
+    launch(r);
     primed = p;
   } catch { primed = null; }
 }
+
+/** How long a started recognizer may stay silent (no start, no sound, no words) before it counts as stuck. */
+const WATCHDOG_MS = 4000;
 
 export function useVoice({ open, onText, onSilence, continuous = true, auto = true, silence = true }: {
   open: boolean; onText: (t: string) => void; onSilence?: (t: string) => void; continuous?: boolean; auto?: boolean;
@@ -152,6 +186,7 @@ export function useVoice({ open, onText, onSilence, continuous = true, auto = tr
   const last = useRef(0); // time of the last heard word, 0 = nothing heard yet
   const text = useRef('');
   const timer = useRef<any>(null);
+  const dog = useRef<any>(null);
   const cb = useRef({ onText, onSilence });
   cb.current = { onText, onSilence };
 
@@ -166,8 +201,8 @@ export function useVoice({ open, onText, onSilence, continuous = true, auto = tr
     if (p >= 1) {
       const t = text.current;
       stopCountdown();
-      want.current = false;
-      try { rec.current?.stop?.(); } catch {}
+      stopRec();
+      ended();
       if (t) cb.current.onSilence?.(t);
     }
   };
@@ -188,19 +223,67 @@ export function useVoice({ open, onText, onSilence, continuous = true, auto = tr
   const base = useRef(''); // what earlier recognizer runs heard, kept across restarts
   const want = useRef(false); // the window wants to keep listening
   const restarts = useRef(0);
+  const unstuck = useRef(0); // fresh recognizers made because one hung
   const lastErr = useRef<string | undefined>(undefined);
 
   const ended = () => { setListening(false); markListening(false); };
+  const calm = () => { clearTimeout(dog.current); dog.current = null; };
+
+  /** Lets go of the current recognizer: its late events are ignored from now on. */
+  const stopRec = () => {
+    want.current = false;
+    calm();
+    const r = rec.current;
+    rec.current = null;
+    if (r) { try { r.onresult = null; r.onerror = null; r.onend = null; r.onstart = null; r.onaudiostart = null; } catch {} try { r.stop?.(); } catch {} if (live === r) live = null; }
+  };
+
+  /** A recognizer that shows no sign of life is aborted and replaced once; after that the mic waits for a tap. */
+  const watch = (r: any) => {
+    calm();
+    dog.current = setTimeout(() => {
+      if (rec.current !== r || !want.current) return;
+      kill(r);
+      rec.current = null;
+      if (unstuck.current < 1 && isOpen.current) {
+        unstuck.current += 1;
+        if (fresh()) return;
+      }
+      want.current = false;
+      setError('stuck');
+      ended();
+    }, WATCHDOG_MS);
+  };
 
   const bind = (r: any) => {
-    r.onresult = (e: any) => heard(withBase(base.current, join(e)));
-    r.onerror = (e: any) => { lastErr.current = e?.error; };
-    r.onend = () => onEnd(lastErr.current);
+    rec.current = r;
+    const mine = () => rec.current === r;
+    const alive = () => { if (mine()) calm(); };
+    r.onstart = alive;
+    r.onaudiostart = alive;
+    r.onresult = (e: any) => { if (!mine()) return; calm(); heard(withBase(base.current, join(e))); };
+    r.onerror = (e: any) => { if (mine()) lastErr.current = e?.error; };
+    r.onend = () => { if (mine()) onEnd(lastErr.current); };
+  };
+
+  /** A new recognizer, bound and started. */
+  const fresh = () => {
+    try {
+      const r = make(continuous);
+      if (!r) return false;
+      bind(r);
+      launch(r);
+      watch(r);
+      return true;
+    } catch { rec.current = null; return false; }
   };
 
   /** The browser stopped. If the window still wants to listen and it was not a refusal, start again. */
   const onEnd = (err?: string) => {
     lastErr.current = undefined;
+    calm();
+    if (live === rec.current) live = null;
+    rec.current = null;
     if (err === 'not-allowed' || err === 'service-not-allowed') { want.current = false; setError('denied'); ended(); return; }
     if (err === 'audio-capture') { want.current = false; setError('no-mic'); ended(); return; }
     if (err === 'network') setError('network');
@@ -208,10 +291,7 @@ export function useVoice({ open, onText, onSilence, continuous = true, auto = tr
     if (want.current && isOpen.current && restarts.current < MAX_RESTARTS && (continuous || !text.current)) {
       restarts.current += 1;
       base.current = text.current;
-      try {
-        const r = make(continuous);
-        if (r) { bind(r); rec.current = r; r.start(); return; }
-      } catch {}
+      if (fresh()) return;
     }
     want.current = false;
     ended();
@@ -220,35 +300,30 @@ export function useVoice({ open, onText, onSilence, continuous = true, auto = tr
   const start = () => {
     if (!supported) return;
     stopCountdown();
+    stopRec();
     text.current = '';
     base.current = '';
     restarts.current = 0;
+    unstuck.current = 0;
     lastErr.current = undefined;
     want.current = true;
     setError(undefined);
+    setListening(true); markListening(true);
     // Adopt the recognizer the plus started inside its tap.
     if (primed && Date.now() - primed.at < 3000 && (!primed.ended || !primed.err)) {
       const p = primed; primed = null;
-      setListening(true); markListening(true);
       if (p.ended) { if (p.text) heard(p.text); onEnd(p.err); return; }
-      rec.current = p.r;
       bind(p.r);
+      if (!p.alive) watch(p.r);
       if (p.text) heard(p.text);
       return;
     }
-    try {
-      const r = make(continuous);
-      if (!r) return;
-      bind(r);
-      rec.current = r;
-      r.start();
-      setListening(true); markListening(true);
-    } catch { want.current = false; ended(); }
+    if (primed) { kill(primed.r); primed = null; }
+    if (!fresh()) { want.current = false; ended(); }
   };
 
   const stop = () => {
-    want.current = false;
-    try { rec.current?.stop?.(); } catch {}
+    stopRec();
     ended();
   };
 
@@ -264,7 +339,11 @@ export function useVoice({ open, onText, onSilence, continuous = true, auto = tr
   useEffect(() => {
     if (open && auto) start();
     if (!open) { stop(); stopCountdown(); }
-    return () => { want.current = false; try { rec.current?.abort?.(); } catch {} clearInterval(timer.current); markListening(false); markCountdown(0); };
+    return () => {
+      want.current = false; calm();
+      const r = rec.current; rec.current = null; if (r) kill(r);
+      clearInterval(timer.current); timer.current = null; markListening(false); markCountdown(0);
+    };
   }, [open]);
 
   return { supported, listening, progress, pulse, error, toggle, start, stop, cancelCountdown, counting: progress > 0 };
