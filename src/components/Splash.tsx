@@ -25,7 +25,7 @@ export const hasBoot = !!bootEl();
 export function bootLeft() {
   const w = typeof window !== 'undefined' ? (window as any) : {};
   const start = typeof w.__bootT === 'number' ? w.__bootT : 0;
-  const full = 3000; // the name and the line under the logo have written in (same timings as #boot in index.html)
+  const full = 4000; // the name and the line under the logo have written in (same timings as #boot in index.html)
   return Math.max(0, start + full - performance.now());
 }
 
