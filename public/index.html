@@ -38,16 +38,16 @@
 
     <style id="boot-style">
       /* Opening screen in plain HTML, so it shows the moment the page opens, before the app code loads.
-         Same look as the old in-app splash: day = ring closes, check pops, green ripple; night = dark tile, breathing glow. */
+         Day = ring closes, check pops, green ripple; night = dark tile, breathing glow. Under it the name and the line write in. */
       html { background: #fff; }
       html.night, html.night body { background: #0A0D0B; }
       #boot { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; overflow: hidden; background: #fff;
         transition: opacity .22s ease-out; animation: boot-safety .3s 12s forwards; }
       #boot.out { opacity: 0; pointer-events: none; }
-      #boot .mk { width: 120px; height: 120px; animation: boot-pop .38s cubic-bezier(.34,1.56,.64,1) both; position: relative; }
+      #boot .mk { width: 104px; height: 104px; animation: boot-pop .38s cubic-bezier(.34,1.56,.64,1) both; position: relative; }
       #boot .ring { stroke-dasharray: 213.63 213.63; stroke-dashoffset: 213.63; animation: boot-draw .62s .12s cubic-bezier(.33,1,.68,1) forwards; }
       #boot .tick { stroke-dasharray: 46 46; stroke-dashoffset: 46; animation: boot-draw .3s .74s cubic-bezier(.34,1.56,.64,1) forwards; }
-      #boot .wave { position: absolute; width: 120px; height: 120px; border-radius: 60px; background: #4FD18B; opacity: 0; transform: scale(0);
+      #boot .wave { position: absolute; left: 0; top: 0; width: 104px; height: 104px; border-radius: 52px; background: #4FD18B; opacity: 0; transform: scale(0);
         animation: boot-wave .9s .74s cubic-bezier(.4,0,.2,1) forwards; }
       #boot .tile, #boot .glow { display: none; }
       html.night #boot { background: #0A0D0B; }
@@ -55,13 +55,32 @@
       html.night #boot .tile { display: flex; position: relative; width: 128px; height: 128px; border-radius: 30px; background: #141A16; border: 1px solid rgba(255,255,255,.08);
         align-items: center; justify-content: center; box-shadow: 0 0 40px rgba(79,209,139,.35); animation: boot-pop .38s cubic-bezier(.34,1.56,.64,1) both; }
       html.night #boot .tile .mk { width: 92px; height: 92px; animation: none; }
-      html.night #boot > .mk { display: none; }
+      html.night #boot .mkw { display: none; }
+      #boot .mkw { position: relative; width: 104px; height: 104px; }
       html.night #boot .glow { display: block; position: absolute; width: 420px; height: 420px; border-radius: 50%;
         background: radial-gradient(circle, rgba(79,209,139,.55) 0%, rgba(79,209,139,0) 65%); animation: boot-breathe 2.8s ease-in-out infinite; }
       @keyframes boot-pop { from { opacity: 0; transform: scale(.82); } to { opacity: 1; transform: scale(1); } }
       @keyframes boot-draw { to { stroke-dashoffset: 0; } }
       @keyframes boot-wave { from { opacity: .35; transform: scale(0); } to { opacity: 0; transform: scale(9); } }
       @keyframes boot-breathe { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .7; transform: scale(1.18); } }
+      /* Day and night (17/12, night sketch B): under the mark (day) or the tile (night), "Tachlit" writes in letter by letter, the check on the i and the green full stop pop last,
+         a thin green line draws, and the line "לא רק לעשות. לדעת בשביל מה." writes in word by word. */
+      #boot .col { display: flex; flex-direction: column; align-items: center; gap: 22px; position: relative; }
+      #boot .txt { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+      #boot .wm { display: inline-flex; align-items: flex-end; direction: ltr; font: 800 34px/1.2 -apple-system, "SF Pro Display", system-ui, sans-serif; letter-spacing: -.3px; color: #141418; white-space: nowrap; }
+      html.night #boot .wm { color: #F2F2EE; }
+      #boot .wm .l { display: inline-block; opacity: 0; filter: blur(6px); animation: boot-in .35s ease-out forwards; }
+      #boot .wm .i { position: relative; }
+      #boot .wm .i svg { position: absolute; left: 50%; bottom: .845em; width: .5em; height: .5em; transform: translateX(-50%) scale(0); animation: boot-pk .35s 1.15s cubic-bezier(.34,1.56,.64,1) forwards; }
+      #boot .wm .d { display: inline-block; width: .17em; height: .17em; border-radius: 50%; background: #4FD18B; margin: 0 0 .245em .05em; transform: scale(0); animation: boot-pd .3s 1.3s cubic-bezier(.34,1.56,.64,1) forwards; }
+      #boot .ln { width: 38px; height: 1.5px; border-radius: 1px; background: #4FD18B; opacity: .7; transform: scaleX(0); animation: boot-ln .45s 1.3s cubic-bezier(.4,0,.2,1) forwards; }
+      #boot .sl { direction: rtl; font: 400 15px/1.4 system-ui, -apple-system, sans-serif; color: #6B6B66; }
+      html.night #boot .sl { color: #9CA19A; }
+      #boot .sl span { display: inline-block; opacity: 0; filter: blur(6px); animation: boot-in .45s ease-out forwards; }
+      @keyframes boot-in { to { opacity: 1; filter: none; } }
+      @keyframes boot-pk { to { transform: translateX(-50%) scale(1); } }
+      @keyframes boot-pd { to { transform: scale(1); } }
+      @keyframes boot-ln { to { transform: scaleX(1); } }
       /* If the app never takes over (a crash), don't leave the logo up forever. */
       @keyframes boot-safety { to { opacity: 0; visibility: hidden; } }
       @media (prefers-reduced-motion: reduce) { #boot * { animation-duration: .01s !important; animation-delay: 0s !important; } }
@@ -73,7 +92,7 @@
     <noscript> You need to enable JavaScript to run this app. </noscript>
     <!-- The root element for your Expo app. -->
     <div id="root"></div>
-    <div id="boot" role="img" aria-label="Tachlit נפתחת"><div class="glow"></div><div class="wave"></div><svg class="mk" viewBox="0 0 80 80" aria-hidden="true"><circle class="ring" cx="40" cy="40" r="34" stroke="#4FD18B" stroke-width="5" fill="none" stroke-linecap="round" transform="rotate(-90 40 40)"/><path class="tick" d="M25 41l10 10 20-22" stroke="#4FD18B" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="tile"><svg class="mk" viewBox="0 0 80 80" aria-hidden="true"><circle class="ring" cx="40" cy="40" r="34" stroke="#4FD18B" stroke-width="5" fill="none" stroke-linecap="round" transform="rotate(-90 40 40)"/><path class="tick" d="M25 41l10 10 20-22" stroke="#4FD18B" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+    <div id="boot" role="img" aria-label="Tachlit נפתחת"><div class="glow"></div><div class="col"><div class="mkw"><div class="wave"></div><svg class="mk" viewBox="0 0 80 80" aria-hidden="true"><circle class="ring" cx="40" cy="40" r="34" stroke="#4FD18B" stroke-width="5" fill="none" stroke-linecap="round" transform="rotate(-90 40 40)"/><path class="tick" d="M25 41l10 10 20-22" stroke="#4FD18B" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="tile"><svg class="mk" viewBox="0 0 80 80" aria-hidden="true"><circle class="ring" cx="40" cy="40" r="34" stroke="#4FD18B" stroke-width="5" fill="none" stroke-linecap="round" transform="rotate(-90 40 40)"/><path class="tick" d="M25 41l10 10 20-22" stroke="#4FD18B" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="txt"><div class="wm"><span class="l" style="animation-delay:0.55s">T</span><span class="l" style="animation-delay:0.61s">a</span><span class="l" style="animation-delay:0.67s">c</span><span class="l" style="animation-delay:0.73s">h</span><span class="l" style="animation-delay:0.79s">l</span><span class="l i" style="animation-delay:0.85s">ı<svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="34" fill="none" stroke="#4FD18B" stroke-width="8"/><path d="M25 41l10 10 20-22" fill="none" stroke="#4FD18B" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="l" style="animation-delay:0.91s">t</span><span class="d"></span></div><div class="ln"></div><div class="sl"><span style="animation-delay:1.40s">לא</span> <span style="animation-delay:1.50s">רק</span> <span style="animation-delay:1.60s">לעשות.</span> <span style="animation-delay:1.70s">לדעת</span> <span style="animation-delay:1.80s">בשביל</span> <span style="animation-delay:1.90s">מה.</span></div></div></div></div>
 
   
 </body>
