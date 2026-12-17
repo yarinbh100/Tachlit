@@ -65,12 +65,13 @@ function primeSpeech() {
 }
 
 /**
- * 17/12: Yarin wanted a clear, formal male voice. The phone has only a female Hebrew voice,
- * so the line is said by Google's male Hebrew voice through our "tts" function; if it can't be reached, the phone's voice says it.
+ * 17/12: Yarin wanted a clear, formal male voice, free for commercial use. The phone has only a female Hebrew voice,
+ * so the fixed lines of the voice conversation are recorded ahead in a male voice (BlueTTS, MIT; voice style from
+ * LibriTTS-R, CC BY 4.0) and live in public/voice/. A line with no recording is said by the phone's voice.
  */
-const TTS = 'https://ysdnfthbmqysppusvxhi.supabase.co/functions/v1/tts';
-let remoteOff = false;
-const clips = new Map<string, Promise<string | null>>();
+export type Clip = 'when' | 'day' | 'hour' | 'part' | 'remind' | 'done';
+const CLIPS: Clip[] = ['when', 'day', 'hour', 'part', 'remind', 'done'];
+const clipUrl = (c: Clip) => `/voice/${c}.mp3`;
 let player: any = null;
 /** One audio element for every line: iPhone lets it play later only if a tap started it once. */
 const audio = () => {
@@ -85,47 +86,27 @@ function primeAudio() {
   try { a.src = SILENT; a.volume = 0; const p = a.play(); p?.catch?.(() => {}); } catch {}
 }
 
-/** Fetches a line once and keeps it; null when the male voice can't be had. */
-function clip(text: string): Promise<string | null> {
-  if (remoteOff || typeof fetch === 'undefined') return Promise.resolve(null);
-  let c = clips.get(text);
-  if (!c) {
-    c = (async () => {
-      const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const t = setTimeout(() => ctl?.abort(), 3500);
-      try {
-        const r = await fetch(TTS, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }), signal: ctl?.signal });
-        if (!r.ok) { if (r.status === 503 || r.status === 404 || r.status === 403) remoteOff = true; return null; }
-        return URL.createObjectURL(await r.blob());
-      } catch { return null; } finally { clearTimeout(t); }
-    })();
-    clips.set(text, c);
-    c.then((u) => { if (!u) clips.delete(text); });
-  }
-  return c;
+/** Warms the cache, so the first question is heard right away. */
+export function preloadVoice() {
+  if (Platform.OS !== 'web' || typeof fetch === 'undefined') return;
+  CLIPS.forEach((c) => { fetch(clipUrl(c)).catch(() => {}); });
 }
 
-/** Fetches lines ahead, so the first question is heard right away. */
-export function preloadVoice(lines: string[]) { lines.forEach((l) => { clip(l); }); }
-
-/** Says a line in the male voice, or the phone's voice if it can't; done is called when it ends. */
-export function speak(text: string, done?: () => void) {
+/** Says a line: the recorded male voice when there is one, else the phone's voice. done is called when it ends. */
+export function speak(text: string, done?: () => void, clip?: Clip) {
   const a = audio();
-  if (!a || remoteOff) { speakPhone(text, done); return; }
+  if (!a || !clip) { speakPhone(text, done); return; }
   let called = false;
   const fin = () => { if (!called) { called = true; done?.(); } };
-  const my = ++speakTurn;
-  clip(text).then((url) => {
-    if (my !== speakTurn) return;
-    if (!url) { speakPhone(text, fin); return; }
-    try {
-      a.onended = fin; a.onerror = () => speakPhone(text, fin);
-      a.src = url; a.volume = 1;
-      const p = a.play();
-      p?.catch?.(() => speakPhone(text, fin));
-      setTimeout(fin, 9000);
-    } catch { speakPhone(text, fin); }
-  });
+  ++speakTurn;
+  try { synth()?.cancel(); } catch {}
+  try {
+    a.onended = fin; a.onerror = () => speakPhone(text, fin);
+    a.src = clipUrl(clip); a.volume = 1;
+    const p = a.play();
+    p?.catch?.(() => speakPhone(text, fin));
+    setTimeout(fin, 6000);
+  } catch { speakPhone(text, fin); }
 }
 let speakTurn = 0;
 

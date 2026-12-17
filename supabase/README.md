@@ -10,9 +10,3 @@
 
 המפתח של Anthropic נשאר רק ב-Supabase. הערות אישיות על אנשים לא עולות לענן.
 
-## קול גברי לשיחה הקולית (פונקציה `tts`)
-1. ב-Google Cloud (הפרויקט Tachlit): APIs & Services → Library → **Cloud Text-to-Speech API** → Enable. צריך חשבון חיוב פעיל, החבילה החינמית מכסה בערך מיליון תווים בחודש בקול WaveNet.
-2. APIs & Services → Credentials → Create credentials → API key → Restrict key → רק Cloud Text-to-Speech API.
-3. ב-Supabase: **Edge Functions** → Deploy a new function → Via editor → שם: `tts` → מדביקים את `functions/tts/index.ts` → לכבות "Verify JWT" → Deploy.
-4. **Edge Functions → Secrets** → Add: `GOOGLE_TTS_KEY` = המפתח משלב 2.
-עד שזה מוגדר, האפליקציה משתמשת בקול של הטלפון.
