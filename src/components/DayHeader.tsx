@@ -95,7 +95,7 @@ const seg = (t: number, [a, b]: readonly [number, number]) => ease(Math.min(1, M
 const mix = (a: number, b: number, p: number) => Math.round(a + (b - a) * p);
 const grey2ink = (p: number) => `rgb(${mix(0xc9, 0x14, p)},${mix(0xcb, 0x14, p)},${mix(0xc9, 0x18, p)})`;
 
-function DrawingMark({ size, kick }: { size: number; kick: number }) {
+export function DrawingMark({ size, kick }: { size: number; kick: number }) {
   const tl = useRef(new Animated.Value(0)).current;
   const [t, setT] = useState(0);
   const [still, setStill] = useState(false);

@@ -1,4 +1,5 @@
 import { AppleHealthCard } from './AppleHealth';
+import { WakeSec } from './WakeSec';
 import React, { useState } from 'react';
 import { useQuick } from '../components/quick';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -28,12 +29,13 @@ export function HealthScreen() {
   useQuick('health:meds', () => setSec('meds'));
   useQuick('health:work', () => setSec('work'));
   useQuick('health:appt', () => setSec('appt'));
+  useQuick('health:sleep', () => setSec('sleep'));
   return (
     <ScrollView contentContainerStyle={st.page} keyboardShouldPersistTaps="handled">
       {!sec ? <Dashboard open={setSec} /> : (
         <>
           <Pressable onPress={() => setSec(undefined)}><T style={{ color: C[sec], fontWeight: '800' }}>› בריאות</T></Pressable>
-          <T style={st.h1}>{TITLES[sec]}</T>
+          {sec !== 'sleep' && <T style={st.h1}>{TITLES[sec]}</T>}
           {sec === 'meds' && <Meds />}
           {sec === 'work' && <Workouts />}
           {sec === 'sleep' && <SleepSec />}
@@ -262,6 +264,7 @@ function SleepSec() {
   const hm = (m: number) => `${pad(Math.floor(m / 60) % 24)}:${pad(Math.round(m % 60))}`;
   return (
     <>
+      <WakeSec />
       <Card>
         <Row style={{ justifyContent: 'space-between' }}><T style={st.h2}>7 לילות</T><T style={st.muted}>ממוצע {avg ? `${Math.floor(avg)}:${pad(Math.round((avg % 1) * 60))}` : '—'} · יעד {h.sleepGoal}</T></Row>
         <Row style={{ gap: 4, alignItems: 'flex-end', height: 80 }}>
