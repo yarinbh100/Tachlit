@@ -119,10 +119,14 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
     return () => sub.subscription.unsubscribe();
   }, [config]);
 
-  const push = useCallback(async () => {
+  const pullRef = useRef<() => Promise<void>>(async () => {});
+  const push = useCallback(async (initial = false) => {
     const c = client.current;
     const uid = session?.user.id;
     if (!c || !uid || !ek.current) return;
+    // A device that never synced (new install, cleared storage) must read the backup first,
+    // or its empty state would overwrite everything saved in the cloud.
+    if (!initial && !meta.current.syncedAt) return pullRef.current();
     setStatus('syncing');
     const { data, error: e } = await c.from('user_state')
       .upsert({ user_id: uid, app: await seal(stripPrivate(latest.current.state)), money: await seal(latest.current.m), updated_at: new Date().toISOString() })
@@ -141,7 +145,7 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
     setStatus('syncing');
     const { data: row, error: e } = await c.from('user_state').select('app, money, updated_at').eq('user_id', uid).maybeSingle();
     if (e) { setStatus('error'); setError(e.message); return; }
-    if (!row) return push(); // first device: upload
+    if (!row) return push(true); // first device: upload
     let data: { app: any; money: any; updated_at: string };
     try { data = { ...row, app: await open(row.app), money: await open(row.money) }; }
     catch {
@@ -156,8 +160,10 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
     // A backup saved before end-to-end encryption is still readable on the server: re-upload it sealed.
     const legacy = !row.app?.enc || !row.money?.enc;
     if (legacy) setTimeout(() => { push(); }, 1500);
-    const remoteNewer = !meta.current.syncedAt || data.updated_at > meta.current.syncedAt;
-    if (remoteNewer && !meta.current.dirty && data.app?.version) {
+    // First sync on this device: the backup always wins over whatever the new install holds.
+    const firstSync = !meta.current.syncedAt;
+    const remoteNewer = firstSync || data.updated_at > meta.current.syncedAt!;
+    if (remoteNewer && (firstSync || !meta.current.dirty) && data.app?.version) {
       applyingRemote.current = true;
       dispatch({ type: 'load', state: keepPrivate(data.app as State, latest.current.state) });
       if (data.money?.version) md({ type: 'load', s: data.money });
@@ -165,11 +171,12 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
       setLastSync(data.updated_at);
       setStatus('synced');
       setTimeout(() => { applyingRemote.current = false; }, 0);
-    } else if (meta.current.dirty) {
+    } else if (meta.current.dirty && !firstSync) {
       // both changed: this device wins (last write wins), simple and predictable for one user
       await push();
     } else setStatus('synced');
   }, [session, push]);
+  pullRef.current = pull;
 
   // signed in but no key yet: does a backup exist? (choose vs. enter the encryption password)
   useEffect(() => {
@@ -194,7 +201,7 @@ export function CloudProvider({ children }: { children: React.ReactNode }) {
     if (applyingRemote.current) return;
     saveMeta({ dirty: true });
     if (!session) return;
-    const t = setTimeout(push, 3000);
+    const t = setTimeout(() => { push(); }, 3000);
     return () => clearTimeout(t);
   }, [state, m]);
 
