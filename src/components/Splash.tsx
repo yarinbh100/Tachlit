@@ -1,10 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
-import Svg, { Circle, Defs, Path, RadialGradient, Stop } from 'react-native-svg';
-import { BRAND_GREEN } from './Logo';
+import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
+import { BRAND_GREEN, Wordmark } from './Logo';
 
-const AC = Animated.createAnimatedComponent(Circle);
-const AP = Animated.createAnimatedComponent(Path);
 
 /** Night look for the opening and sign-in screens: 19:00 to 06:00. */
 export function isNight(d = new Date()) {
@@ -25,7 +23,7 @@ export const hasBoot = !!bootEl();
 export function bootLeft() {
   const w = typeof window !== 'undefined' ? (window as any) : {};
   const start = typeof w.__bootT === 'number' ? w.__bootT : 0;
-  const full = 3000; // the name and the line under the logo have written in (same timings as #boot in index.html)
+  const full = 4000; // the name and the line under the logo have written in (same timings as #boot in index.html)
   return Math.max(0, start + full - performance.now());
 }
 
@@ -47,7 +45,7 @@ export function BootDone() {
 /**
  * Opening screen, in the style of Apple's app launch screens.
  * Day (sketch 3): on white, the green ring closes, the check pops in and a soft green ripple spreads out.
- * Night (sketch 4): on near-black, the logo sits on a dark tile while a green glow breathes behind it.
+ * Night (sketch 4): on near-black, the name (no circle, 17/12) sits while a green glow breathes behind it.
  */
 export function Splash({ onDone }: { onDone: () => void }) {
   const night = useRef(isNight()).current;
@@ -77,16 +75,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
     return () => breathe.stop();
   }, []);
 
-  const C = 2 * Math.PI * 34;
-  const size = night ? 92 : 120;
-  const mark = (
-    <Svg width={size} height={size} viewBox="0 0 80 80">
-      <AC cx={40} cy={40} r={34} stroke={BRAND_GREEN} strokeWidth={5} fill="none" strokeLinecap="round"
-        strokeDasharray={`${C} ${C}`} strokeDashoffset={ring.interpolate({ inputRange: [0, 1], outputRange: [C, 0] })} rotation={-90} origin="40,40" />
-      <AP d="M25 41l10 10 20-22" stroke={BRAND_GREEN} strokeWidth={6} fill="none" strokeLinecap="round" strokeLinejoin="round"
-        strokeDasharray="46 46" strokeDashoffset={tick.interpolate({ inputRange: [0, 1], outputRange: [46, 0] })} />
-    </Svg>
-  );
+  const mark = <Wordmark size={48} color={night ? '#F2F2EE' : '#141418'} />;
   const enter = { opacity: pop, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.82, 1] }) }] };
 
   if (night) {
@@ -106,7 +95,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
             <Circle cx={210} cy={210} r={210} fill="url(#g)" />
           </Svg>
         </Animated.View>
-        <Animated.View style={[s.tile, enter]}>{mark}</Animated.View>
+        <Animated.View style={enter}>{mark}</Animated.View>
       </View>
     );
   }

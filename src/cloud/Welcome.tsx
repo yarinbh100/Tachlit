@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { T } from '../components/ui';
 import Svg, { Path } from 'react-native-svg';
-import { LogoMark, Wordmark } from '../components/Logo';
+import { Wordmark } from '../components/Logo';
 import { useCloud } from './cloud';
 import { weakPassword } from '../platform/crypto';
 import { isNight, NIGHT_BG } from '../components/Splash';
@@ -226,7 +226,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
 
   const head = (title: string, sub?: React.ReactNode) => (
     <View style={{ gap: 12 }}>
-      <View style={{ alignItems: 'flex-end' }}><LogoMark size={44} /></View>
+      <View style={{ alignItems: 'flex-end' }}><Wordmark size={26} color={INK} /></View>
       <T style={s.h1}>{title}</T>
       {typeof sub === 'string' ? <T style={s.sub}>{sub}</T> : sub}
     </View>
@@ -239,9 +239,8 @@ export function Welcome({ onDone }: { onDone: () => void }) {
   if (step === 'start') {
     body = (
       <View style={{ gap: 28, alignItems: 'center' }}>
-        <Animated.View style={[logoStyle, night && s.tile]}><LogoMark size={night ? 64 : 88} /></Animated.View>
+        <Animated.View style={[{ alignItems: 'center' }, logoStyle]}><Wordmark size={50} color={INK} letterSpacing={-0.5} /></Animated.View>
         <Animated.View style={[{ gap: 8, alignItems: 'center' }, riseStyle]}>
-          <Wordmark size={40} color={INK} letterSpacing={-0.5} />
           <T style={[s.sub, { textAlign: 'center', color: SUB }]}>לא רק לעשות. לדעת בשביל מה.</T>
         </Animated.View>
         <Animated.View style={[{ gap: 12, alignSelf: 'stretch' }, riseStyle]}>
